@@ -1306,7 +1306,6 @@ dialog.equipment-detail[open] { display:grid; grid-template-columns:minmax(0, 42
   color: #e9f8ff;
 }
 .room-music-player { flex: 0 0 auto; }
-.room-music iframe { display: block; border: 0; width: clamp(200px, 28vw, 356px); height: 200px; }
 .room-music audio { display: block; width: min(290px, 51vw); }
 .room-music-actions { min-width: 0; font-size: 13px; }
 .room-music-title { display: block; overflow-wrap: anywhere; }
@@ -1327,7 +1326,6 @@ dialog.equipment-detail[open] { display:grid; grid-template-columns:minmax(0, 42
 @media (max-width: 480px) {
   .room-music { flex-wrap: wrap; gap: 4px 12px; }
   .room-music-player { width: 100%; }
-  .room-music iframe { width: 100%; height: 200px; }
   .room-music audio { width: 100%; }
   .room-music-actions { flex: 1; }
 }
@@ -4020,7 +4018,6 @@ function createLocalScore() {
 }
 
 // src/room-music.ts
-var videoId = "6_eKJysJk1Y";
 var activeScope;
 var shelf;
 function releaseSource() {
@@ -4057,11 +4054,10 @@ function openRoomMusic() {
   root.setAttribute("aria-label", "\u80CC\u666F\u97F3\u4E50\u64AD\u653E\u5668");
   root.innerHTML = `<div class="room-music-player"></div><div class="room-music-actions">
     <strong class="room-music-title"></strong>
-    <div class="room-music-choices"><button type="button" data-music-online hidden>\u64AD\u653E Faster Than Light</button>
-    <button type="button" data-music-score>\u64AD\u653E\u300A\u6DF1\u7A7A\u503C\u5B88\u300B</button>
+    <div class="room-music-choices"><button type="button" data-music-score hidden>\u64AD\u653E\u300A\u6DF1\u7A7A\u503C\u5B88\u300B</button>
     <button type="button" data-music-local>\u9009\u62E9\u672C\u5730\u97F3\u9891</button><input type="file" accept="audio/*" hidden>
     <button type="button" data-music-close>\u5173\u95ED\u64AD\u653E\u5668</button></div>
-    <a data-music-watch href="https://www.youtube.com/watch?v=${videoId}" target="_blank" rel="noopener noreferrer">\u5728 YouTube \u6253\u5F00 Faster Than Light \u2197</a>
+    <a data-music-watch href="https://www.youtube.com/watch?v=6_eKJysJk1Y" target="_blank" rel="noopener noreferrer">\u5728 YouTube \u65B0\u6807\u7B7E\u9875\u542C\u300AFaster Than Light\u300B\u2197</a>
     <small class="room-music-notice" role="status"></small></div>`;
   shelf = root;
   document.querySelector("#app").before(root);
@@ -4069,31 +4065,13 @@ function openRoomMusic() {
   const player2 = root.querySelector(".room-music-player");
   const title = root.querySelector(".room-music-title");
   const notice2 = root.querySelector(".room-music-notice");
-  const online2 = root.querySelector("[data-music-online]");
   const file = root.querySelector("input");
   const score = root.querySelector("[data-music-score]");
   const external = root.querySelector("[data-music-watch]");
-  const canEmbed = location.protocol === "https:" || location.protocol === "http:";
-  function playOnline() {
-    releaseSource();
-    root.classList.remove("local-audio");
-    title.textContent = "Faster Than Light \xB7 Andreas Waldetoft";
-    notice2.textContent = "";
-    online2.hidden = true;
-    score.hidden = false;
-    const frame2 = document.createElement("iframe");
-    frame2.title = "Faster Than Light \xB7 YouTube \u5B98\u65B9\u97F3\u8F68\u64AD\u653E\u5668";
-    frame2.referrerPolicy = "strict-origin-when-cross-origin";
-    frame2.allow = "autoplay; encrypted-media; fullscreen";
-    frame2.src = `https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1&controls=1&playsinline=1&loop=1&playlist=${videoId}`;
-    player2.append(frame2);
-  }
   function playAudio(audio, name, source) {
     releaseSource();
-    root.classList.add("local-audio");
     title.textContent = name;
     notice2.textContent = "";
-    online2.hidden = !canEmbed;
     score.hidden = source === "score";
     audio.controls = true;
     audio.loop = true;
@@ -4119,15 +4097,13 @@ function openRoomMusic() {
     file.value = "";
   });
   score.addEventListener("click", playScore);
-  online2.addEventListener("click", playOnline);
   external.addEventListener("click", closeRoomMusic);
   root.querySelector("[data-music-local]").addEventListener("click", () => file.click());
   root.querySelector("[data-music-close]").addEventListener("click", () => {
     closeRoomMusic();
     document.querySelector("[data-room-music]")?.focus({ preventScroll: true });
   });
-  if (canEmbed) playOnline();
-  else playScore();
+  playScore();
   root.focus({ preventScroll: true });
 }
 

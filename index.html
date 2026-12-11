@@ -3358,6 +3358,7 @@ var messages = {
   "Invalid game command.": "\u65E0\u6548\u7684\u6E38\u620F\u64CD\u4F5C\u3002",
   "This command belongs to another pilot.": "\u8BE5\u64CD\u4F5C\u9700\u7531\u53E6\u4E00\u540D\u9A7E\u9A76\u5458\u6267\u884C\u3002",
   "Waiting for four pilots.": "\u8BF7\u7B49\u5F85\u56DB\u540D\u9A7E\u9A76\u5458\u5230\u9F50\u3002",
+  "Only the room host may fill empty seats.": "\u53EA\u6709\u623F\u4E3B\u53EF\u4EE5\u8BA9\u7535\u8111\u63A5\u7BA1\u7A7A\u4F4D\u3002",
   "Room has changed. Check the current turn.": "\u623F\u95F4\u72B6\u6001\u5DF2\u66F4\u65B0\uFF0C\u8BF7\u67E5\u770B\u5F53\u524D\u56DE\u5408\u540E\u91CD\u8BD5\u3002",
   "Wait for your turn.": "\u8BF7\u7B49\u5F85\u4F60\u7684\u56DE\u5408\u3002"
 };
@@ -3816,9 +3817,8 @@ var OnlineRoom = class {
   savedSeatFor(code) {
     return this.savedRoom(code)?.seat;
   }
-  async occupied(code) {
-    const result = await request("/" + encodeURIComponent(code) + "/seats");
-    return result?.occupied ?? [];
+  async seats(code) {
+    return await request("/" + encodeURIComponent(code) + "/seats") ?? { occupied: [] };
   }
   restore() {
     const code = new URLSearchParams(location.search).get("room")?.trim().toUpperCase();
@@ -3955,9 +3955,9 @@ var OnlineRoom = class {
       if (generation === this.generation && !this.busy) this.schedule();
     }
   }
-  async send(commands2) {
-    const { session, view } = this;
-    if (!session || !view || this.busy || !commands2.length || commands2.some((command) => command.playerId !== view.seat)) return;
+  async submit(action) {
+    const { session } = this;
+    if (!session || !this.view || this.busy) return;
     const generation = ++this.generation;
     clearTimeout(this.timer);
     this.busy = true;
@@ -3965,22 +3965,19 @@ var OnlineRoom = class {
     this.update(false);
     let changed = false;
     try {
-      for (const command of commands2) {
+      await action(async (path, body) => {
         const next = await request(
-          "/" + session.code + "/commands",
-          { revision: this.view.revision, command },
+          "/" + session.code + "/" + path,
+          { revision: this.view.revision, ...body },
           session.token
         );
-        if (generation !== this.generation) return;
+        if (generation !== this.generation) return void 0;
         if (!next) throw new Error("\u623F\u95F4\u670D\u52A1\u6CA1\u6709\u8FD4\u56DE\u72B6\u6001\u3002");
         this.view = next;
         changed = true;
-        if (command.type === "MOVE") {
-          const mover = next.state.players[command.playerId];
-          if (next.state.pending || next.waitingFor || next.state.activePlayerId !== mover.id || mover.eliminated || mover.energy === 0) break;
-        }
-      }
-      this.offline = false;
+        return next;
+      });
+      if (generation === this.generation) this.offline = false;
     } catch (error) {
       if (generation === this.generation) this.notice = this.message(error);
     } finally {
@@ -3990,6 +3987,27 @@ var OnlineRoom = class {
         void this.poll();
       }
     }
+  }
+  async fillBots() {
+    const view = this.view;
+    if (!view || view.hostSeat !== view.seat || view.occupied.length >= 4) return;
+    await this.submit(async (post) => {
+      await post("fill-bots", {});
+    });
+  }
+  async send(commands2) {
+    const view = this.view;
+    if (!view || !commands2.length || commands2.some((command) => command.playerId !== view.seat)) return;
+    await this.submit(async (post) => {
+      for (const command of commands2) {
+        const next = await post("commands", { command });
+        if (!next) return;
+        if (command.type === "MOVE") {
+          const mover = next.state.players[command.playerId];
+          if (next.state.pending || next.waitingFor || next.state.activePlayerId !== mover.id || mover.eliminated || mover.energy === 0) break;
+        }
+      }
+    });
   }
 };
 
@@ -4624,7 +4642,7 @@ function showRoomLobby(root, room, local) {
   root.innerHTML = `<main class="room-lobby">
     <section class="room-form command-centre">
       <h1>\u8054\u673A\u623F\u95F4</h1>
-      <p>\u6BCF\u4EBA\u53EA\u80FD\u770B\u5230\u81EA\u5DF1\u7684\u624B\u724C\u3002\u56DB\u4E2A\u5EA7\u4F4D\u90FD\u6709\u4EBA\u5165\u5EA7\u540E\uFF0C\u5373\u53EF\u5F00\u59CB\u7B2C\u4E00\u56DE\u5408\u3002</p>
+      <p>\u6BCF\u4EBA\u53EA\u80FD\u770B\u5230\u81EA\u5DF1\u7684\u624B\u724C\u3002\u5148\u9080\u8BF7\u597D\u53CB\u5165\u5EA7\uFF0C\u623F\u4E3B\u53EF\u4EE5\u7528\u7535\u8111\u8865\u9F50\u5269\u4F59\u7A7A\u4F4D\u3002</p>
       <form>
         <label>\u623F\u95F4\u7801<input name="code" maxlength="12" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="\u8F93\u5165\u597D\u53CB\u5206\u4EAB\u7684\u623F\u95F4\u7801"></label>
         <label>\u4F60\u7684\u5EA7\u4F4D<select name="seat" ${disabled}>${seats.map((seat2, i) => `<option value="${seat2}" ${lastSeat === seat2 ? "selected" : ""}>\u9A7E\u9A76\u5458 0${i + 1}</option>`).join("")}</select></label>
@@ -4669,18 +4687,19 @@ function showRoomLobby(root, room, local) {
     join.disabled = true;
     lookup = window.setTimeout(async () => {
       try {
-        const occupied = await room.occupied(requested);
+        const { occupied, botSeats } = await room.seats(requested);
         if (!form.isConnected || code.value.trim().toUpperCase() !== requested) return;
         for (const [i, option] of Array.from(seat.options).entries()) {
           option.disabled = occupied.includes(option.value);
-          option.textContent = `\u9A7E\u9A76\u5458 0${i + 1} \xB7 ${option.disabled ? "\u5DF2\u5165\u5EA7" : "\u7A7A\u4F4D"}`;
+          const role = botSeats?.includes(option.value) ? "\u7535\u8111" : option.disabled ? "\u771F\u4EBA\u5DF2\u5165\u5EA7" : "\u7A7A\u4F4D";
+          option.textContent = `\u9A7E\u9A76\u5458 0${i + 1} \xB7 ${role}`;
         }
         if (occupied.includes(seat.value)) {
           seat.value = seats.find((id2) => !occupied.includes(id2)) ?? "";
           if (seat.value) lastSeat = seat.value;
         }
         join.disabled = occupied.length === seats.length;
-        if (join.disabled) notice2.textContent = "\u56DB\u4E2A\u5EA7\u4F4D\u90FD\u5DF2\u6709\u4EBA\u5165\u5EA7\u3002";
+        if (join.disabled) notice2.textContent = "\u56DB\u4E2A\u5EA7\u4F4D\u5DF2\u6EE1\u3002";
       } catch {
         if (form.isConnected && code.value.trim().toUpperCase() === requested) join.disabled = false;
       }
@@ -5602,8 +5621,10 @@ function playerPanel(id2, skill) {
   const isCandidate = choosingAnchor ? tetherAnchorPilot(id2) : legalPlayerTargetIds().has(id2);
   const locateLabel = `\u5B9A\u4F4D${pilotName(p.name)}${p.eliminated ? "\u7684\u590D\u6D3B\u70B9" : "\u7684\u98DE\u8239"}`;
   const pilotAction = isCandidate ? `${locateLabel}\u5E76\u9009\u4E3A${choosingAnchor ? "\u951A\u70B9" : "\u76EE\u6807"}` : locateLabel;
-  const emptySeat = online.view && !online.view.occupied.includes(id2);
-  const role = viewerSeat() === id2 ? "\u4F60" : practice && !online.view ? "\u7535\u8111" : "";
+  const room = online.view;
+  const emptySeat = room && !room.occupied.includes(id2);
+  const pilotType = room ? emptySeat ? "" : room.botSeats?.includes(id2) ? "\u7535\u8111" : "\u771F\u4EBA" : practice && viewerSeat() !== id2 ? "\u7535\u8111" : "";
+  const role = [viewerSeat() === id2 ? "\u4F60" : "", room?.hostSeat === id2 ? "\u623F\u4E3B" : "", pilotType].filter(Boolean).join(" \xB7 ");
   const isSkillTarget = skill?.targetIds.includes(id2);
   const isCaster = skill?.casterId === id2;
   const status = [
@@ -5846,11 +5867,17 @@ function actionPanel() {
   const waitingFor = waitingForDecision();
   const phaseLabel = state.pending || waitingFor ? "\u7B49\u5F85\u54CD\u5E94" : countdown !== null ? "\u590D\u6D3B\u5012\u8BA1\u65F6" : phaseLabels[state.phase];
   const turnHeading = `<div class="turn-line"><span class="round-stamp"><b>${String(state.round).padStart(2, "0")}</b>\u8F6E\u6B21</span><div><span class="phase-label">${phaseLabel}</span><strong>${escaping(pilotName(current.name))}</strong></div></div>`;
+  if (room && room.occupied.length < 4) {
+    const isHost = room.hostSeat === room.seat;
+    const hint2 = !room.hostSeat ? "\u56DB\u4EBA\u5230\u9F50\u540E\u5F00\u5C40\u3002" : isHost ? `\u53EF\u4EE5\u7EE7\u7EED\u9080\u8BF7\u597D\u53CB\uFF0C\u4E5F\u53EF\u4EE5\u8BA9\u7535\u8111\u63A5\u7BA1\u5269\u4F59 ${4 - room.occupied.length} \u4E2A\u7A7A\u4F4D\u3002` : "\u7B49\u5F85\u5176\u4ED6\u597D\u53CB\u52A0\u5165\uFF0C\u6216\u7531\u623F\u4E3B\u7528\u7535\u8111\u8865\u9F50\u7A7A\u4F4D\u3002";
+    return `<section class="command-centre">${turnHeading}<p class="phase-prompt">\u5DF2\u5165\u5EA7 ${room.occupied.length}/4\u3002${hint2}</p>
+      ${isHost ? `<div class="controls"><button type="button" data-fill-bots ${online.busy ? "disabled" : ""}>\u7528\u7535\u8111\u8865\u9F50\u5E76\u5F00\u5C40</button></div>` : ""}</section>`;
+  }
   if (waitingFor) {
     return `<section class="command-centre">${turnHeading}<p class="phase-prompt">\u7B49\u5F85${escaping(pilotName(state.players[waitingFor].name))}\u5B8C\u6210\u54CD\u5E94\u3002</p></section>`;
   }
   if (state.pending?.kind === "rescue" || viewerSeat() && (!myTurn() || state.pending)) {
-    const waiting2 = room && room.occupied.length < 4 ? `\u623F\u95F4\u7801 ${room.code}\uFF0C\u5DF2\u5165\u5EA7 ${room.occupied.length}/4 \u4EBA\uFF0C\u56DB\u4EBA\u5230\u9F50\u540E\u5F00\u5C40\u3002` : online.busy ? "\u6B63\u5728\u63D0\u4EA4\u884C\u52A8\u2026" : practice && !room && paused && automaticSeat(state) ? "\u7535\u8111\u884C\u52A8\u5DF2\u6682\u505C\u3002\u70B9\u51FB\u300C\u7EE7\u7EED\u7535\u8111\u884C\u52A8\u300D\u6062\u590D\u5BF9\u5C40\u3002" : pendingPrompt() ?? countdownHint ?? `\u7B49\u5F85${pilotName(current.name)}\u884C\u52A8\u3002`;
+    const waiting2 = online.busy ? "\u6B63\u5728\u63D0\u4EA4\u884C\u52A8\u2026" : practice && !room && paused && automaticSeat(state) ? "\u7535\u8111\u884C\u52A8\u5DF2\u6682\u505C\u3002\u70B9\u51FB\u300C\u7EE7\u7EED\u7535\u8111\u884C\u52A8\u300D\u6062\u590D\u5BF9\u5C40\u3002" : pendingPrompt() ?? countdownHint ?? `\u7B49\u5F85${pilotName(current.name)}\u884C\u52A8\u3002`;
     return `<section class="command-centre">${turnHeading}<p class="phase-prompt">${escaping(waiting2)}</p></section>`;
   }
   const terrain = getHex(state.board, current.position).terrain;
@@ -6015,6 +6042,7 @@ function isDiscardContext() {
 }
 function wireEvents() {
   wireRoomInvite(app, online);
+  app.querySelector("[data-fill-bots]")?.addEventListener("click", () => void online.fillBots());
   app.querySelector("[data-room-music]")?.addEventListener("click", openRoomMusic);
   app.querySelector("[data-sound-review]")?.addEventListener("click", () => {
     openSoundReview(scheduleComputer);

@@ -1,6 +1,7 @@
 <!doctype html>
-<html data-local-play lang="zh-CN">
+<html lang="zh-CN">
   <head>
+    <meta name="room-api" content="https://black-hole-artifact-rooms.167bohk-playtest.workers.dev/api/rooms" />
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#07121e" />
@@ -3512,7 +3513,7 @@ function automaticSeat(state2) {
   const seat = pending?.actorId ?? state2.activePlayerId;
   return seat === humanSeat ? void 0 : seat;
 }
-function localHistory(history, before, command, events) {
+function localHistory(history2, before, command, events) {
   const name = pilotName(before.players[command.playerId].name);
   let message = "";
   if (command.type === "MOVE" && command.to) message = `${name} \u79FB\u52A8\u81F3\uFF08${command.to}\uFF09\u3002`;
@@ -3530,7 +3531,7 @@ function localHistory(history, before, command, events) {
       message = cards2.length ? `${name} \u6253\u51FA${cards2.map((c) => "\u300C" + cardName(c.cardId) + "\u300D").join("\u3001")}\u3002` : `${name} \u5B8C\u6210\u54CD\u5E94\u3002`;
     }
   }
-  return [...history, ...message ? [{ type: "action", message }] : [], ...events].slice(-80);
+  return [...history2, ...message ? [{ type: "action", message }] : [], ...events].slice(-80);
 }
 async function copyPracticeRecord(seed2, commands2, state2, error, failedCommand2) {
   const record = JSON.stringify({
@@ -3568,6 +3569,16 @@ async function copyPracticeRecord(seed2, commands2, state2, error, failedCommand
 
 // src/online.ts
 var storageKey = "black-hole-artifact.room.v1";
+var roomCodePattern = /^[A-Z0-9]{4,12}$/;
+function readSession(storage, key) {
+  const saved = JSON.parse(storage.getItem(key) || "null");
+  if (typeof saved?.code === "string" && roomCodePattern.test(saved.code) && typeof saved.token === "string" && saved.token) return saved;
+}
+function roomInviteUrl(code) {
+  const url = new URL(location.pathname, location.origin);
+  url.searchParams.set("room", code);
+  return url.href;
+}
 var RoomError = class extends Error {
   constructor(message, status) {
     super(message);
@@ -3579,7 +3590,8 @@ async function request(path, body, token2) {
   const headers = new Headers();
   if (token2) headers.set("Authorization", "Bearer " + token2);
   if (body !== void 0) headers.set("Content-Type", "application/json");
-  const result = await fetch("/api/rooms" + path, {
+  const base = document.querySelector('meta[name="room-api"]')?.content || "/api/rooms";
+  const result = await fetch(base.replace(/\/$/, "") + path, {
     method: body === void 0 ? "GET" : "POST",
     headers,
     body: body === void 0 ? null : JSON.stringify(body),
@@ -3603,6 +3615,7 @@ var OnlineRoom = class {
   busy = false;
   lobby = false;
   notice = "";
+  lobbyCode = "";
   session;
   timer;
   generation = 0;
@@ -3610,15 +3623,34 @@ var OnlineRoom = class {
   get resumable() {
     return this.session?.code;
   }
+  savedRoom(code) {
+    if (code === this.session?.code) return this.session;
+    if (!roomCodePattern.test(code)) return;
+    try {
+      const saved = readSession(localStorage, storageKey + "." + code);
+      if (saved?.code === code) return saved;
+    } catch {
+    }
+  }
+  savedSeatFor(code) {
+    return this.savedRoom(code)?.seat;
+  }
   async occupied(code) {
     const result = await request("/" + encodeURIComponent(code) + "/seats");
     return result?.occupied ?? [];
   }
   restore() {
+    const code = new URLSearchParams(location.search).get("room")?.trim().toUpperCase();
+    if (code && roomCodePattern.test(code)) this.lobbyCode = code;
     try {
-      const saved = JSON.parse(sessionStorage.getItem(storageKey) || "null");
-      if (typeof saved?.code === "string" && typeof saved.token === "string") this.session = saved;
+      this.session = readSession(sessionStorage, storageKey);
     } catch {
+    }
+    const saved = this.savedRoom(this.lobbyCode);
+    if (saved) this.saveSession(saved);
+    if (this.lobbyCode && this.lobbyCode !== this.resumable) {
+      this.showLobby();
+      return;
     }
     if (this.session) void this.resume();
   }
@@ -3636,10 +3668,16 @@ var OnlineRoom = class {
     this.showLobby();
   }
   saveSession(session) {
+    const previous = this.session;
     this.session = session;
     try {
       if (session) sessionStorage.setItem(storageKey, JSON.stringify(session));
       else sessionStorage.removeItem(storageKey);
+    } catch {
+    }
+    try {
+      if (session) localStorage.setItem(storageKey + "." + session.code, JSON.stringify(session));
+      else if (previous) localStorage.removeItem(storageKey + "." + previous.code);
     } catch {
     }
   }
@@ -3654,6 +3692,8 @@ var OnlineRoom = class {
       if (generation !== this.generation) return;
       this.lobby = false;
       this.view = view;
+      this.lobbyCode = view.code;
+      history.replaceState(history.state, "", roomInviteUrl(view.code));
       this.schedule();
     } catch (error) {
       this.notice = this.message(error);
@@ -3665,14 +3705,18 @@ var OnlineRoom = class {
     }
   }
   join(seat, code) {
-    if (code && code === this.session?.code) return this.resume();
+    const saved = code && this.savedRoom(code);
+    if (saved) {
+      this.saveSession(saved);
+      return this.resume();
+    }
     return this.enter(async () => {
       const data = await request(
         code ? "/" + encodeURIComponent(code) + "/join" : "",
         { seat }
       );
       if (!data) throw new Error("\u623F\u95F4\u670D\u52A1\u6CA1\u6709\u8FD4\u56DE\u72B6\u6001\u3002");
-      this.saveSession({ code: data.room.code, token: data.token });
+      this.saveSession({ code: data.room.code, token: data.token, seat: data.room.seat });
       return data.room;
     });
   }
@@ -3683,6 +3727,7 @@ var OnlineRoom = class {
       try {
         const view = await request("/" + session.code, void 0, session.token);
         if (!view) throw new Error("\u623F\u95F4\u670D\u52A1\u6CA1\u6709\u8FD4\u56DE\u72B6\u6001\u3002");
+        if (session.seat !== view.seat) this.saveSession({ ...session, seat: view.seat });
         return view;
       } catch (error) {
         if (error instanceof RoomError && [401, 403, 404].includes(error.status)) this.saveSession();
@@ -3769,8 +3814,20 @@ var OnlineRoom = class {
 
 // src/room-lobby.ts
 var seats = ["p1", "p2", "p3", "p4"];
-var lastCode = "";
 var lastSeat = "p1";
+function wireRoomInvite(root, room) {
+  const button = root.querySelector("[data-copy-room]");
+  if (!button || !room.view) return;
+  const url = roomInviteUrl(room.view.code);
+  button.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(url);
+      button.textContent = "\u9080\u8BF7\u94FE\u63A5\u5DF2\u590D\u5236";
+    } catch {
+      window.prompt("\u590D\u5236\u9080\u8BF7\u94FE\u63A5\uFF0C\u53D1\u7ED9\u4E00\u540C\u6E38\u620F\u7684\u670B\u53CB", url);
+    }
+  });
+}
 function showRoomLobby(root, room, local) {
   const disabled = room.busy ? "disabled" : "";
   root.innerHTML = `<main class="room-lobby">
@@ -3778,8 +3835,8 @@ function showRoomLobby(root, room, local) {
       <h1>\u8054\u673A\u623F\u95F4</h1>
       <p>\u6BCF\u4EBA\u53EA\u80FD\u770B\u5230\u81EA\u5DF1\u7684\u624B\u724C\u3002\u56DB\u4E2A\u5EA7\u4F4D\u90FD\u6709\u4EBA\u5165\u5EA7\u540E\uFF0C\u5373\u53EF\u5F00\u59CB\u7B2C\u4E00\u56DE\u5408\u3002</p>
       <form>
-        <label>\u4F60\u7684\u5EA7\u4F4D<select name="seat">${seats.map((seat2, i) => `<option value="${seat2}" ${lastSeat === seat2 ? "selected" : ""}>\u9A7E\u9A76\u5458 0${i + 1}</option>`).join("")}</select></label>
         <label>\u623F\u95F4\u7801<input name="code" maxlength="12" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="\u8F93\u5165\u597D\u53CB\u5206\u4EAB\u7684\u623F\u95F4\u7801"></label>
+        <label>\u4F60\u7684\u5EA7\u4F4D<select name="seat" ${disabled}>${seats.map((seat2, i) => `<option value="${seat2}" ${lastSeat === seat2 ? "selected" : ""}>\u9A7E\u9A76\u5458 0${i + 1}</option>`).join("")}</select></label>
         <div class="controls">
           <button type="submit" ${disabled}>\u52A0\u5165\u623F\u95F4</button>
           <button type="button" data-create ${disabled}>\u521B\u5EFA\u623F\u95F4</button>
@@ -3794,32 +3851,59 @@ function showRoomLobby(root, room, local) {
   const code = form.elements.namedItem("code");
   const seat = form.elements.namedItem("seat");
   const notice2 = root.querySelector(".room-notice");
-  code.value = lastCode;
+  code.value = room.lobbyCode;
+  code.disabled = room.busy;
+  const join = form.querySelector('button[type="submit"]');
+  notice2.textContent = room.busy ? "\u6B63\u5728\u8FDE\u63A5\u2026" : room.notice;
   let lookup;
-  code.addEventListener("input", () => {
-    lastCode = code.value;
+  function refreshSeats() {
     clearTimeout(lookup);
-    for (const option of seat.options) option.disabled = false;
+    for (const [i, option] of Array.from(seat.options).entries()) {
+      option.disabled = false;
+      option.textContent = `\u9A7E\u9A76\u5458 0${i + 1}`;
+    }
     const requested = code.value.trim().toUpperCase();
-    if (!/^[A-Z0-9]{4,12}$/.test(requested) || requested === room.resumable) return;
+    const savedSeat = room.savedSeatFor(requested);
+    if (requested === room.resumable || savedSeat) {
+      join.textContent = "\u56DE\u5230\u6211\u7684\u5EA7\u4F4D";
+      join.disabled = room.busy;
+      if (savedSeat) seat.value = savedSeat;
+      seat.disabled = true;
+      return;
+    }
+    join.textContent = "\u52A0\u5165\u623F\u95F4";
+    join.disabled = room.busy;
+    seat.disabled = room.busy;
+    if (!/^[A-Z0-9]{4,12}$/.test(requested) || room.busy) return;
+    join.disabled = true;
     lookup = window.setTimeout(async () => {
       try {
         const occupied = await room.occupied(requested);
         if (!form.isConnected || code.value.trim().toUpperCase() !== requested) return;
-        for (const option of seat.options) option.disabled = occupied.includes(option.value);
+        for (const [i, option] of Array.from(seat.options).entries()) {
+          option.disabled = occupied.includes(option.value);
+          option.textContent = `\u9A7E\u9A76\u5458 0${i + 1} \xB7 ${option.disabled ? "\u5DF2\u5165\u5EA7" : "\u7A7A\u4F4D"}`;
+        }
         if (occupied.includes(seat.value)) {
           seat.value = seats.find((id2) => !occupied.includes(id2)) ?? "";
-          lastSeat = seat.value;
+          if (seat.value) lastSeat = seat.value;
         }
-        if (occupied.length === seats.length) notice2.textContent = "\u56DB\u4E2A\u5EA7\u4F4D\u90FD\u5DF2\u6709\u4EBA\u5165\u5EA7\u3002";
+        join.disabled = occupied.length === seats.length;
+        if (join.disabled) notice2.textContent = "\u56DB\u4E2A\u5EA7\u4F4D\u90FD\u5DF2\u6709\u4EBA\u5165\u5EA7\u3002";
       } catch {
+        if (form.isConnected && code.value.trim().toUpperCase() === requested) join.disabled = false;
       }
     }, 250);
+  }
+  code.addEventListener("input", () => {
+    room.lobbyCode = code.value;
+    notice2.textContent = "";
+    refreshSeats();
   });
+  refreshSeats();
   seat.addEventListener("change", () => {
     lastSeat = seat.value;
   });
-  notice2.textContent = room.busy ? "\u6B63\u5728\u8FDE\u63A5\u2026" : room.notice;
   form.onsubmit = (event2) => {
     event2.preventDefault();
     const value = code.value.trim().toUpperCase();
@@ -3832,7 +3916,12 @@ function showRoomLobby(root, room, local) {
   };
   root.querySelector("[data-create]").addEventListener("click", () => void room.join(seat.value || "p1"));
   root.querySelector("[data-resume]")?.addEventListener("click", () => void room.resume());
-  root.querySelector("[data-local]").addEventListener("click", local);
+  root.querySelector("[data-local]").addEventListener("click", () => {
+    const url = new URL(location.href);
+    url.searchParams.delete("room");
+    history.replaceState(history.state, "", url);
+    local();
+  });
 }
 
 // src/map-viewport.ts
@@ -4050,7 +4139,6 @@ function terrainSprite(id2, terrain, x, y) {
   if (tile === void 0) return "";
   const size = terrain === "blackHoleCore" ? 77 : 65;
   const marks = {
-    geological: '<path d="M-9 31h18" stroke="#8a4c32" stroke-width="3"/>',
     station: '<path d="M-8 31h16m-8 -4v8" stroke="#26705a" stroke-width="3"/>',
     orbital: '<path d="m-6 31 6 -4 6 4 -6 4Z" fill="#41648d"/>'
   };
@@ -4953,7 +5041,7 @@ function render() {
     <header class="topbar"><div class="brand">${orbitMark}<div class="wordmark"><h1>\u9ED1\u6D1E\u795E\u5668</h1><span lang="en">BLACK HOLE ARTIFACT</span></div></div>
       <span class="eyebrow">${room ? `\u623F\u95F4 <b data-room-code>${escaping(room.code)}</b> \xB7 ${escaping(pilotName(handOwner.name))} \xB7 ${room.occupied.length}/4` : practice ? "\u672C\u5730\u7535\u8111\u5BF9\u6218 \xB7 \u4F60\u662F\u9A7E\u9A76\u5458 01" : "\u672C\u5730\u540C\u5C4F"}</span><div class="controls">
       ${room ? "" : `<button data-switch-mode>${practice ? "\u5207\u6362\u5230\u540C\u5C4F\u5BF9\u6218" : "\u5207\u6362\u5230\u7535\u8111\u5BF9\u6218"}</button>`}
-      ${!roomsAvailable ? "" : `<button data-lobby ${online.busy ? "disabled" : ""}>${room ? "\u623F\u95F4\u83DC\u5355" : "\u8054\u673A\u5BF9\u6218"}</button>`}${room ? "" : '<button class="subtle" data-new-game>\u91CD\u65B0\u5F00\u5C40</button>'}</div></header>
+      ${room ? "<button data-copy-room>\u590D\u5236\u9080\u8BF7\u94FE\u63A5</button>" : ""}${!roomsAvailable ? "" : `<button data-lobby ${online.busy ? "disabled" : ""}>${room ? "\u623F\u95F4\u83DC\u5355" : "\u8054\u673A\u5BF9\u6218"}</button>`}${room ? "" : '<button class="subtle" data-new-game>\u91CD\u65B0\u5F00\u5C40</button>'}</div></header>
     <main class="layout">
       <section class="board-column" aria-label="\u6218\u573A">
         <div class="board-panel"><div class="board-heading"><h2>${compass}\u6218\u672F\u661F\u56FE</h2>${practice && !room && computerCaption ? `<p class="action-caption" role="status">${escaping(computerCaption)}</p>` : ""}<span class="map-legend">${state.deathDrops.length ? '<span class="wreck-key"><svg viewBox="0 0 96 96" aria-hidden="true"><use href="#wreck-sprite"/></svg>\u6B8B\u9AB8</span>' : ""}${playerIds.some((id2) => state.players[id2].eliminated) ? '<span class="spawn-key">\u2316 \u590D\u6D3B\u70B9</span>' : ""}${skill ? '<span class="target-key">\u25CE</span>\u4F5C\u7528\u5BF9\u8C61' : "<i></i>\u79FB\u52A8\u8303\u56F4 <i></i>\u653B\u51FB\u8303\u56F4"}</span></div>
@@ -5005,6 +5093,7 @@ function isDiscardContext() {
   return recycleMode || state.phase === "terrain" && ["geological", "ruin"].includes(getHex(state.board, actor().position).terrain);
 }
 function wireEvents() {
+  wireRoomInvite(app, online);
   document.querySelector("[data-toggle-log]")?.addEventListener("click", () => {
     logExpanded = !logExpanded;
     render();

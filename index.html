@@ -441,6 +441,25 @@ dialog textarea {display:block;width:100%; margin:.7rem 0;}
   background: transparent;
 }
 .pilot-select::after { content: ''; position: absolute; inset: 0; }
+.pilot-statuses {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 5px;
+}
+.pilot-statuses label {
+  position: relative;
+  z-index: 1;
+  padding: 1px 5px;
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  background: #15263b;
+  color: #ffd49c;
+  font: 700 12px/1.5 system-ui, sans-serif;
+  cursor: pointer;
+}
+.pilot-statuses [data-status="voidPhase"] { color: #aceaff; }
+.pilot-statuses [data-status="energyDrain"] { color: #ffb6c6; }
+.pilot-statuses [data-status="magneticTether"] { color: #d2c1ff; }
 .equipment-link {
   position: relative;
   z-index: 1;
@@ -942,6 +961,7 @@ dialog.equipment-detail[open] { display:grid; grid-template-columns:minmax(0, 42
   gap: 0;
 }
 .map .fleet .ship {
+  pointer-events: auto;
   position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr) 26%;
@@ -1038,13 +1058,17 @@ dialog.equipment-detail[open] { display:grid; grid-template-columns:minmax(0, 42
 .board-heading .wreck-key { display: inline-flex; align-items: center; }
 .board-heading .wreck-key svg { width: 18px; height: 18px; image-rendering: pixelated; }
 .board-heading .spawn-key { color: #abebfe; }
-.board-heading .map-legend { gap: 5px; color: #d2e9f4; }
+.board-heading .map-legend { gap: 5px 9px; color: #d2e9f4; flex-wrap: wrap; justify-content: flex-end; }
+.board-heading .range-key { display: inline-flex; align-items: center; gap: 4px; }
 .board-heading .map-legend i {
   width: 9px;
   height: 11px;
   background: #58dfc0;
 }
-.board-heading .map-legend i + i { margin-left: 7px; background: #f47ca1; }
+.board-heading .map-legend .key-cast { background: #f47ca1; }
+.board-heading .map-legend .key-area { background: #efa23f; }
+.board-heading .map-legend .key-beam { background: #b98de9; }
+.board-heading .map-legend .key-target { background: #ffd66b; }
 .table .map-camera {
   left: 8px;
   bottom: 8px;
@@ -1307,23 +1331,32 @@ var DIRECTIONS = [
 ];
 var adjacentHexIds = (hex) => DIRECTIONS.map((direction) => hexKey({ q: hex.q + direction.q, r: hex.r + direction.r }));
 var isBoardEdge = (board, id2) => adjacentHexIds(getHex(board, id2)).some((neighbourId) => !board.hexes[neighbourId]);
-var passablePathDistance = (board, startId, endId) => {
-  if (!board.hexes[startId] || !board.hexes[endId]) return void 0;
-  if (startId === endId) return 0;
-  const blocked = (id2) => board.hexes[id2]?.terrain === "blackHole" || board.hexes[id2]?.terrain === "blackHoleCore";
-  if (blocked(startId) || blocked(endId)) return void 0;
-  const seen = /* @__PURE__ */ new Set([startId]);
-  const queue = [{ id: startId, distance: 0 }];
+function rangeDistances(board, startId, limit, endId) {
+  const distances = /* @__PURE__ */ new Map();
+  const start = board.hexes[startId];
+  if (!start || start.terrain === "blackHoleCore") return distances;
+  distances.set(startId, 0);
+  if (startId === endId) return distances;
+  const queue = [startId];
   for (let index = 0; index < queue.length; index++) {
-    const current = queue[index];
-    for (const neighbourId of adjacentHexIds(getHex(board, current.id))) {
-      if (seen.has(neighbourId) || !board.hexes[neighbourId] || blocked(neighbourId)) continue;
-      if (neighbourId === endId) return current.distance + 1;
-      seen.add(neighbourId);
-      queue.push({ id: neighbourId, distance: current.distance + 1 });
+    const id2 = queue[index];
+    const distance = distances.get(id2);
+    if (distance >= limit) break;
+    for (const nextId of adjacentHexIds(board.hexes[id2])) {
+      const next = board.hexes[nextId];
+      if (!next || next.terrain === "blackHoleCore" || distances.has(nextId)) continue;
+      distances.set(nextId, distance + 1);
+      if (nextId === endId) return distances;
+      queue.push(nextId);
     }
   }
-  return void 0;
+  return distances;
+}
+var passablePathDistances = (board, startId, limit = Infinity) => rangeDistances(board, startId, limit);
+var passablePathDistance = (board, startId, endId) => {
+  const end = board.hexes[endId];
+  if (!end || end.terrain === "blackHoleCore") return void 0;
+  return rangeDistances(board, startId, Infinity, endId).get(endId);
 };
 var sideCoordinates = ({ q, r }) => [2 * q + r, q + 2 * r, q - r];
 var beamHexes = (board, startId, endId) => {
@@ -4317,34 +4350,63 @@ function recoveryMarker(tile, colors) {
   return { label: labels.join(" \xB7 "), art: parts.join("") };
 }
 
+// src/pilot-status.ts
+function pilotStatuses(state2, id2, terrainNames) {
+  const pilot = state2.players[id2];
+  if (!pilot || pilot.eliminated) return [];
+  const statuses = [];
+  if (pilot.skipNextDraw) statuses.push({ kind: "signalInterference", label: "\u4FE1\u53F7\u5E72\u6270", detail: "\u8DF3\u8FC7\u4E0B\u4E00\u6B21\u6478\u724C\u9636\u6BB5\u3002" });
+  if (pilot.immuneNextDamage) statuses.push({ kind: "voidPhase", label: "\u76F8\u4F4D", detail: "\u514D\u75AB\u4E0B\u4E00\u6B21\u53D7\u5230\u7684\u4F24\u5BB3\u3002" });
+  if (pilot.energyZeroNextTurn) statuses.push({ kind: "energyDrain", label: "\u80FD\u91CF\u6C72\u53D6", detail: "\u4E0B\u56DE\u5408\u5F00\u59CB\u65F6\u80FD\u91CF\u6E05\u96F6\u3002" });
+  const partners = [];
+  for (const { targetId, anchor } of state2.tethers) {
+    if (anchor.kind === "hex" && targetId === id2) {
+      const hex = state2.board.hexes[anchor.hexId];
+      if (hex) partners.push(`${terrainNames[hex.terrain]}\uFF08${anchor.hexId}\uFF09`);
+    } else if (anchor.kind === "player" && (targetId === id2 || anchor.playerId === id2)) {
+      const other = state2.players[targetId === id2 ? anchor.playerId : targetId];
+      if (other && !other.eliminated) partners.push(pilotName(other.name));
+    }
+  }
+  if (partners.length) statuses.push({
+    kind: "magneticTether",
+    label: "\u78C1\u529B\u94FE",
+    detail: `\u8FDE\u63A5\u81F3${partners.join("\u3001")}\u3002\u8DDD\u79BB\u8D85\u8FC7 ${MAX_TETHER_LENGTH} \u683C\u65F6\u65AD\u88C2\uFF0C\u79FB\u52A8\u8005\u53D7\u5230 2 \u70B9\u4F24\u5BB3\u3002`
+  });
+  return statuses;
+}
+
 // src/skill-targets.ts
 function skillTargets(state2) {
   const pending = state2.pending;
-  if (pending?.kind !== "hackWindow") return;
-  const played = pending.data.sourceCard;
-  if (!played) return;
+  if (!pending || !["hackWindow", "droneDodge", "beamDodge"].includes(pending.kind)) return;
+  const swarmResponse = pending.kind === "droneDodge";
+  const beamResponse = pending.kind === "beamDodge";
+  const id2 = swarmResponse ? "droneSwarm" : beamResponse ? "ancientDefenseBeam" : pending.data.sourceCard?.cardId;
+  const casterId = pending.kind === "hackWindow" ? pending.actorId : pending.data.sourceId;
+  if (!id2 || typeof casterId !== "string" || !state2.players[casterId]) return;
   const declared = pending.data.targeting ?? {};
-  const alive2 = state2.turnOrder.filter((id2) => !state2.players[id2].eliminated);
-  const casterId = pending.actorId;
-  const result = { cardId: played.cardId, casterId, targetIds: [], areaHexes: [] };
-  const start = declared.targetHexId;
-  const end = declared.secondTargetHexId;
-  if (played.cardId === "droneSwarm" && start && state2.board.hexes[start]) {
+  const alive2 = state2.turnOrder.filter((id3) => !state2.players[id3].eliminated);
+  const result = { cardId: id2, casterId, targetIds: [], areaHexes: [] };
+  const emitters = beamResponse ? pending.data.emitterHexes : void 0;
+  const start = swarmResponse ? pending.data.targetHexId : emitters?.[0] ?? declared.targetHexId;
+  const end = emitters?.[1] ?? declared.secondTargetHexId;
+  if (id2 === "droneSwarm" && start && state2.board.hexes[start]) {
     result.centreHex = start;
     const centre = state2.board.hexes[start];
-    const radius = card(played.cardId).areaRadius ?? 0;
-    result.areaHexes = Object.keys(state2.board.hexes).filter((id2) => hexDistance(centre, state2.board.hexes[id2]) <= radius);
-  } else if (played.cardId === "ancientDefenseBeam" && start && end && state2.board.hexes[start] && state2.board.hexes[end]) {
+    const radius = card(id2).areaRadius ?? 0;
+    result.areaHexes = Object.keys(state2.board.hexes).filter((id3) => hexDistance(centre, state2.board.hexes[id3]) <= radius);
+  } else if (id2 === "ancientDefenseBeam" && start && end && state2.board.hexes[start] && state2.board.hexes[end]) {
     result.endpoints = [start, end];
     result.areaHexes = beamHexes(state2.board, start, end);
-  } else if (played.cardId === "harvestDay") {
+  } else if (id2 === "harvestDay") {
     const first = alive2.indexOf(casterId);
     result.targetIds = [...alive2.slice(first), ...alive2.slice(0, first)];
   } else if (declared.targetPlayerId && alive2.includes(declared.targetPlayerId)) {
     result.targetIds = [declared.targetPlayerId];
   }
   if (result.areaHexes.length) {
-    result.targetIds = alive2.filter((id2) => result.areaHexes.includes(state2.players[id2].position));
+    result.targetIds = alive2.filter((id3) => result.areaHexes.includes(state2.players[id3].position));
   }
   return result;
 }
@@ -4569,21 +4631,8 @@ var hasEquipment2 = (p, cardId) => p.equipment.some((instance) => instance.cardI
 var specialTargetCards = /* @__PURE__ */ new Set(["shoot", "enhancedShoot", "signalInterference", "voidPhase", "breacherMissile", "plunder", "energyDrain", "magneticTether", "remoteControl", "standoff"]);
 var hexTargetCards = /* @__PURE__ */ new Set(["droneSwarm"]);
 function reachableMoveHexes(startHexId, energy) {
-  const reachable = /* @__PURE__ */ new Set();
-  const visited = /* @__PURE__ */ new Map([[startHexId, 0]]);
-  const queue = [startHexId];
-  for (let index = 0; index < queue.length; index++) {
-    const current = queue[index];
-    const cost = visited.get(current);
-    if (cost === energy) continue;
-    for (const nextId of adjacentHexIds(getHex(state.board, current))) {
-      const next = state.board.hexes[nextId];
-      if (!next || next.terrain === "blackHoleCore" || visited.has(nextId)) continue;
-      visited.set(nextId, cost + 1);
-      reachable.add(nextId);
-      queue.push(nextId);
-    }
-  }
+  const reachable = new Set(passablePathDistances(state.board, startHexId, energy).keys());
+  reachable.delete(startHexId);
   return reachable;
 }
 function movementPath(startHexId, destinationHexId, energy) {
@@ -4610,8 +4659,18 @@ function movementPath(startHexId, destinationHexId, energy) {
   }
   return void 0;
 }
-function reachableAttackHexes(startHexId, range) {
-  return new Set(Object.keys(state.board.hexes).filter((hexId) => hexId !== startHexId && (passablePathDistance(state.board, startHexId, hexId) ?? Infinity) <= range));
+var lastTargetPaths;
+function targetDistances() {
+  const start = actor().position;
+  if (!lastTargetPaths || lastTargetPaths.board !== state.board || lastTargetPaths.start !== start) {
+    lastTargetPaths = { board: state.board, start, distances: passablePathDistances(state.board, start) };
+  }
+  return lastTargetPaths.distances;
+}
+function reachableTargetHexes(range) {
+  const reachable = /* @__PURE__ */ new Set();
+  for (const [hex, distance] of targetDistances()) if (distance <= range) reachable.add(hex);
+  return reachable;
 }
 function selectedKind(instance = selectedCard()) {
   if (!instance) return "none";
@@ -4625,26 +4684,53 @@ function selectedKind(instance = selectedCard()) {
 function currentCardCost(instance, owner = actor()) {
   return instance.cardId === "shoot" ? getShootCost(owner) : card(instance.cardId).cost;
 }
+function targetedCardRange(instance) {
+  const definition = card(instance.cardId);
+  return (definition.range ?? getEffectiveRange(actor(), "attack")) + (definition.category === "skill" ? getEffectiveRange(actor(), "skill") : 0);
+}
+function hasPlayerCastRange(instance) {
+  return instance.cardId === "shoot" || selectedKind(instance) === "player" && card(instance.cardId).range !== void 0;
+}
 function legalPlayerTargetIds(instance = selectedCard()) {
   if (!instance || selectedKind(instance) !== "player") return /* @__PURE__ */ new Set();
-  const definition = card(instance.cardId);
   const current = actor();
   const candidates = playerIds.filter((id2) => !state.players[id2].eliminated);
   if (instance.cardId === "enhancedShoot") return new Set(candidates);
   if (instance.cardId === "remoteControl") return state.lastDamage?.sourceId === current.id && state.lastDamage.targetId ? /* @__PURE__ */ new Set([state.lastDamage.targetId]) : /* @__PURE__ */ new Set();
-  const range = instance.cardId === "shoot" ? getEffectiveRange(current, "attack") : (definition.range ?? getEffectiveRange(current, "attack")) + (definition.category === "skill" ? getEffectiveRange(current, "skill") : 0);
-  return new Set(candidates.filter((id2) => (passablePathDistance(state.board, current.position, state.players[id2].position) ?? Infinity) <= range && (instance.cardId !== "magneticTether" || hasTetherAnchor(state, id2))));
+  const range = targetedCardRange(instance);
+  const distances = targetDistances();
+  return new Set(candidates.filter((id2) => (distances.get(state.players[id2].position) ?? Infinity) <= range && (instance.cardId !== "magneticTether" || hasTetherAnchor(state, id2))));
 }
 function legalTargetHexes(instance = selectedCard()) {
   if (!instance) return /* @__PURE__ */ new Set();
-  const current = actor();
   if (selectedKind(instance) === "hex") {
-    const definition = card(instance.cardId);
-    const range = (definition.range ?? 0) + getEffectiveRange(current, "skill");
-    return new Set(Object.keys(state.board.hexes).filter((hexId) => (passablePathDistance(state.board, current.position, hexId) ?? Infinity) <= range));
+    return reachableTargetHexes(targetedCardRange(instance));
   }
   if (selectedKind(instance) === "beam") return new Set(Object.keys(state.board.hexes).filter((hexId) => state.board.hexes[hexId].terrain === "station"));
   return /* @__PURE__ */ new Set();
+}
+function selectPlayerTarget(instance, hexId, pilotId) {
+  const occupants = playerAt(hexId);
+  const legal = legalPlayerTargetIds(instance);
+  const candidates = occupants.filter((id2) => legal.has(id2));
+  const chosen = pilotId ?? (candidates.length === 1 ? candidates[0] : void 0);
+  selectedTargetId = chosen && legal.has(chosen) ? chosen : void 0;
+  lastError = "";
+  if (!selectedTargetId) {
+    const distance = targetDistances().get(hexId);
+    const range = targetedCardRange(instance);
+    if (hasPlayerCastRange(instance) && (distance === void 0 || distance > range)) {
+      const name = cardName(instance.cardId);
+      lastError = distance === void 0 ? `\u6CA1\u6709\u53EF\u8FBE\u6B64\u683C\u7684\u8DEF\u5F84\u3002\u300C${name}\u300D\u5F53\u524D\u5C04\u7A0B\u4E3A ${range} \u683C\u3002` : `\u76EE\u6807\u8DDD\u4F60 ${distance} \u683C\uFF0C\u8D85\u51FA\u300C${name}\u300D\u5F53\u524D ${range} \u683C\u7684\u5C04\u7A0B\u3002`;
+    } else if (!pilotId && candidates.length > 1) {
+      lastError = "\u540C\u683C\u6709\u591A\u8258\u98DE\u8239\uFF0C\u8BF7\u70B9\u8981\u6307\u5B9A\u7684\u98DE\u8239\u3001\u7F16\u53F7\u6216\u4E0B\u65B9\u7684\u9A7E\u9A76\u5458\u72B6\u6001\u680F\u3002";
+    } else if (occupants.length || pilotId) {
+      lastError = "\u5F53\u524D\u6240\u9009\u724C\u4E0D\u80FD\u6307\u5B9A\u8FD9\u540D\u9A7E\u9A76\u5458\u3002";
+    } else {
+      lastError = "\u8FD9\u4E2A\u5730\u683C\u4E0A\u6CA1\u6709\u53EF\u6307\u5B9A\u7684\u9A7E\u9A76\u5458\u3002";
+    }
+  }
+  render();
 }
 function selectedEffectHexes(instance = selectedCard()) {
   if (!instance || instance.cardId !== "droneSwarm" || !selectedHexId) return /* @__PURE__ */ new Set();
@@ -4830,8 +4916,10 @@ function playerPanel(id2, skill) {
   const hidden = (online.view?.equipmentCounts?.[id2] ?? p.equipment.length) - visible.length;
   const equipment = visible.map((item) => `<button type="button" class="equipment-link" data-inspect-equipment="${escaping(item.instanceId)}" aria-label="\u67E5\u770B${escaping(cardName(item.cardId))}\u8BE6\u60C5" aria-haspopup="dialog">${escaping(cardName(item.cardId))}</button>`).join("") + (hidden > 0 ? `<span class="unrevealed-equipment">\u672A\u516C\u5F00\u88C5\u5907 \xD7${hidden}</span>` : "");
   const inventory = emptySeat ? "\u7A7A\u5EA7" : p.eliminated ? `\u590D\u6D3B\u5012\u8BA1\u65F6 ${p.deathCountdown}` : `<span>${online.view?.handCounts[id2] ?? p.hand.length} \u5F20\u624B\u724C \xB7</span> ${equipment || "\u65E0\u88C5\u5907"}`;
+  const badges = emptySeat ? [] : pilotStatuses(state, id2, terrainLabels);
   return `<article class="pilot ${isActive ? "active" : ""} ${isTarget ? "target" : ""} ${isCandidate ? "candidate" : ""} ${isSkillTarget ? "skill-target" : ""} ${p.eliminated ? "eliminated" : ""}" data-player="${id2}" style="--pilot:${playerColors[id2]}">
-    <span class="pilot-head"><button type="button" class="pilot-select" data-select-pilot="${id2}" aria-label="${escaping(pilotAction)}" title="${escaping(pilotAction)}" ${isCandidate ? `aria-pressed="${isTarget}"` : ""}><strong>${escaping(pilotName(p.name))}</strong></button><span class="pilot-role">${status}${isSkillTarget ? ' <b class="target-tag">\u76EE\u6807</b>' : ""}</span></span>
+    <span class="pilot-head"><button type="button" class="pilot-select" id="pilot-locate-${id2}" data-select-pilot="${id2}" aria-label="${escaping(pilotAction)}" title="${escaping(pilotAction)}" ${isCandidate ? `aria-pressed="${isTarget}"` : ""}><strong>${escaping(pilotName(p.name))}</strong></button><span class="pilot-role">${status}${isSkillTarget ? ' <b class="target-tag">\u76EE\u6807</b>' : ""}</span></span>
+    ${badges.length ? `<span class="pilot-statuses">${badges.map(({ kind, label, detail }) => `<label for="pilot-locate-${id2}" data-status="${kind}" title="${escaping(detail)}"><span role="img" aria-label="${escaping(label + "\uFF0C" + detail)}">${escaping(label)}</span></label>`).join("")}</span>` : ""}
     ${pilotMeters(p, getEffectiveRange({ ...p, equipment: visible }, "attack"), hidden > 0)}
     <span class="pilot-sub">${inventory}</span>
   </article>`;
@@ -4864,6 +4952,12 @@ function inspectEquipment(button) {
   dialog.showModal();
   scheduleComputer();
 }
+function isRemoteStep(hexId) {
+  const pending = state.pending;
+  if (pending?.kind !== "remoteMove" || !canControl(pending.actorId)) return false;
+  const target = state.players[pending.data.targetId];
+  return !!target && hexDistance(getHex(state.board, target.position), getHex(state.board, hexId)) === 1;
+}
 function mapCell(hexId, moveRange, targetRange, effectRange, beamRange, skill, recovery) {
   const hex = getHex(state.board, hexId);
   const point = mapHexToImagePoint(hex);
@@ -4871,15 +4965,16 @@ function mapCell(hexId, moveRange, targetRange, effectRange, beamRange, skill, r
   const hasMarker = occupants.length > 0;
   const selected = hexId === selectedHexId || hexId === selectedSecondHexId;
   const canMove = moveRange.has(hexId);
-  const canTarget = targetRange.has(hexId);
   const isEffect = effectRange.has(hexId);
   const isBeam = beamRange.has(hexId);
-  const isPendingTarget = state.pending?.kind === "remoteMove" && canControl(state.pending.actorId) || inTetherAnchorRange(hexId) && (isTetherAnchorTerrain(hex.terrain) || occupants.some(tetherAnchorPilot));
+  const anchorRange = inTetherAnchorRange(hexId);
+  const canTarget = targetRange.has(hexId) || anchorRange;
+  const isPendingTarget = isRemoteStep(hexId) || anchorRange && (isTetherAnchorTerrain(hex.terrain) || occupants.some(tetherAnchorPilot));
   const affected = occupants.filter((id2) => skill?.targetIds.includes(id2));
   const markers = occupants.map((id2) => {
     const seat = Number(id2.slice(1));
     const tile = seat + 4;
-    return `<i class="ship ${affected.includes(id2) ? "skill-target-ship" : ""} ${id2 === state.artifactCarrierId ? "artifact-carrier" : ""}" data-ship="${id2}" style="--pilot:${playerColors[id2]}"><span class="ship-art" aria-hidden="true"><svg viewBox="${tile % 4 * 256} ${Math.floor(tile / 4) * 256} 256 256"><use href="#sector-objects"/></svg></span><b class="ship-number">${seat}</b></i>`;
+    return `<i class="ship ${affected.includes(id2) || selectedTargetId === id2 ? "skill-target-ship" : ""} ${id2 === state.artifactCarrierId ? "artifact-carrier" : ""}" data-ship="${id2}" style="--pilot:${playerColors[id2]}"><span class="ship-art" aria-hidden="true"><svg viewBox="${tile % 4 * 256} ${Math.floor(tile / 4) * 256} 256 256"><use href="#sector-objects"/></svg></span><b class="ship-number">${seat}</b></i>`;
   }).join("");
   const aimPoint = skill?.centreHex === hexId || skill?.endpoints?.includes(hexId);
   const marker = recoveryMarker(recovery.get(hexId), playerColors);
@@ -5013,7 +5108,9 @@ function selectionTray() {
   let ready = !noEnergy;
   if (kind === "player") {
     const target = selectedTargetId ? state.players[selectedTargetId] : void 0;
-    instruction = target ? `\u76EE\u6807\u5DF2\u9009\u5B9A\u4E3A${pilotName(target.name)}\u3002` : "\u5728\u5730\u56FE\u6216\u9A7E\u9A76\u5458\u9762\u677F\u4E0A\u9009\u62E9\u9AD8\u4EAE\u7684\u76EE\u6807\u3002";
+    instruction = target ? `\u76EE\u6807\u5DF2\u9009\u5B9A\u4E3A${pilotName(target.name)}\u3002` : lastError || "\u5728\u5730\u56FE\u6216\u9A7E\u9A76\u5458\u9762\u677F\u4E0A\u9009\u62E9\u9AD8\u4EAE\u7684\u76EE\u6807\u3002";
+    if (!target && !lastError && hasPlayerCastRange(selected))
+      instruction = `\u9009\u62E9 ${targetedCardRange(selected)} \u683C\u5185\u7684\u9A7E\u9A76\u5458\u3002\u540C\u683C\u6709\u591A\u8258\u98DE\u8239\u65F6\uFF0C\u53EF\u70B9\u51FB\u8239\u8EAB\u6216\u7F16\u53F7\u3002`;
     if (!target && selected.cardId === "magneticTether" && !legalPlayerTargetIds(selected).size)
       instruction = "\u5C04\u7A0B\u5185\u6CA1\u6709\u53EF\u7ED1\u5B9A\u7684\u98DE\u8239\u3002\u76EE\u6807\u5468\u56F4 5 \u683C\u5185\u987B\u6709\u661F\u7403\u3001\u7A7A\u95F4\u7AD9\u6216\u53E6\u4E00\u8258\u8239\u3002";
     confirmLabel = `\u786E\u8BA4\u4F7F\u7528\u300C${name}\u300D`;
@@ -5031,6 +5128,9 @@ function selectionTray() {
   } else if (kind === "equip") {
     instruction = `\u5F53\u524D\u5DF2\u4F7F\u7528 ${actor().equipment.length} / ${Math.max(0, Math.floor(actor().hp / 2))} \u4E2A\u88C5\u5907\u69FD\u3002`;
     confirmLabel = `\u88C5\u5907\u300C${name}\u300D`;
+  } else if (selected.cardId === "harvestDay") {
+    instruction = "\u6240\u6709\u5B58\u6D3B\u9A7E\u9A76\u5458\u53C2\u4E0E\uFF0C\u4ECE\u4F60\u5F00\u59CB\u4F9D\u6B21\u9009\u724C\u3002";
+    confirmLabel = `\u4F7F\u7528\u300C${name}\u300D`;
   } else {
     instruction = "\u5BF9\u81EA\u5DF1\u4F7F\u7528\u6B64\u724C\u3002";
     confirmLabel = `\u4F7F\u7528\u300C${name}\u300D`;
@@ -5091,6 +5191,20 @@ function actionPanel() {
     ${recyclerControls}
   </section>`;
 }
+function rangeLegend(selected, skill) {
+  const key = (tone, label) => `<span class="range-key"><i class="key-${tone}"></i>${label}</span>`;
+  if (state.pending?.kind === "remoteMove" && canControl(state.pending.actorId)) return key("move", "\u53EF\u63A8\u52A8\u4E00\u683C");
+  if (state.pending?.kind === "tetherAnchor" && canControl(state.pending.actorId)) return key("cast", "\u951A\u70B9\u8303\u56F4 5 \u683C") + key("move", "\u53EF\u9009\u951A\u70B9");
+  const id2 = selected?.cardId ?? skill?.cardId;
+  if (id2 === "droneSwarm") return (selected ? key("cast", `\u9009\u4E2D\u5FC3 ${targetedCardRange(selected)} \u683C`) : "") + key("area", `\u7206\u533A\u534A\u5F84 ${card(id2).areaRadius} \u683C`);
+  if (id2 === "ancientDefenseBeam") return (selected ? key("cast", "\u53EF\u9009\u7A7A\u95F4\u7AD9") : "") + key("beam", "\u5149\u675F\u8986\u76D6");
+  if (id2 === "harvestDay") return key("target", "\u6240\u6709\u5B58\u6D3B\u9A7E\u9A76\u5458");
+  if (skill) return key("target", "\u4F5C\u7528\u5BF9\u8C61");
+  if (selected && hasPlayerCastRange(selected)) return key("cast", `${card(selected.cardId).category === "skill" ? "\u6280\u80FD\u5C04\u7A0B" : "\u653B\u51FB\u5C04\u7A0B"} ${targetedCardRange(selected)} \u683C`);
+  if (selected && selectedKind(selected) === "player") return key("cast", "\u53EF\u9009\u76EE\u6807");
+  if (selected || state.pending || state.phase !== "action" || !myTurn()) return "";
+  return key("move", "\u79FB\u52A8\u8303\u56F4");
+}
 function render() {
   scheduleComputer();
   if (online.lobby) {
@@ -5120,12 +5234,13 @@ function render() {
   }
   const current = actor();
   const pendingOwner = state.pending && state.pending.kind !== "hackWindow" ? state.players[state.pending.actorId] : void 0;
-  const skill = skillTargets(state);
   const selected = selectedCard();
   const isActionPreview = myTurn() && state.phase === "action" && !state.pending;
+  const preview = isActionPreview ? selected : void 0;
+  const skill = preview?.cardId === "harvestDay" ? { cardId: preview.cardId, casterId: current.id, targetIds: playerIds.filter((id2) => !state.players[id2].eliminated), areaHexes: [] } : skillTargets(state);
   const moveRange = isActionPreview && !selected ? reachableMoveHexes(current.position, current.energy) : /* @__PURE__ */ new Set();
   const playerTargets = isActionPreview ? legalPlayerTargetIds(selected) : /* @__PURE__ */ new Set();
-  const targetRange = isActionPreview && selected?.cardId === "shoot" ? reachableAttackHexes(current.position, getEffectiveRange(current, "attack")) : isActionPreview && selectedKind(selected) === "player" ? new Set([...playerTargets].map((id2) => state.players[id2].position)) : isActionPreview ? legalTargetHexes(selected) : /* @__PURE__ */ new Set();
+  const targetRange = isActionPreview && selected && hasPlayerCastRange(selected) ? reachableTargetHexes(targetedCardRange(selected)) : isActionPreview && selectedKind(selected) === "player" ? new Set([...playerTargets].map((id2) => state.players[id2].position)) : isActionPreview ? legalTargetHexes(selected) : /* @__PURE__ */ new Set();
   const effectRange = isActionPreview ? selectedEffectHexes(selected) : new Set(skill?.centreHex ? skill.areaHexes : []);
   const beamRange = isActionPreview ? selectedBeamHexes(selected) : new Set(skill?.endpoints ? skill.areaHexes : []);
   const recovery = recoveryTiles(state);
@@ -5148,7 +5263,7 @@ function render() {
       ${room ? "<button data-copy-room>\u590D\u5236\u9080\u8BF7\u94FE\u63A5</button>" : ""}${!roomsAvailable ? "" : `<button data-lobby ${online.busy ? "disabled" : ""}>${room ? "\u623F\u95F4\u83DC\u5355" : "\u8054\u673A\u5BF9\u6218"}</button>`}${room ? "" : '<button class="subtle" data-new-game>\u91CD\u65B0\u5F00\u5C40</button>'}</div></header>
     <main class="layout">
       <section class="board-column" aria-label="\u6218\u573A">
-        <div class="board-panel"><div class="board-heading"><h2>${compass}\u6218\u672F\u661F\u56FE</h2>${practice && !room && computerCaption ? `<p class="action-caption" role="status">${escaping(computerCaption)}</p>` : ""}<span class="map-legend">${state.deathDrops.length ? '<span class="wreck-key"><svg viewBox="0 0 96 96" aria-hidden="true"><use href="#wreck-sprite"/></svg>\u6B8B\u9AB8</span>' : ""}${playerIds.some((id2) => state.players[id2].eliminated) ? '<span class="spawn-key">\u2316 \u590D\u6D3B\u70B9</span>' : ""}${skill ? '<span class="target-key">\u25CE</span>\u4F5C\u7528\u5BF9\u8C61' : "<i></i>\u79FB\u52A8\u8303\u56F4 <i></i>\u653B\u51FB\u8303\u56F4"}</span></div>
+        <div class="board-panel"><div class="board-heading"><h2>${compass}\u6218\u672F\u661F\u56FE</h2>${practice && !room && computerCaption ? `<p class="action-caption" role="status">${escaping(computerCaption)}</p>` : ""}<span class="map-legend">${state.deathDrops.length ? '<span class="wreck-key"><svg viewBox="0 0 96 96" aria-hidden="true"><use href="#wreck-sprite"/></svg>\u6B8B\u9AB8</span>' : ""}${playerIds.some((id2) => state.players[id2].eliminated) ? '<span class="spawn-key">\u2316 \u590D\u6D3B\u70B9</span>' : ""}${rangeLegend(preview, skill)}</span></div>
           <div class="table"><div class="map-frame"><div class="map" aria-label="\u5BF9\u6218\u5730\u56FE" style="--hex-width:${100 * MAP_IMAGE.columnStep / MAP_IMAGE.width}%;--hex-height:${200 * MAP_IMAGE.hexRadius / MAP_IMAGE.height}%">${tetherOverlay(state)}${Object.keys(state.board.hexes).map((hexId) => mapCell(hexId, moveRange, targetRange, effectRange, beamRange, skill, recovery)).join("")}</div></div>${mapControls}</div>
         </div>
         <aside class="sidebar pilots"><h2>\u9A7E\u9A76\u5458</h2>${playerIds.map((id2) => playerPanel(id2, skill)).join("")}</aside>
@@ -5265,19 +5380,16 @@ function wireEvents() {
     }
     const chosen = selectedCard();
     if (!chosen || selectedKind(chosen) !== "player") return;
-    if (!legalPlayerTargetIds(chosen).has(id2)) {
-      lastError = "\u5F53\u524D\u6240\u9009\u724C\u4E0D\u80FD\u6307\u5B9A\u8FD9\u540D\u9A7E\u9A76\u5458\u3002";
-      render();
-      return;
-    }
-    selectedTargetId = id2;
-    render();
+    selectPlayerTarget(chosen, state.players[id2].position, id2);
   }));
-  document.querySelectorAll("[data-hex]").forEach((button) => button.addEventListener("click", () => {
+  document.querySelectorAll("[data-hex]").forEach((button) => button.addEventListener("click", (event2) => {
     const hexId = button.dataset.hex;
+    const ship = event2.target instanceof Element ? event2.target.closest("[data-ship]")?.dataset.ship : void 0;
     if (state.pending?.kind === "tetherAnchor") {
       if (!inTetherAnchorRange(hexId)) return;
-      if (isTetherAnchorTerrain(getHex(state.board, hexId).terrain)) {
+      if (ship && tetherAnchorPilot(ship)) {
+        run({ type: "RESPOND", playerId: state.pending.actorId, targetPlayerId: ship });
+      } else if (isTetherAnchorTerrain(getHex(state.board, hexId).terrain)) {
         run({ type: "RESPOND", playerId: state.pending.actorId, targetHexId: hexId });
       } else {
         const pilots = playerAt(hexId).filter(tetherAnchorPilot);
@@ -5290,7 +5402,7 @@ function wireEvents() {
       return;
     }
     if (state.pending?.kind === "remoteMove") {
-      run({ type: "RESPOND", playerId: state.pending.actorId, targetHexId: hexId });
+      if (isRemoteStep(hexId)) run({ type: "RESPOND", playerId: state.pending.actorId, targetHexId: hexId });
       return;
     }
     const chosen = selectedCard();
@@ -5300,6 +5412,7 @@ function wireEvents() {
         render();
         return;
       }
+      lastError = "";
       if (!selectedHexId) selectedHexId = hexId;
       else if (hexId !== selectedHexId) selectedSecondHexId = hexId;
       else {
@@ -5314,22 +5427,13 @@ function wireEvents() {
         render();
         return;
       }
+      lastError = "";
       selectedHexId = hexId;
       render();
       return;
     }
     if (chosen && specialTargetCards.has(chosen.cardId)) {
-      const targets = playerAt(hexId);
-      if (targets.length === 1 && legalPlayerTargetIds(chosen).has(targets[0])) {
-        selectedTargetId = targets[0];
-        render();
-      } else if (targets.length > 1) {
-        lastError = "\u8FD9\u4E2A\u5730\u683C\u4E0A\u6709\u591A\u540D\u9A7E\u9A76\u5458\uFF0C\u8BF7\u5728\u9A7E\u9A76\u5458\u9762\u677F\u4E0A\u9009\u62E9\u76EE\u6807\u3002";
-        render();
-      } else {
-        lastError = "\u8FD9\u4E2A\u5730\u683C\u4E0A\u6CA1\u6709\u53EF\u6307\u5B9A\u7684\u9A7E\u9A76\u5458\u3002";
-        render();
-      }
+      selectPlayerTarget(chosen, hexId, ship);
       return;
     }
     if (myTurn() && state.phase === "action" && !state.pending) {
@@ -5389,6 +5493,7 @@ function wireEvents() {
       render();
       return;
     }
+    lastError = "";
     if (selectedCardId === instanceId) {
       clearSelection();
       render();

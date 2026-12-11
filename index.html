@@ -869,6 +869,8 @@ dialog::backdrop { background: #03101ccd; }
 .premium .face-head small { color:#dfb9ff; }
 .print-face .card-text { color:#f1f6fa; font: 500 4.85cqw/1.2 "Microsoft YaHei UI", sans-serif; padding: .65cqw 0 0; }
 .dense-copy .card-text { font-size: 4.4cqw; line-height: 1.17; }
+[data-face="magneticTether"] .card-text { font-size: 3.75cqw; line-height: 1.14; }
+[data-face="droneSwarm"] .card-text { font-size: 3.55cqw; line-height: 1.14; }
 [data-face="ancientDefenseBeam"] .card-text { font-size: 4.15cqw; }
 .artifact-face .face-copy { inset: 77% 8.8% 7%; }
 .artifact-face .card-name, .artifact-face .card-text { color: #f9e783; }
@@ -1450,6 +1452,18 @@ var player = (state2, id2) => {
   return found;
 };
 var hasEquipment = (p, id2) => p.equipment.some((c) => c.cardId === id2);
+function revealEquipment(owner, cardId, events) {
+  const item = owner.equipment.find((e) => e.cardId === cardId);
+  if (!item || item.revealed) return;
+  item.revealed = true;
+  event(
+    events,
+    "equipmentRevealed",
+    `${owner.name} reveals ${card(cardId).name}.`,
+    owner.id,
+    { cardId, instanceId: item.instanceId }
+  );
+}
 var equipmentLimit = (p) => Math.max(0, Math.floor(p.hp / 2));
 var getEffectiveRange = (p, kind) => {
   if (kind === "attack") return Math.max(0, 3 + (hasEquipment(p, "armorPiercingRounds") ? 1 : 0) + (hasEquipment(p, "swarmMissiles") ? -1 : 0) + (hasEquipment(p, "tachyonLance") ? 4 : 0) + (hasEquipment(p, "focusedArcEmitter") ? 2 : 0));
@@ -1463,7 +1477,10 @@ var removeFromHand = (p, instanceId) => {
   if (i < 0) throw new Error("Card is not in hand");
   return p.hand.splice(i, 1)[0];
 };
-var discard = (state2, instance) => (instance.deck === "standard" ? state2.standardDiscard : state2.premiumDiscard).push(instance);
+var discard = (state2, instance) => {
+  delete instance.revealed;
+  (instance.deck === "standard" ? state2.standardDiscard : state2.premiumDiscard).push(instance);
+};
 var shuffle = (items, rng2) => {
   for (let i = items.length - 1; i > 0; i--) {
     const j = rng2.nextInt(i + 1);
@@ -1539,15 +1556,29 @@ var dealDamage = (state2, targetId, amount, sourceInfo, events) => {
   const originHexes = sourceInfo.originHexes ?? [source?.position ?? target.position];
   const distance = damageSourceDistance(state2.board, target.position, originHexes);
   const ignoresEquipment = sourceInfo.ignoresEquipment ?? (kind === "attack" && !!source && hasEquipment(source, "armorPiercingRounds"));
-  if (!ignoresEquipment && kind === "skill" && hasEquipment(target, "reinforcedPlating")) amount--;
-  if (amount > 0 && !ignoresEquipment && distance > 1 && hasEquipment(target, "energyDampeningField")) {
+  const dampens = distance > 1 && hasEquipment(target, "energyDampeningField");
+  const isSwarm = sourceCard?.cardId === "droneSwarm" || sourceInfo.swarmCentre !== void 0;
+  const deflects = kind !== "terrain" && source && !(isSwarm && source.id === targetId) && hasEquipment(target, "particleDeflector");
+  const canRecover = sourceCard && !card(sourceCard.cardId).equipment && hasEquipment(target, "reverseEngineering");
+  if (ignoresEquipment && source) {
+    const discardPile = sourceCard?.deck === "premium" ? state2.premiumDiscard : state2.standardDiscard;
+    if (dampens || deflects || canRecover && discardPile.some((c) => c.instanceId === sourceCard.instanceId)) {
+      revealEquipment(source, "armorPiercingRounds", events);
+    }
+  }
+  if (!ignoresEquipment && kind === "skill" && hasEquipment(target, "reinforcedPlating")) {
+    revealEquipment(target, "reinforcedPlating", events);
+    amount--;
+  }
+  if (amount > 0 && !ignoresEquipment && dampens) {
+    revealEquipment(target, "energyDampeningField", events);
     amount--;
     event(events, "damageDampened", `${target.name}'s Energy Dampening Field reduces damage by 1 at range ${distance}.`, targetId, { distance, remaining: amount });
   }
   if (amount <= 0) return;
-  const deflector = ignoresEquipment || kind === "terrain" ? void 0 : target.equipment.find((c) => c.cardId === "particleDeflector");
-  const isSwarm = sourceCard?.cardId === "droneSwarm" || sourceInfo.swarmCentre !== void 0;
-  if (deflector && source && !(isSwarm && source.id === targetId)) {
+  if (!ignoresEquipment && deflects) {
+    const deflector = target.equipment.find((c) => c.cardId === "particleDeflector");
+    revealEquipment(target, "particleDeflector", events);
     target.equipment = target.equipment.filter((c) => c.instanceId !== deflector.instanceId);
     discard(state2, deflector);
     event(events, "damageReflected", `${target.name} reflects ${amount} damage.`, targetId, { amount });
@@ -1569,7 +1600,8 @@ var dealDamage = (state2, targetId, amount, sourceInfo, events) => {
     target.lastDamageSourceId = source.id;
     if (source.damagePoints >= 4) event(events, "upgradeAvailable", `${source.name} may spend 4 damage points for a max-HP or max-energy upgrade.`, source.id);
   } else target.lastDamageSourceId = void 0;
-  if (!ignoresEquipment && sourceCard && !card(sourceCard.cardId).equipment && hasEquipment(target, "reverseEngineering") && takeDiscardedCard(state2, sourceCard)) {
+  if (!ignoresEquipment && canRecover && takeDiscardedCard(state2, sourceCard)) {
+    revealEquipment(target, "reverseEngineering", events);
     receiveCard(state2, target, sourceCard, events);
     event(events, "reverseEngineered", `${target.name} recovers ${card(sourceCard.cardId).name} with Reverse Engineering.`, target.id);
   }
@@ -1584,6 +1616,7 @@ var eliminateIfNeeded = (state2, target, events) => {
     event(events, "killReward", `${killer.name} recovers ${recovery} HP for the kill.`, killer.id, { defeatedId: target.id, recovery });
   }
   target.eliminated = true;
+  for (const item of target.equipment) delete item.revealed;
   const cards2 = [...target.hand, ...target.equipment];
   target.hand = [];
   target.equipment = [];
@@ -1884,8 +1917,9 @@ function runCommand(next, command, rng2, events) {
       const instance = findCard(actor2, command.cardInstanceId);
       if (!instance || !card(instance.cardId).equipment) return fail("That card is not equipment");
       if (actor2.equipment.length >= equipmentLimit(actor2)) return fail("Equipment zone is full");
+      delete instance.revealed;
       actor2.equipment.push(removeFromHand(actor2, instance.instanceId));
-      event(events, "equipped", `${actor2.name} equips ${card(instance.cardId).name}.`, actor2.id);
+      event(events, "equipped", `${actor2.name} installs equipment.`, actor2.id);
       return { ok: true, state: next, events };
     }
     case "DISCARD": {
@@ -1911,6 +1945,7 @@ function runCommand(next, command, rng2, events) {
       if (!ids.length || new Set(ids).size !== ids.length || ids.some((id2) => !findCard(actor2, id2) || findCard(actor2, id2)?.cardId === "artifact")) return fail("Choose one or more non-Artifact hand cards to recycle");
       for (const id2 of ids) discard(next, removeFromHand(actor2, id2));
       actor2.resourceRecyclerUsed = true;
+      revealEquipment(actor2, "resourceRecycler", events);
       draw(next, actor2, "standard", ids.length, rng2, events);
       event(events, "resourceRecycled", `${actor2.name} recycles ${ids.length} card(s).`, actor2.id);
       return { ok: true, state: next, events };
@@ -1949,6 +1984,13 @@ function resolveCardEffect(state2, actor2, played, targeting, rng2, events) {
   switch (played.cardId) {
     case "shoot":
       if (!target || !inRange(state2, actor2, target, effectiveRange(actor2, "attack"))) return fail("Shoot needs a target within attack range");
+      revealEquipment(actor2, "tachyonLance", events);
+      revealEquipment(actor2, "swarmMissiles", events);
+      for (const weapon of ["focusedArcEmitter", "armorPiercingRounds"]) {
+        const publicRange = getEffectiveRange({ ...actor2, equipment: actor2.equipment.filter((item) => item.revealed) }, "attack");
+        if (inRange(state2, actor2, target, publicRange)) break;
+        revealEquipment(actor2, weapon, events);
+      }
       startAttack(state2, actor2.id, target.id, played);
       break;
     case "repair": {
@@ -2058,8 +2100,15 @@ function playCard(state2, actor2, command, rng2, events) {
   if (def.category === "reaction" || def.equipment || def.category === "artifact") return fail("This card must be used as a response or equipped");
   const target = command.targetPlayerId ? player(state2, command.targetPlayerId) : void 0;
   if (target?.eliminated) return fail("Choose a living target");
-  const skillRange = (def.range ?? effectiveRange(actor2, "attack")) + (def.category === "skill" ? effectiveRange(actor2, "skill") : 0);
-  if (target && def.range !== void 0 && !inRange(state2, actor2, target, skillRange)) return fail("Target is out of range");
+  const aimHex = instance.cardId === "droneSwarm" ? command.targetHexId : target?.position;
+  if (def.range !== void 0 && aimHex) {
+    const distance = passablePathDistance(state2.board, actor2.position, aimHex);
+    const skillBonus = def.category === "skill" ? effectiveRange(actor2, "skill") : 0;
+    if (distance === void 0 || distance > def.range + skillBonus) {
+      return fail(instance.cardId === "droneSwarm" ? "Drone Swarm centre hex is out of range" : "Target is out of range");
+    }
+    if (distance > def.range) revealEquipment(actor2, "quantumTeleporter", events);
+  }
   if (instance.cardId === "magneticTether" && (!target || !hasTetherAnchor(state2, target.id))) return fail("Magnetic Tether needs a target with an anchor within 5 hexes");
   if (instance.cardId === "remoteControl" && (!state2.lastDamage || state2.lastDamage.sourceId !== actor2.id || state2.lastDamage.targetId !== target?.id)) return fail("Remote Control must be played immediately after you damage that target");
   useCost(actor2, instance.cardId === "shoot" ? getShootCost(actor2) : def.cost);
@@ -2216,6 +2265,7 @@ function respond(state2, actor2, command, rng2, events) {
       return { ok: true, state: state2, events };
     }
     if (responses.some((c) => !isDodgeLike(actor2, c))) return fail("Choose Dodge cards or one Enhanced Dodge from your hand");
+    if (responses.some((c) => c?.cardId === "shoot")) revealEquipment(actor2, "recoilThruster", events);
     for (const id2 of ids) discard(state2, removeFromHand(actor2, id2));
     finishPending(state2);
     if (ids.length < required) {
@@ -2233,6 +2283,7 @@ function respond(state2, actor2, command, rng2, events) {
     }
     const sacrificed = command.cardInstanceId ? findCard(actor2, command.cardInstanceId) : void 0;
     if (!sacrificed || sacrificed.cardId === "artifact") return fail("Focused Arc Emitter needs one non-Artifact card to be discarded");
+    revealEquipment(actor2, "focusedArcEmitter", events);
     discard(state2, removeFromHand(actor2, sacrificed.instanceId));
     dealDamage(state2, continuation.targetId, 2, { kind: "attack", pilotId: continuation.sourceId, card: continuation.sourceCard }, events);
     finishPending(state2);
@@ -2263,8 +2314,10 @@ function respond(state2, actor2, command, rng2, events) {
     const response = command.cardInstanceId ? findCard(actor2, command.cardInstanceId) : void 0;
     const evades = isDodgeLike(actor2, response) || response?.cardId === "enhancedDodge";
     if (response && !evades) return fail("Drone Swarm can only be avoided with Dodge or Enhanced Dodge");
-    if (evades) discard(state2, removeFromHand(actor2, response.instanceId));
-    else dealDamage(state2, actor2.id, 2, {
+    if (evades) {
+      if (response.cardId === "shoot") revealEquipment(actor2, "recoilThruster", events);
+      discard(state2, removeFromHand(actor2, response.instanceId));
+    } else dealDamage(state2, actor2.id, 2, {
       kind: "skill",
       pilotId: pending.data.sourceId,
       swarmCentre: pending.data.targetHexId,
@@ -2281,8 +2334,10 @@ function respond(state2, actor2, command, rng2, events) {
     if (remaining[0] !== actor2.id) return fail("Ancient Defense Beam responses must resolve in order");
     const shoot = command.cardInstanceId ? findCard(actor2, command.cardInstanceId) : void 0;
     if (shoot && !isShootLike(actor2, shoot)) return fail("Ancient Defense Beam can only be answered by discarding Shoot");
-    if (shoot) discard(state2, removeFromHand(actor2, shoot.instanceId));
-    else {
+    if (shoot) {
+      if (shoot.cardId === "dodge") revealEquipment(actor2, "recoilThruster", events);
+      discard(state2, removeFromHand(actor2, shoot.instanceId));
+    } else {
       const covered = pending.data.coveredHexes;
       const emitters = pending.data.emitterHexes ?? (covered?.length ? [covered[0], covered[covered.length - 1]] : void 0);
       if (!emitters?.length) return fail("Beam damage requires its firing stations");
@@ -2304,6 +2359,7 @@ function respond(state2, actor2, command, rng2, events) {
       return { ok: true, state: state2, events };
     }
     if (!isShootLike(actor2, shoot)) return fail("Standoff only accepts Shoot, or Dodge used as Shoot with Recoil Thruster");
+    if (shoot.cardId === "dodge") revealEquipment(actor2, "recoilThruster", events);
     discard(state2, removeFromHand(actor2, shoot.instanceId));
     const nextId = actor2.id === sourceId ? targetId : sourceId;
     state2.pending = { ...pending, actorId: nextId };
@@ -2408,9 +2464,13 @@ function pursuitMove(state2, pilot, carrier) {
   const lead = Math.min(shortestEscape, 3);
   const lanes = [...carrierRoutes].filter(([id2, route]) => route.steps === lead && route.steps + (toBorder.get(id2)?.steps ?? Infinity) === shortestEscape);
   const others = Object.values(state2.players).filter((p) => p.id !== pilot.id && p.id !== carrier.id && !p.eliminated && p.hp > 0);
+  const alliedCoverage = others.map((ally) => ({
+    position: ally.position,
+    range: getEffectiveRange({ ...ally, equipment: ally.equipment.filter((item) => item.revealed) }, "attack")
+  }));
   const crossfire = lanes.map(([id2]) => {
     const distance = paths(firing, [id2]);
-    const guarded = others.some((ally) => (distance.get(ally.position)?.steps ?? Infinity) <= getEffectiveRange(ally, "attack"));
+    const guarded = alliedCoverage.some((ally) => (distance.get(ally.position)?.steps ?? Infinity) <= ally.range);
     return { distance, guarded };
   });
   const attackRange = getEffectiveRange(pilot, "attack"), skillBonus = getEffectiveRange(pilot, "skill");
@@ -2915,11 +2975,11 @@ function meter(kind, label, value, maximum2, tokens) {
     <span class="meter-label">${label}</span><span class="meter-reading"><b>${value}<small>/${maximum2}</small></b></span>
     <span class="token-track" aria-hidden="true">${tokens}</span></span>`;
 }
-function pilotMeters(pilot, attackRange) {
+function pilotMeters(pilot, attackRange, knownRangeOnly = false) {
   const health = meter("health", "\u751F\u547D", pilot.hp, pilot.maxHp, capacityTokens(pilot.hp, pilot.maxHp, "hpBlue", "hpRed"));
   const energy = meter("energy", "\u80FD\u91CF", pilot.energy, pilot.maxEnergy, energyTokens(pilot.energy, pilot.maxEnergy));
   const damage = meter("damage", "\u4F24\u5BB3\u70B9", pilot.damagePoints, 4, damageTokens(pilot.damagePoints));
-  const range = `<span class="pilot-meter meter-range"><span class="meter-label">\u5C04\u7A0B</span>
+  const range = `<span class="pilot-meter meter-range"><span class="meter-label">${knownRangeOnly ? "\u5DF2\u77E5\u5C04\u7A0B" : "\u5C04\u7A0B"}</span>
     <span class="meter-reading"><svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="10" cy="10" r="5.6"/><path d="M10 1.3v4.8m0 7.8v4.8M1.3 10h4.8m7.8 0h4.8"/></svg><b>${attackRange}</b></span></span>`;
   return `<span class="pilot-meters">${health}${energy}${damage}${range}</span>`;
 }
@@ -3213,6 +3273,8 @@ var patterns = [
   [/^(.+) leaves the board with the Artifact and wins\.$/, (p) => `${p} \u643A\u5E26\u795E\u5668\u64A4\u79BB\uFF0C\u83B7\u5F97\u80DC\u5229\u3002`],
   [/^(.+) loots a death drop\.$/, (p) => `${p} \u62FE\u53D6\u4E86\u9635\u4EA1\u73A9\u5BB6\u9057\u7559\u7684\u724C\u3002`],
   [/^(.+) equips (.+)\.$/, (p, c) => `${p} \u5B89\u88C5\u4E86\u300C${translatedCard(c)}\u300D\u3002`],
+  [/^(.+) installs equipment\.$/, (p) => `${p} \u5B89\u88C5\u4E86\u4E00\u4EF6\u88C5\u5907\u3002`],
+  [/^(.+) reveals (.+)\.$/, (p, c) => `${p} \u89E6\u53D1\u5E76\u516C\u5F00\u4E86\u300C${translatedCard(c)}\u300D\u3002`],
   [/^(.+) upgrades (max HP|max energy) with damage points\.$/, (p, stat) => `${p} \u6D88\u8017\u4F24\u5BB3\u70B9\u6570\u63D0\u9AD8\u4E86${stat === "max HP" ? "\u751F\u547D" : "\u80FD\u91CF"}\u4E0A\u9650\u3002`],
   [/^(.+) recycles (\d+) card\(s\)\.$/, (p, n) => `${p} \u56DE\u6536\u4E86 ${n} \u5F20\u724C\u3002`],
   [/^(.+) repairs (.+)\.$/, (p, recipient) => p === recipient ? `${p} \u4E3A\u81EA\u5DF1\u6062\u590D\u4E86 1 \u70B9\u751F\u547D\u3002` : `${p} \u4E3A ${recipient} \u6062\u590D\u4E86 1 \u70B9\u751F\u547D\u3002`],
@@ -3240,17 +3302,16 @@ function actionCaption(before, after, command, events) {
   const pilot = before.players[command.playerId];
   const name = pilotName(pilot.name);
   const pending = before.pending;
-  if (command.type === "PLAY_CARD" || command.type === "EQUIP") {
+  if (command.type === "EQUIP") return `${name}\u5B89\u88C5\u4E86\u4E00\u4EF6\u88C5\u5907`;
+  if (command.type === "PLAY_CARD") {
     const item = pilot.hand.find((c) => c.instanceId === command.cardInstanceId);
     if (!item) return "";
     let target = "";
-    if (command.type === "PLAY_CARD") {
-      if (command.targetPlayerId) target = command.targetPlayerId === pilot.id ? "\u5BF9\u81EA\u5DF1" : "\u5BF9" + pilotName(before.players[command.targetPlayerId].name);
-      else if (command.targetHexId && before.board.hexes[command.targetHexId]) {
-        target = command.secondTargetHexId ? `\u8FDE\u63A5\uFF08${command.targetHexId}\uFF09\u4E0E\uFF08${command.secondTargetHexId}\uFF09` : `\u5411\uFF08${command.targetHexId}\uFF09`;
-      }
+    if (command.targetPlayerId) target = command.targetPlayerId === pilot.id ? "\u5BF9\u81EA\u5DF1" : "\u5BF9" + pilotName(before.players[command.targetPlayerId].name);
+    else if (command.targetHexId && before.board.hexes[command.targetHexId]) {
+      target = command.secondTargetHexId ? `\u8FDE\u63A5\uFF08${command.targetHexId}\uFF09\u4E0E\uFF08${command.secondTargetHexId}\uFF09` : `\u5411\uFF08${command.targetHexId}\uFF09`;
     }
-    return `${name}${target}${command.type === "EQUIP" ? "\u88C5\u5907" : "\u4F7F\u7528"}\u300C${cardName(item.cardId)}\u300D`;
+    return `${name}${target}\u4F7F\u7528\u300C${cardName(item.cardId)}\u300D`;
   }
   if (command.type === "MOVE" && command.to) {
     const holder = before.players[before.artifactCarrierId ?? ""];
@@ -3796,7 +3857,7 @@ var OnlineRoom = class {
         changed = true;
         if (command.type === "MOVE") {
           const mover = next.state.players[command.playerId];
-          if (next.state.pending || next.state.activePlayerId !== mover.id || mover.eliminated || mover.energy === 0) break;
+          if (next.state.pending || next.waitingFor || next.state.activePlayerId !== mover.id || mover.eliminated || mover.energy === 0) break;
         }
       }
       this.offline = false;
@@ -3811,6 +3872,13 @@ var OnlineRoom = class {
     }
   }
 };
+
+// room/protocol.ts
+function privateDecisionActor(pending, viewer) {
+  if (pending && pending.actorId !== viewer && (pending.kind === "focusedArcFollowup" || pending.kind === "remoteFollowup")) {
+    return pending.actorId;
+  }
+}
 
 // src/room-lobby.ts
 var seats = ["p1", "p2", "p3", "p4"];
@@ -3990,6 +4058,7 @@ var MapViewport = class {
   // Offsets relative to the unscaled map, so resizing preserves the viewed location.
   x = 0;
   y = 0;
+  focusOffset;
   viewport;
   pointer;
   ignoreClick = false;
@@ -4002,9 +4071,22 @@ var MapViewport = class {
   }
   reset() {
     this.release();
+    this.focusOffset = void 0;
     this.scale = 1;
     this.x = this.y = 0;
     this.paint();
+  }
+  focusOn(marker) {
+    const map = this.frame()?.querySelector(".map")?.getBoundingClientRect();
+    if (!map?.width || !map.height) return;
+    const box = marker.getBoundingClientRect();
+    this.release();
+    this.scale = maximum;
+    this.x = (0.5 - (box.left + box.width / 2 - map.left) / map.width) * maximum;
+    this.y = (0.5 - (box.top + box.height / 2 - map.top) / map.height) * maximum;
+    this.focusOffset = { x: this.x, y: this.y };
+    this.paint();
+    this.viewport?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }
   insideMap(target) {
     return target instanceof Element && this.viewport?.contains(target) && !target.closest(".map-camera");
@@ -4043,8 +4125,12 @@ var MapViewport = class {
     if (!rect.width || !rect.height) return;
     const maxX = Math.max(0, (this.scale - view.clientWidth / rect.width) / 2);
     const maxY = Math.max(0, (this.scale - view.clientHeight / rect.height) / 2);
-    this.x = clamp(this.x, -maxX, maxX);
-    this.y = clamp(this.y, -maxY, maxY);
+    const fraction = (this.scale - 1) / (maximum - 1);
+    const focusX = (this.focusOffset?.x ?? 0) * fraction;
+    const focusY = (this.focusOffset?.y ?? 0) * fraction;
+    this.x = clamp(this.x, Math.min(-maxX, focusX), Math.max(maxX, focusX));
+    this.y = clamp(this.y, Math.min(-maxY, focusY), Math.max(maxY, focusY));
+    if (this.scale === 1) this.focusOffset = void 0;
     map.style.transform = `translate(${this.x * rect.width}px,${this.y * rect.height}px) scale(${this.scale})`;
     view.classList.toggle("is-zoomed", this.scale > 1);
     view.classList.toggle("is-panning", !!this.pointer?.dragging);
@@ -4427,10 +4513,19 @@ function returnToLocal() {
 }
 function myTurn() {
   const room = online.view;
-  return (!room || !online.busy && room.occupied.length === 4) && canControl(state.activePlayerId);
+  return (!room || !room.waitingFor && !online.busy && room.occupied.length === 4) && canControl(state.activePlayerId);
 }
 function viewerSeat() {
   return online.view?.seat ?? (practice ? humanSeat : void 0);
+}
+function equipmentViewer() {
+  return viewerSeat() ?? state.pending?.actorId ?? state.activePlayerId;
+}
+function visibleEquipment(pilot) {
+  return pilot.id === equipmentViewer() ? pilot.equipment : pilot.equipment.filter((item) => item.revealed);
+}
+function waitingForDecision() {
+  return online.view?.waitingFor ?? privateDecisionActor(state.pending, equipmentViewer());
 }
 function canControl(id2) {
   const seat = viewerSeat();
@@ -4581,7 +4676,7 @@ function pendingPrompt() {
       const emitters = pending.data.emitterHexes;
       const range = emitters?.length ? damageSourceDistance(state.board, owner.position, emitters) : void 0;
       const rangeHint = range === void 0 ? "" : `\u6700\u8FD1\u7684\u53D1\u5C04\u7AD9\u8DDD\u4F60 ${range} \u683C\u3002`;
-      const shieldHint = range !== void 0 && range > 1 && hasEquipment2(owner, "energyDampeningField") ? "\u80FD\u91CF\u8870\u51CF\u62A4\u76FE\u53EF\u5C06\u672C\u6B21\u4F24\u5BB3\u51CF\u81F3 0\u3002" : "";
+      const shieldHint = range !== void 0 && range > 1 && visibleEquipment(owner).some((item) => item.cardId === "energyDampeningField") ? "\u80FD\u91CF\u8870\u51CF\u62A4\u76FE\u53EF\u5C06\u672C\u6B21\u4F24\u5BB3\u51CF\u81F3 0\u3002" : "";
       return `${pilotName(owner.name)}\uFF0C\u53EF\u5F03\u7F6E\u4E00\u5F20\u300C\u5C04\u51FB\u300D\u907F\u5F00 1 \u70B9\u5730\u5F62\u4F24\u5BB3\u3002${rangeHint}${shieldHint}`;
     }
     case "standoffShoot":
@@ -4719,6 +4814,8 @@ function playerPanel(id2, skill) {
   const isTarget = id2 === selectedTargetId;
   const choosingAnchor = state.pending?.kind === "tetherAnchor";
   const isCandidate = choosingAnchor ? tetherAnchorPilot(id2) : legalPlayerTargetIds().has(id2);
+  const locateLabel = `\u5B9A\u4F4D${pilotName(p.name)}${p.eliminated ? "\u7684\u590D\u6D3B\u70B9" : "\u7684\u98DE\u8239"}`;
+  const pilotAction = isCandidate ? `${locateLabel}\u5E76\u9009\u4E3A${choosingAnchor ? "\u951A\u70B9" : "\u76EE\u6807"}` : locateLabel;
   const emptySeat = online.view && !online.view.occupied.includes(id2);
   const role = viewerSeat() === id2 ? "\u4F60" : practice && !online.view ? "\u7535\u8111" : "";
   const isSkillTarget = skill?.targetIds.includes(id2);
@@ -4729,18 +4826,20 @@ function playerPanel(id2, skill) {
     isCaster ? "\u65BD\u653E\u8005" : isActive && !p.eliminated && !emptySeat ? "\u884C\u52A8\u4E2D" : "",
     state.artifactCarrierId === id2 ? "\u643A\u5E26\u795E\u5668" : ""
   ].filter(Boolean).join(" \xB7 ");
-  const equipment = p.equipment.map((item) => `<button type="button" class="equipment-link" data-inspect-equipment="${escaping(item.instanceId)}" aria-label="\u67E5\u770B${escaping(cardName(item.cardId))}\u8BE6\u60C5" aria-haspopup="dialog">${escaping(cardName(item.cardId))}</button>`).join("");
+  const visible = visibleEquipment(p);
+  const hidden = (online.view?.equipmentCounts?.[id2] ?? p.equipment.length) - visible.length;
+  const equipment = visible.map((item) => `<button type="button" class="equipment-link" data-inspect-equipment="${escaping(item.instanceId)}" aria-label="\u67E5\u770B${escaping(cardName(item.cardId))}\u8BE6\u60C5" aria-haspopup="dialog">${escaping(cardName(item.cardId))}</button>`).join("") + (hidden > 0 ? `<span class="unrevealed-equipment">\u672A\u516C\u5F00\u88C5\u5907 \xD7${hidden}</span>` : "");
   const inventory = emptySeat ? "\u7A7A\u5EA7" : p.eliminated ? `\u590D\u6D3B\u5012\u8BA1\u65F6 ${p.deathCountdown}` : `<span>${online.view?.handCounts[id2] ?? p.hand.length} \u5F20\u624B\u724C \xB7</span> ${equipment || "\u65E0\u88C5\u5907"}`;
   return `<article class="pilot ${isActive ? "active" : ""} ${isTarget ? "target" : ""} ${isCandidate ? "candidate" : ""} ${isSkillTarget ? "skill-target" : ""} ${p.eliminated ? "eliminated" : ""}" data-player="${id2}" style="--pilot:${playerColors[id2]}">
-    <span class="pilot-head"><button type="button" class="pilot-select" data-select-pilot="${id2}" aria-pressed="${isTarget}" ${choosingAnchor && !isCandidate ? "disabled" : ""}><strong>${escaping(pilotName(p.name))}</strong></button><span class="pilot-role">${status}${isSkillTarget ? ' <b class="target-tag">\u76EE\u6807</b>' : ""}</span></span>
-    ${pilotMeters(p, getEffectiveRange(p, "attack"))}
+    <span class="pilot-head"><button type="button" class="pilot-select" data-select-pilot="${id2}" aria-label="${escaping(pilotAction)}" title="${escaping(pilotAction)}" ${isCandidate ? `aria-pressed="${isTarget}"` : ""}><strong>${escaping(pilotName(p.name))}</strong></button><span class="pilot-role">${status}${isSkillTarget ? ' <b class="target-tag">\u76EE\u6807</b>' : ""}</span></span>
+    ${pilotMeters(p, getEffectiveRange({ ...p, equipment: visible }, "attack"), hidden > 0)}
     <span class="pilot-sub">${inventory}</span>
   </article>`;
 }
 function inspectEquipment(button) {
   const ownerId = button.closest("[data-player]")?.dataset.player;
   const owner = ownerId ? state.players[ownerId] : void 0;
-  const item = owner?.equipment.find((instance) => instance.instanceId === button.dataset.inspectEquipment);
+  const item = owner && visibleEquipment(owner).find((instance) => instance.instanceId === button.dataset.inspectEquipment);
   if (!item || !owner) return;
   const dialog = document.createElement("dialog");
   dialog.className = "equipment-detail";
@@ -4780,7 +4879,7 @@ function mapCell(hexId, moveRange, targetRange, effectRange, beamRange, skill, r
   const markers = occupants.map((id2) => {
     const seat = Number(id2.slice(1));
     const tile = seat + 4;
-    return `<i class="ship ${affected.includes(id2) ? "skill-target-ship" : ""} ${id2 === state.artifactCarrierId ? "artifact-carrier" : ""}" style="--pilot:${playerColors[id2]}"><span class="ship-art" aria-hidden="true"><svg viewBox="${tile % 4 * 256} ${Math.floor(tile / 4) * 256} 256 256"><use href="#sector-objects"/></svg></span><b class="ship-number">${seat}</b></i>`;
+    return `<i class="ship ${affected.includes(id2) ? "skill-target-ship" : ""} ${id2 === state.artifactCarrierId ? "artifact-carrier" : ""}" data-ship="${id2}" style="--pilot:${playerColors[id2]}"><span class="ship-art" aria-hidden="true"><svg viewBox="${tile % 4 * 256} ${Math.floor(tile / 4) * 256} 256 256"><use href="#sector-objects"/></svg></span><b class="ship-number">${seat}</b></i>`;
   }).join("");
   const aimPoint = skill?.centreHex === hexId || skill?.endpoints?.includes(hexId);
   const marker = recoveryMarker(recovery.get(hexId), playerColors);
@@ -4820,6 +4919,7 @@ function pendingCardChoices() {
   return void 0;
 }
 function pendingPanel(skill) {
+  if (waitingForDecision()) return "";
   const pending = state.pending;
   if (!pending) return "";
   const owner = state.players[pending.actorId];
@@ -4943,8 +5043,12 @@ function actionPanel() {
   const countdown = current.eliminated && state.phase === "draw" ? current.deathCountdown : null;
   const beginLabel = countdown === null ? "\u5F00\u59CB\u56DE\u5408" : countdown === 1 ? "\u590D\u6D3B\u5E76\u5F00\u59CB\u56DE\u5408" : "\u7ED3\u7B97\u590D\u6D3B\u5012\u8BA1\u65F6";
   const countdownHint = countdown === null ? void 0 : countdown === 1 ? "\u5012\u8BA1\u65F6\u5373\u5C06\u5F52\u96F6\u3002\u9A7E\u9A76\u5458\u5C06\u5728\u51FA\u751F\u70B9\u6062\u590D 4 \u751F\u547D\u548C 4 \u80FD\u91CF\uFF0C\u7136\u540E\u6B63\u5E38\u5F00\u59CB\u56DE\u5408\u3002" : `\u672C\u6B21\u8F6E\u5230${pilotName(current.name)}\u65F6\uFF0C\u590D\u6D3B\u5012\u8BA1\u65F6\u4ECE ${countdown} \u51CF\u81F3 ${countdown - 1}\uFF0C\u968F\u540E\u8F6E\u5230\u4E0B\u4E00\u4F4D\u9A7E\u9A76\u5458\u3002`;
-  const phaseLabel = state.pending ? "\u7B49\u5F85\u54CD\u5E94" : countdown !== null ? "\u590D\u6D3B\u5012\u8BA1\u65F6" : phaseLabels[state.phase];
+  const waitingFor = waitingForDecision();
+  const phaseLabel = state.pending || waitingFor ? "\u7B49\u5F85\u54CD\u5E94" : countdown !== null ? "\u590D\u6D3B\u5012\u8BA1\u65F6" : phaseLabels[state.phase];
   const turnHeading = `<div class="turn-line"><span class="round-stamp"><b>${String(state.round).padStart(2, "0")}</b>\u8F6E\u6B21</span><div><span class="phase-label">${phaseLabel}</span><strong>${escaping(pilotName(current.name))}</strong></div></div>`;
+  if (waitingFor) {
+    return `<section class="command-centre">${turnHeading}<p class="phase-prompt">\u7B49\u5F85${escaping(pilotName(state.players[waitingFor].name))}\u5B8C\u6210\u54CD\u5E94\u3002</p></section>`;
+  }
   if (state.pending?.kind === "rescue" || viewerSeat() && (!myTurn() || state.pending)) {
     const waiting2 = room && room.occupied.length < 4 ? `\u623F\u95F4\u7801 ${room.code}\uFF0C\u5DF2\u5165\u5EA7 ${room.occupied.length}/4 \u4EBA\uFF0C\u56DB\u4EBA\u5230\u9F50\u540E\u5F00\u5C40\u3002` : online.busy ? "\u6B63\u5728\u63D0\u4EA4\u884C\u52A8\u2026" : practice && !room && paused && automaticSeat(state) ? "\u7535\u8111\u884C\u52A8\u5DF2\u6682\u505C\u3002\u70B9\u51FB\u300C\u7EE7\u7EED\u7535\u8111\u884C\u52A8\u300D\u6062\u590D\u5BF9\u5C40\u3002" : pendingPrompt() ?? countdownHint ?? `\u7B49\u5F85${pilotName(current.name)}\u884C\u52A8\u3002`;
     return `<section class="command-centre">${turnHeading}<p class="phase-prompt">${escaping(waiting2)}</p></section>`;
@@ -5153,6 +5257,8 @@ function wireEvents() {
   app.querySelectorAll("[data-inspect-equipment]").forEach((button) => button.onclick = () => inspectEquipment(button));
   document.querySelectorAll("[data-select-pilot]").forEach((button) => button.addEventListener("click", () => {
     const id2 = button.dataset.selectPilot;
+    const marker = app.querySelector(`.map [data-ship="${id2}"], .map [data-respawn-seat="${id2.slice(1)}"]`);
+    if (marker) mapViewport.focusOn(marker);
     if (state.pending?.kind === "tetherAnchor") {
       if (tetherAnchorPilot(id2)) run({ type: "RESPOND", playerId: state.pending.actorId, targetPlayerId: id2 });
       return;

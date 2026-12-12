@@ -625,7 +625,8 @@ dialog textarea {display:block;width:100%; margin:.7rem 0;}
 .fx-jump-trail { stroke: #d9b8ff; stroke-width: 6; stroke-dasharray: 1; stroke-linejoin: round; }
 .fx-jump-node, .fx-jump-pulse { fill: #ebdeff; stroke: #635190; stroke-width: 4; }
 .fx-jump-pulse { fill: white; stroke: #9569de; }
-.fx-jump-ship { image-rendering: pixelated; filter: url(#ship-outline); }
+.fx-jump-outline { filter: url(#ship-outline); }
+.fx-jump-ship { image-rendering: pixelated; }
 .fx-jump-traveller { display: none; }
 .jump-in-transit .fx-jump-traveller { display: inline; }
 .map .ship-in-relay { opacity: 0; }
@@ -3771,7 +3772,7 @@ function jumpArt(route, playerId) {
   const stops = route.map(pointOf);
   const path = stops.map(({ x, y }, i) => (i ? "L" : "M") + x + " " + y).join("");
   const waypoints = stops.slice(1, -1).map((p) => `<circle cx="${p.x}" cy="${p.y}" r="12" class="fx-jump-node"/>`).join("");
-  const ship = playerId && /^p[1-4]$/.test(playerId) ? `<svg class="fx-jump-ship" x="-26" y="-26" width="52" height="52" viewBox="${shipSpriteViewBox(Number(playerId.slice(1)))}"><use href="#sector-objects"/></svg>` : "";
+  const ship = playerId && /^p[1-4]$/.test(playerId) ? `<g class="fx-jump-outline"><svg class="fx-jump-ship" x="-26" y="-26" width="52" height="52" overflow="hidden" viewBox="${shipSpriteViewBox(Number(playerId.slice(1)))}"><use href="#sector-objects"/></svg></g>` : "";
   return `<path class="fx-jump-rail" d="${path}"/><path class="fx-jump-trail" pathLength="1" d="${path}"/>` + waypoints + stamp(stops[0], station) + '<g class="fx-jump-arrival">' + stamp(stops[stops.length - 1], station, "\u8DC3\u8FC1") + '</g><g class="fx-jump-traveller"><circle class="fx-jump-pulse" r="12"/>' + ship + "</g>";
 }
 function art(cue, route) {

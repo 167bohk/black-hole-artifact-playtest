@@ -3178,6 +3178,51 @@ function chooseBotCommand(s, id2) {
   return move || { type: "END_TURN", playerId: id2 };
 }
 
+// ../game_engine/src/automatic-pass.ts
+function automaticPass(state2) {
+  const pending2 = state2.pending;
+  if (!pending2 || state2.phase === "finished") return;
+  if (pending2.kind === "hackWindow") {
+    const { turnOrder } = state2;
+    const last = pending2.data.hackChain?.at(-1);
+    const start = last ? turnOrder.indexOf(last) + 1 : turnOrder.indexOf(pending2.actorId);
+    const passed = new Set(pending2.data.passed);
+    for (let step = 0; step < turnOrder.length; step++) {
+      const id2 = turnOrder[(start + step) % turnOrder.length];
+      const pilot = state2.players[id2];
+      if (!pilot.eliminated && !passed.has(id2) && !pilot.hand.some((c) => c.cardId === "hack")) {
+        return { type: "RESPOND", playerId: id2 };
+      }
+    }
+    return;
+  }
+  const actor2 = state2.players[pending2.actorId];
+  const pass = { type: "RESPOND", playerId: actor2.id };
+  switch (pending2.kind) {
+    case "damageResponse":
+    case "droneDodge": {
+      if (actor2.hand.some((c) => c.cardId === "enhancedDodge")) return;
+      const required = pending2.kind === "damageResponse" && pending2.data.attackKind === "enhancedShoot" ? 2 : 1;
+      if (actor2.hand.filter((c) => isDodgeLike(actor2, c)).length < required) return pass;
+      return;
+    }
+    case "beamDodge":
+    case "standoffShoot":
+      return actor2.hand.some((c) => isShootLike(actor2, c)) ? void 0 : pass;
+    case "rescue":
+      return actor2.hand.some((c) => c.cardId === "repair") ? void 0 : pass;
+    case "remoteFollowup": {
+      const target = state2.players[pending2.data.targetId];
+      const canPlay = target && !target.eliminated && target.energy > 0 && actor2.energy >= card("remoteControl").cost && actor2.hand.some((c) => c.cardId === "remoteControl");
+      return canPlay ? void 0 : pass;
+    }
+    case "focusedArcFollowup":
+      return actor2.hand.some((c) => c.cardId !== "artifact") ? void 0 : { ...pass, accept: false };
+    default:
+      return;
+  }
+}
+
 // src/effect-cues.ts
 function artifactDrainFromEvents(events) {
   const obtained = events.find((e) => e.type === "artifactObtained");
@@ -4218,10 +4263,7 @@ function automaticSeat(state2) {
   if (pending2?.kind === "hackWindow") {
     const passed = pending2.data.passed;
     const available = state2.turnOrder.filter((id2) => !state2.players[id2].eliminated && !passed.includes(id2));
-    if (available.includes(humanSeat)) {
-      if (state2.players[humanSeat].hand.some((card2) => card2.cardId === "hack")) return;
-      return humanSeat;
-    }
+    if (available.includes(humanSeat)) return;
     return available[0];
   }
   const seat = pending2?.actorId ?? state2.activePlayerId;
@@ -5089,7 +5131,7 @@ function openSoundReview(onClose) {
 }
 
 // src/attention.ts
-function attentionFor(state2, seat, match, revision, autoPassEmptyHack) {
+function attentionFor(state2, seat, match, revision) {
   if (state2.phase === "finished") return;
   const turn = [match, state2.round, state2.activePlayerId];
   const decision = state2.pending;
@@ -5097,7 +5139,7 @@ function attentionFor(state2, seat, match, revision, autoPassEmptyHack) {
     const passed = decision.data.passed;
     const eligible = state2.turnOrder.some((id2) => {
       const pilot = state2.players[id2];
-      return (!seat || seat === id2) && !pilot.eliminated && !passed.includes(id2) && (!autoPassEmptyHack || pilot.hand.some((item) => item.cardId === "hack"));
+      return (!seat || seat === id2) && !pilot.eliminated && !passed.includes(id2) && pilot.hand.some((item) => item.cardId === "hack");
     });
     if (!eligible) return;
     const source = decision.data.sourceCard;
@@ -5875,7 +5917,7 @@ function scheduleLocalAction() {
   const scheduledState = state;
   botTimer = window.setTimeout(() => {
     if (state !== scheduledState || online.view || online.lobby) return;
-    const command = countdown ? { type: "BEGIN_TURN", playerId: seat } : seat === humanSeat ? { type: "RESPOND", playerId: humanSeat } : chooseBotCommand(state, seat);
+    const command = countdown ? { type: "BEGIN_TURN", playerId: seat } : chooseBotCommand(state, seat);
     if (!command) {
       paused = true;
       lastError = "\u7535\u8111\u6CA1\u6709\u53EF\u6267\u884C\u7684\u64CD\u4F5C\u3002\u53EF\u590D\u5236\u5BF9\u5C40\u8BB0\u5F55\u6392\u67E5\u3002";
@@ -6016,8 +6058,11 @@ function pendingPrompt() {
       return canControl(owner.id) ? `${pilotName(owner.name)}\u7684\u4F24\u5BB3\u70B9\u5DF2\u6EE1\uFF0C\u8BF7\u9009\u62E9\u5347\u7EA7\u3002` : `\u7B49\u5F85${pilotName(owner.name)}\u9009\u62E9\u4F24\u5BB3\u70B9\u5347\u7EA7\u3002`;
     case "rescue":
       return `${pilotName(state.players[pending2.data.targetId].name)}\u6FD2\u6B7B\uFF0C\u8F6E\u5230${pilotName(owner.name)}\u51B3\u5B9A\u662F\u5426\u6551\u63F4\u3002`;
-    case "hackWindow":
-      return pending2.data.hackChain?.length ? "\u53EF\u4EE5\u7528\u300C\u9ED1\u5BA2\u653B\u51FB\u300D\u53CD\u5236\u521A\u6253\u51FA\u7684\u90A3\u5F20\u9ED1\u5BA2\u653B\u51FB\u3002" : "\u5B58\u6D3B\u73A9\u5BB6\u53EF\u4EE5\u6253\u51FA\u300C\u9ED1\u5BA2\u653B\u51FB\u300D\u53CD\u5236\u6280\u80FD\uFF0C\u4E5F\u53EF\u4EE5\u653E\u5F03\u3002";
+    case "hackWindow": {
+      const seat = viewerSeat();
+      if (seat && pending2.data.passed.includes(seat)) return "\u4F60\u5DF2\u8DF3\u8FC7\u672C\u8F6E\u53CD\u5236\uFF0C\u6B63\u5728\u7B49\u5F85\u5176\u4ED6\u73A9\u5BB6\u3002";
+      return pending2.data.hackChain?.length ? "\u53EF\u4EE5\u7528\u300C\u9ED1\u5BA2\u653B\u51FB\u300D\u53CD\u5236\u521A\u6253\u51FA\u7684\u90A3\u5F20\u9ED1\u5BA2\u653B\u51FB\u3002" : "\u53EF\u4EE5\u6253\u51FA\u300C\u9ED1\u5BA2\u653B\u51FB\u300D\u53CD\u5236\u6280\u80FD\uFF0C\u4E5F\u53EF\u4EE5\u653E\u5F03\u3002";
+    }
     case "damageResponse":
       return defendingEnhancedShoot() ? `${pilotName(owner.name)}\uFF0C\u6253\u51FA\u4E24\u5F20\u300C\u95EA\u907F\u300D\u6216\u4E00\u5F20\u300C\u5F3A\u5316\u95EA\u907F\u300D\uFF0C\u53EF\u62B5\u6D88\u672C\u6B21 2 \u70B9\u4F24\u5BB3\u3002` : `${pilotName(owner.name)}\uFF0C\u6253\u51FA\u300C\u95EA\u907F\u300D\u6216\u300C\u5F3A\u5316\u95EA\u907F\u300D\uFF0C\u6216\u627F\u53D7 1 \u70B9\u4F24\u5BB3\u3002`;
     case "droneDodge":
@@ -6114,19 +6159,32 @@ function presentOutcome(result2, drain) {
   );
 }
 function applyLocal(command, automatic = false) {
+  if (!applyLocalStep(command, automatic ? "automatic" : "manual")) return false;
+  let pass = automaticPass(state);
+  while (pass) {
+    if (!applyLocalStep(pass, "pass")) return false;
+    pass = automaticPass(state);
+  }
+  return true;
+}
+function applyLocalStep(command, origin) {
   const result2 = applyCommand(state, command, rng);
   if (!result2.ok) {
-    if (automatic) paused = true;
+    if (origin !== "manual") paused = true;
     failedCommand = command;
     lastError = result2.error;
     return false;
   }
-  if (automatic) {
+  commands.push(command);
+  failedCommand = void 0;
+  if (origin === "pass" && state.pending?.kind === "hackWindow" && result2.state.pending?.kind === "hackWindow" && !result2.events.length) {
+    state = result2.state;
+    return true;
+  }
+  if (origin !== "manual") {
     const caption = actionCaption(state, result2.state, command, result2.events);
     if (caption) computerCaption = caption;
   } else computerCaption = "";
-  commands.push(command);
-  failedCommand = void 0;
   const scale = practice ? pace[botSpeed] : 1;
   const cues = effectCues(state, result2.state, command, result2.events);
   const outcomeDuration = presentOutcome(terrainRollFromEvents(result2.events), artifactDrainFromEvents(result2.events));
@@ -6142,7 +6200,7 @@ function applyLocal(command, automatic = false) {
   state = result2.state;
   lastError = "";
   clearSelection();
-  if (!automatic) openWreckPickerOnArrival(previousState);
+  if (origin === "manual") openWreckPickerOnArrival(previousState);
   return true;
 }
 function runMovementPath(path) {
@@ -6390,7 +6448,9 @@ function pendingPanel(skill) {
     const chain = pending2.data.hackChain ?? [];
     const latest = chain.at(-1);
     const source = escaping(cardName(sourceCard.cardId));
-    const title2 = latest ? `\u662F\u5426\u53CD\u5236${counterPilotName(latest)}\u7684\u300C\u9ED1\u5BA2\u653B\u51FB\u300D\uFF1F` : `\u662F\u5426\u53CD\u5236\u300C${source}\u300D\uFF1F`;
+    const responseTo = latest ? `${counterPilotName(latest)}\u7684\u300C\u9ED1\u5BA2\u653B\u51FB\u300D` : `\u300C${source}\u300D`;
+    const seat = viewerSeat();
+    const title2 = seat && (state.players[seat].eliminated || passed.has(seat)) ? `\u7B49\u5F85\u5176\u4ED6\u73A9\u5BB6\u54CD\u5E94${responseTo}` : `\u662F\u5426\u53CD\u5236${responseTo}\uFF1F`;
     const chainText = chain.map((id2) => counterPilotName(id2) + "\u7684\u9ED1\u5BA2\u653B\u51FB").join(" \u2190 ");
     return `<section class="pending hack-window"><span class="pending-kicker">\u6280\u80FD\u53CD\u5236</span><h3>${title2}</h3>
       ${skill ? counterTargetSummary(skill) : ""}
@@ -6401,11 +6461,10 @@ function pendingPanel(skill) {
       const pilot = state.players[id2];
       const hack = pilot.hand.find((instance) => instance.cardId === "hack");
       const didPass = passed.has(id2);
-      const autoPass = practice && !online.view && !hack;
       if (!canControl(id2)) {
         return `<div class="hack-pilot">${seatName(pilot)}<em>${didPass ? "\u5DF2\u653E\u5F03" : "\u7B49\u5F85\u54CD\u5E94"}</em></div>`;
       }
-      return `<div class="hack-pilot ${didPass ? "passed" : ""}">${seatName(pilot)}<em>${didPass ? "\u5DF2\u653E\u5F03" : hack ? "\u6301\u6709\u9ED1\u5BA2\u653B\u51FB" : "\u6CA1\u6709\u9ED1\u5BA2\u653B\u51FB"}</em>${!didPass && hack ? `<button data-hack="${hack.instanceId}" data-hack-owner="${id2}">\u6253\u51FA\u9ED1\u5BA2\u653B\u51FB</button>` : ""}${!didPass && !autoPass ? `<button class="subtle" data-pass="${id2}">\u653E\u5F03\u53CD\u5236</button>` : ""}</div>`;
+      return `<div class="hack-pilot ${didPass ? "passed" : ""}">${seatName(pilot)}<em>${didPass ? "\u5DF2\u653E\u5F03" : hack ? "\u6301\u6709\u9ED1\u5BA2\u653B\u51FB" : "\u65E0\u9700\u54CD\u5E94"}</em>${!didPass && hack ? `<button data-hack="${hack.instanceId}" data-hack-owner="${id2}">\u6253\u51FA\u9ED1\u5BA2\u653B\u51FB</button><button class="subtle" data-pass="${id2}">\u653E\u5F03\u53CD\u5236</button>` : ""}</div>`;
     }).join("")}</div>
       <p class="hack-footer">${latest ? "\u6240\u6709\u5B58\u6D3B\u73A9\u5BB6\u653E\u5F03\u540E\uFF0C\u4ECE\u6700\u540E\u6253\u51FA\u7684\u9ED1\u5BA2\u653B\u51FB\u5F00\u59CB\u7ED3\u7B97\u3002" : "\u6240\u6709\u5B58\u6D3B\u73A9\u5BB6\u653E\u5F03\u540E\uFF0C\u539F\u6280\u80FD\u751F\u6548\u3002"}</p>
     </section>`;
@@ -6672,7 +6731,7 @@ function render() {
   const attentionRoom = online.view;
   const readyForInput = !online.lobby && !waitingForDecision() && (!attentionRoom || attentionRoom.occupied.length === 4);
   const attentionMatch = attentionRoom ? `${attentionRoom.code}/${attentionRoom.matchNumber ?? 1}/${attentionRoom.seat}` : `local/${seed}/${practice}`;
-  syncAttention(readyForInput ? attentionFor(state, viewerSeat(), attentionMatch, attentionRoom?.revision ?? commands.length, practice && !attentionRoom) : void 0);
+  syncAttention(readyForInput ? attentionFor(state, viewerSeat(), attentionMatch, attentionRoom?.revision ?? commands.length) : void 0);
   const musicScope = attentionRoom ? "room:" + attentionRoom.code : state.phase === "finished" ? void 0 : "local";
   syncRoomMusic(musicScope, musicScope && attentionRoom ? attentionRoom.roomMusic : void 0, online.serverNow);
   scheduleLocalAction();

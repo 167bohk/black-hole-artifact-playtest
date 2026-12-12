@@ -667,39 +667,11 @@ dialog textarea {display:block;width:100%; margin:.7rem 0;}
   40% { opacity: 1; }
   to { transform: scale(.78); opacity: 0; }
 }
-.fx-artifact-halo { animation: fx-artifact-halo var(--fx-ms) ease-out both; }
-.fx-artifact-ray {
-  animation: fx-artifact-ray calc(var(--fx-ms) * .82) cubic-bezier(.2,.66,.3,1) calc(var(--fx-ms) * var(--ray-delay)) both;
-}
-.fx-artifact-glint {
-  opacity: 0; fill: #fff3af; stroke: #bd7a20; stroke-width: 1.3;
-  animation: fx-artifact-glint calc(var(--fx-ms) * .67) ease-out calc(var(--fx-ms) * (.18 + var(--ray-delay))) both;
-}
-.fx-artifact-crown {
-  fill: #fff3aa; stroke: #9c6425; stroke-width: 1.6;
-  animation: fx-artifact-crown var(--fx-ms) ease-out both;
-}
-@keyframes fx-artifact-halo {
-  from { opacity: 0; transform: scale(.88); }
-  23% { opacity: 1; transform: scale(1); }
-  70% { opacity: .7; }
-  to { opacity: 0; transform: scale(1.18); }
-}
-@keyframes fx-artifact-ray {
-  from { opacity: 0; transform: scale(.04,.24); }
-  21% { opacity: .96; transform: scale(.65,.85); }
-  52% { opacity: .88; transform: scale(1,1); }
-  to { opacity: 0; transform: scale(1.07,.3); }
-}
-@keyframes fx-artifact-glint {
-  from { opacity: 0; transform: translateX(42px) scale(.45); }
-  34%, 65% { opacity: .95; }
-  to { opacity: 0; transform: translateX(var(--glint-travel)) scale(1); }
-}
-@keyframes fx-artifact-crown {
-  from { opacity: 0; transform: rotate(-22deg); }
-  18% { opacity: 1; }
-  to { opacity: 1; transform: rotate(14deg); }
+.fx-artifact-ribbons {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
 }
 .fx-shell { stroke: #19131e; stroke-width: 13; }
 .fx-ray {
@@ -733,8 +705,6 @@ dialog textarea {display:block;width:100%; margin:.7rem 0;}
 @keyframes fx-sweep { from { transform: rotate(-45deg) scale(.6); } to { transform: rotate(24deg) scale(1.1); } }
 @media (prefers-reduced-motion: reduce) {
   .battle-fx *, .battle-fx .fx-cue { animation: none !important; }
-  .fx-artifact-halo { opacity: .68; }
-  .fx-artifact-ray { opacity: .68; }
   .fx-jump-trail { stroke-dashoffset: 0 !important; }
   .jump-in-transit .fx-jump-traveller { display: none; }
   .map .ship-in-relay { opacity: 1; }
@@ -1603,9 +1573,9 @@ var beamHexes = (board, startId, endId) => {
   for (const [id2, hex] of Object.entries(board.hexes)) {
     let entry = 0;
     let exit = 1;
-    const centre = sideCoordinates(hex);
-    for (let i = 0; i < centre.length; i++) {
-      const offset = centre[i] - start[i];
+    const centre2 = sideCoordinates(hex);
+    for (let i = 0; i < centre2.length; i++) {
+      const offset = centre2[i] - start[i];
       const step = delta[i];
       if (step === 0) {
         if (Math.abs(offset) > 1) {
@@ -1894,8 +1864,8 @@ var dealDamage = (state2, targetId, amount, sourceInfo, events) => {
     target.equipment = target.equipment.filter((c) => c.instanceId !== deflector.instanceId);
     discard(state2, deflector);
     event(events, "damageReflected", `${target.name} reflects ${amount} damage.`, targetId, { amount });
-    const centre = sourceInfo.swarmCentre;
-    if (centre && hexDistance(getHex(state2.board, source.position), getHex(state2.board, centre)) > card("droneSwarm").areaRadius) {
+    const centre2 = sourceInfo.swarmCentre;
+    if (centre2 && hexDistance(getHex(state2.board, source.position), getHex(state2.board, centre2)) > card("droneSwarm").areaRadius) {
       event(events, "reflectionMissed", `${source.name} is outside the swarm and avoids the reflected damage.`, source.id);
     } else {
       const reflected = { kind, pilotId: targetId, ignoresEquipment };
@@ -3138,8 +3108,8 @@ function respond2(s, p) {
     case "remoteMove": {
       const target = s.players[data.targetId];
       const moves = adjacentHexIds(getHex(s.board, target.position)).filter((id2) => s.board.hexes[id2]);
-      const centre = { q: 0, r: 0 };
-      moves.sort((a, b) => hexDistance(getHex(s.board, a), centre) - hexDistance(getHex(s.board, b), centre));
+      const centre2 = { q: 0, r: 0 };
+      moves.sort((a, b) => hexDistance(getHex(s.board, a), centre2) - hexDistance(getHex(s.board, b), centre2));
       return answer({ targetHexId: moves[0] });
     }
   }
@@ -3236,8 +3206,8 @@ function chooseBotCommand(s, id2) {
     if (c.cardId === "voidPhase" && !p.immuneNextDamage && cell.terrain !== "blackHole" && cell.terrain !== "blackHoleCore") return play(c, { targetPlayerId: id2 });
     if (c.cardId === "harvestDay") return play(c);
     if (c.cardId === "droneSwarm") {
-      const centre = quarry ? swarmAgainstCarrier(s, p, quarry) : target && hexDistance(cell, getHex(s.board, target.position)) > 2 ? target.position : void 0;
-      if (centre) return play(c, { targetHexId: centre });
+      const centre2 = quarry ? swarmAgainstCarrier(s, p, quarry) : target && hexDistance(cell, getHex(s.board, target.position)) > 2 ? target.position : void 0;
+      if (centre2) return play(c, { targetHexId: centre2 });
     }
     if (c.cardId === "ancientDefenseBeam") {
       const stations = Object.keys(s.board.hexes).filter((key) => s.board.hexes[key].terrain === "station");
@@ -3347,13 +3317,13 @@ function effectCues(before, after, command, events) {
     const source = before.players[pending2.actorId].position;
     const targets = pending2.data.targeting;
     const target = before.players[targets.targetPlayerId ?? ""]?.position;
-    const centre = targets.targetHexId;
-    if (id2 === "ancientDefenseBeam" && centre && targets.secondTargetHexId && after.board.hexes[centre] && after.board.hexes[targets.secondTargetHexId]) {
-      cues.push({ kind: "beam", at: centre, to: targets.secondTargetHexId, cells: beamHexes(after.board, centre, targets.secondTargetHexId) });
-    } else if (id2 === "droneSwarm" && centre && after.board.hexes[centre]) {
-      const point = after.board.hexes[centre];
+    const centre2 = targets.targetHexId;
+    if (id2 === "ancientDefenseBeam" && centre2 && targets.secondTargetHexId && after.board.hexes[centre2] && after.board.hexes[targets.secondTargetHexId]) {
+      cues.push({ kind: "beam", at: centre2, to: targets.secondTargetHexId, cells: beamHexes(after.board, centre2, targets.secondTargetHexId) });
+    } else if (id2 === "droneSwarm" && centre2 && after.board.hexes[centre2]) {
+      const point = after.board.hexes[centre2];
       const cells2 = Object.entries(after.board.hexes).filter(([, hex]) => hexDistance(point, hex) <= 2).map(([key]) => key);
-      cues.push({ kind: "swarm", at: centre, cells: cells2 });
+      cues.push({ kind: "swarm", at: centre2, cells: cells2 });
     } else if (id2 === "signalInterference" || id2 === "energyDrain" || id2 === "remoteControl") {
       emit("signal", source, target);
     } else if (id2 === "plunder") emit("raid", target, source);
@@ -3945,6 +3915,79 @@ function actionCaption(before, after, command, events) {
   return events.length ? msg(events[events.length - 1].message) : "";
 }
 
+// src/artifact-ribbons.ts
+var ARTIFACT_RIBBON_MS = 4580;
+var spriteSize = 256;
+var mapUnitsPerPixel = 4;
+var centre = spriteSize / 2;
+var tau = Math.PI * 2;
+var bands = [
+  { angle: -0.63, reach: 119, curl: 3.9, width: 6.4 },
+  { angle: 1.61, reach: 106, curl: 4.3, width: 4.9 },
+  { angle: 3.54, reach: 122, curl: 3.7, width: 5.8 }
+];
+function artifactRibbonSurface(shipRadius) {
+  const extent = spriteSize * mapUnitsPerPixel;
+  return `<foreignObject x="${-extent / 2}" y="${-extent / 2}" width="${extent}" height="${extent}">
+    <canvas xmlns="http://www.w3.org/1999/xhtml" class="fx-artifact-ribbons" width="${spriteSize}" height="${spriteSize}" data-inner-radius="${shipRadius / mapUnitsPerPixel + 3}"></canvas>
+  </foreignObject>`;
+}
+function artifactRibbonPlayer(canvas, reducedMotion) {
+  const ctx = canvas.getContext("2d");
+  const inner = Number(canvas.dataset.innerRadius);
+  let lastFrame = -1;
+  return (elapsed) => {
+    const frame2 = reducedMotion ? 52 : Math.floor(elapsed * 24 / 1e3);
+    if (frame2 === lastFrame) return;
+    lastFrame = frame2;
+    const t = Math.min(1, frame2 / (ARTIFACT_RIBBON_MS * 0.024));
+    const bloom = 0.32 + 0.68 * (1 - (1 - t) ** 3);
+    const spin = -1.2 + tau * (0.84 * t + 0.14 * Math.sin(Math.PI * t));
+    const lift = Math.sin(Math.PI * Math.min(1, t / 0.77));
+    ctx.clearRect(0, 0, spriteSize, spriteSize);
+    for (const [index, band] of bands.entries()) {
+      const point = (u, offset = 0) => {
+        const angle = spin + band.angle + band.curl * (1 - u) ** 1.32 + lift * 0.48 * (1 - u);
+        const r = inner + (band.reach - inner) * bloom * u + offset;
+        return [Math.round(centre + r * Math.cos(angle)), Math.round(centre + r * Math.sin(angle) * 0.84)];
+      };
+      const stroke = (color, size, edge, begin, end, separation = 0) => {
+        ctx.fillStyle = color;
+        const steps = Math.ceil((end - begin) * 360);
+        for (let s = 0; s <= steps; s++) {
+          const u = begin + (end - begin) * s / steps;
+          const taper = Math.sin(Math.PI * (s / steps)) ** 0.72;
+          const width2 = band.width * taper * (0.65 + 0.35 * bloom);
+          const pen = Math.max(1, Math.round(width2 * size));
+          const [x, y] = point(u, separation + width2 * edge);
+          ctx.fillRect(x - (pen >> 1), y - (pen >> 1), pen, pen);
+        }
+      };
+      stroke("#b97628", 1.05, 0, 0.015, 0.96);
+      stroke("#f4ae3c", 0.84, 0.16, 0.026, 0.965);
+      stroke("#ffdd78", 0.53, 0.34, 0.065, 0.91);
+      stroke("#fff4be", 0.27, 0.49, 0.27, 0.79);
+      stroke("#f3be55", 0.23, 0, 0.22, 0.61, 7);
+      stroke("#ffdb80", 0.24, 0, 0.66, 0.86, 6);
+      stroke("#c68832", 0.3, 0, 0.87, 1, -4);
+      for (let i = 0; i < 7; i++) {
+        const u = 0.16 + 0.8 * ((i / 7 + t * 0.63 + index * 0.12) % 1);
+        const [x, y] = point(u, 7 + i % 3 * 3);
+        const shine = Math.cos(tau * (t * 1.5 - i * 0.31 + index * 0.18));
+        ctx.fillStyle = shine > 0.1 ? "#fff2b2" : "#e5ac47";
+        ctx.fillRect(x, y, 2, 2);
+        if (shine > 0.79 && i % 2 === 0) {
+          ctx.fillStyle = "#ffc65c";
+          ctx.fillRect(x - 2, y, 6, 2);
+          ctx.fillRect(x, y - 2, 2, 6);
+          ctx.fillStyle = "#fff9d6";
+          ctx.fillRect(x, y, 2, 2);
+        }
+      }
+    }
+  };
+}
+
 // src/relay-jump.ts
 function relayJumpRoute(from, to) {
   const ring = ORBITAL_RELAY_HEXES;
@@ -4186,7 +4229,7 @@ function jumpArt(route, playerId) {
   return `<path class="fx-jump-rail" d="${path}"/><path class="fx-jump-trail" pathLength="1" d="${path}"/>` + waypoints + stamp(stops[0], station) + '<g class="fx-jump-arrival">' + stamp(stops[stops.length - 1], station, "\u8DC3\u8FC1") + '</g><g class="fx-jump-traveller"><circle class="fx-jump-pulse" r="12"/>' + ship + "</g>";
 }
 function shipFootprint(cue, cell, overlay) {
-  let centre = cell;
+  let centre2 = cell;
   let radius = MAP_IMAGE.hexRadius * 0.6;
   const ship = cue.playerId && overlay.parentElement?.querySelector(
     `[data-hex="${CSS.escape(cue.at)}"] [data-ship="${CSS.escape(cue.playerId)}"] .ship-art`
@@ -4194,15 +4237,15 @@ function shipFootprint(cue, cell, overlay) {
   const bounds = ship ? ship.getBoundingClientRect() : null;
   const matrix = overlay.getScreenCTM();
   if (bounds?.width && matrix?.a) {
-    centre = new DOMPoint(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2).matrixTransform(matrix.inverse());
+    centre2 = new DOMPoint(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2).matrixTransform(matrix.inverse());
     radius = Math.max(9, bounds.width * 0.56 / matrix.a);
   }
-  return { centre, radius };
+  return { centre: centre2, radius };
 }
 function blackHoleImpact(cue, cell, overlay) {
-  const { centre, radius } = shipFootprint(cue, cell, overlay);
-  const captionY = centre.y > cell.y + 3 ? radius + 30 : -radius - 8;
-  return `<g transform="${translate(centre)}">
+  const { centre: centre2, radius } = shipFootprint(cue, cell, overlay);
+  const captionY = centre2.y > cell.y + 3 ? radius + 30 : -radius - 8;
+  return `<g transform="${translate(centre2)}">
     <g transform="scale(${radius / 24})"><g class="fx-gravity-curl">
       <path class="fx-gravity-rim" d="M-30 3C-30-12-16-25 3-24C-10-21-20-11-22-1Z M30-3C30 12 16 25-3 24C10 21 20 11 22 1Z"/>
       <path class="fx-gravity-crest" d="M-25-4Q-20-17-8-21 M25 4Q20 17 8 21"/>
@@ -4210,43 +4253,9 @@ function blackHoleImpact(cue, cell, overlay) {
     <text class="fx-caption" text-anchor="middle" y="${captionY}">\u2212${cue.amount}</text>
   </g>`;
 }
-var artifactLightGradients = `<defs>
-  <linearGradient id="bha-fx-gold-ray">
-    <stop stop-color="#fff9cf"/><stop offset=".19" stop-color="#ffda71"/>
-    <stop offset=".58" stop-color="#ed9b2d" stop-opacity=".85"/><stop offset="1" stop-color="#e99928" stop-opacity=".12"/>
-  </linearGradient>
-  <radialGradient id="bha-fx-gold-halo">
-    <stop offset=".19" stop-color="#fff0a2" stop-opacity="0"/><stop offset=".24" stop-color="#ffeb9b" stop-opacity=".76"/>
-    <stop offset=".47" stop-color="#f9b73e" stop-opacity=".37"/><stop offset="1" stop-color="#ffb932" stop-opacity="0"/>
-  </radialGradient>
-</defs>`;
 function artifactFlare(cue, cell, overlay) {
-  const { centre, radius } = shipFootprint(cue, cell, overlay);
-  const rays = [248, 148, 213, 172, 259, 128, 217, 165, 241, 155, 206, 135, 251, 168, 212, 142];
-  const light = rays.map((length, i) => {
-    const angle = -103 + i * 22.5 + (i % 3 - 1) * 4;
-    const width2 = i % 2 === 0 ? 10 : 5;
-    const delay = i * 3 % 7 / 50;
-    return `<g transform="rotate(${angle}) translate(${radius + 4} 0)">
-      <g class="fx-artifact-ray" style="--ray-delay:${delay}">
-        <path fill="url(#bha-fx-gold-ray)" d="M0-2 Q${length * 0.24} ${-width2} ${length} ${-width2 * 0.6} Q${length * 0.4} ${width2 * 0.55} 0 3Z"/>
-        <path fill="#fff7c9" d="M0-1.7 L${length * 0.74} ${-width2 * 0.42} 0 1.7Z"/>
-      </g>
-      <g class="fx-artifact-glint" style="--glint-travel:${length - 12}px;--ray-delay:${delay}">
-        <path d="M-6 0 -1.4-1.7 0-5 1.3-1.7 6 0 1.3 1.7 0 5-1.4 1.7Z"/>
-      </g>
-    </g>`;
-  }).join("");
-  const bezel = radius + 7;
-  return `<g transform="${translate(centre)}">
-    <circle class="fx-artifact-halo" r="158" fill="url(#bha-fx-gold-halo)"/>
-    ${light}
-    <g transform="scale(${bezel / 28})"><g class="fx-artifact-crown">
-      <circle r="28" fill="none" stroke="#8e601f" stroke-width="3.5" stroke-dasharray="28 16"/>
-      <circle r="28" fill="none" stroke="#ffe9a0" stroke-width="2" stroke-dasharray="28 16"/>
-      <path d="M0-46 4-37 0-30-4-37Z M46 0 37 4 30 0 37-4Z M0 46-4 37 0 30 4 37Z M-46 0-37-4-30 0-37 4Z"/>
-    </g></g>
-  </g>`;
+  const { centre: centre2, radius } = shipFootprint(cue, cell, overlay);
+  return `<g transform="${translate(centre2)}">${artifactRibbonSurface(radius)}</g>`;
 }
 function art(cue, route, overlay) {
   const a = pointOf(cue.at);
@@ -4330,7 +4339,6 @@ function paint2(now) {
     layer.setAttribute("viewBox", "0 0 " + MAP_IMAGE.width + " " + MAP_IMAGE.height);
     layer.setAttribute("preserveAspectRatio", "none");
     layer.setAttribute("aria-hidden", "true");
-    layer.innerHTML = artifactLightGradients;
   }
   if (layer.parentElement !== board) board.append(layer);
   const labelLanes = /* @__PURE__ */ new Map();
@@ -4349,7 +4357,11 @@ function paint2(now) {
     }
     layer.append(group);
     const expires = now + duration;
-    if (route.length && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (cue.kind === "artifactFlare") {
+      const canvas = group.querySelector(".fx-artifact-ribbons");
+      const draw2 = artifactRibbonPlayer(canvas, window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+      active2.set(group, { expires, drawRibbons: (time) => draw2(time - now) });
+    } else if (route.length && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       const trail = group.querySelector(".fx-jump-trail");
       const traveller = group.querySelector(".fx-jump-traveller");
       const markerSelector = group.querySelector(".fx-jump-ship") ? `[data-hex="${cue.to}"] [data-ship="${cue.playerId}"]` : "";
@@ -4359,13 +4371,14 @@ function paint2(now) {
     }
   }
   waiting = [];
-  for (const [group, { expires, jump }] of active2) {
+  for (const [group, { expires, jump, drawRibbons }] of active2) {
     if (expires <= now) {
       jump?.marker?.classList.remove("ship-in-relay");
       group.remove();
       active2.delete(group);
       continue;
     }
+    drawRibbons?.(now);
     if (jump) {
       const progress = Math.min(1, (now - jump.start) / jump.travelMs);
       const point = jump.trail.getPointAtLength(jump.length * progress);
@@ -4389,7 +4402,7 @@ function playEffects(cues, timeScale = 1) {
     const route = cue.kind === "jump" && cue.to ? relayJumpRoute(cue.at, cue.to) : [];
     const hops = route.length - 1;
     const base = hops > 0 ? relayJumpDuration(hops) : cue.kind === "move" ? 650 : cue.kind === "swarm" || cue.kind === "beam" ? 2100 : 1550;
-    const duration = cue.kind === "artifactFlare" ? 3100 : Math.round(base * timeScale);
+    const duration = cue.kind === "artifactFlare" ? ARTIFACT_RIBBON_MS : Math.round(base * timeScale);
     return { cue, duration, route, travelMs: Math.max(1, hops * RELAY_HOP_MS * timeScale) };
   });
   waiting.push(...timed);
@@ -5758,9 +5771,9 @@ function skillTargets(state2) {
   const end = emitters?.[1] ?? declared.secondTargetHexId;
   if (id2 === "droneSwarm" && start && state2.board.hexes[start]) {
     result2.centreHex = start;
-    const centre = state2.board.hexes[start];
+    const centre2 = state2.board.hexes[start];
     const radius = card(id2).areaRadius ?? 0;
-    result2.areaHexes = Object.keys(state2.board.hexes).filter((id3) => hexDistance(centre, state2.board.hexes[id3]) <= radius);
+    result2.areaHexes = Object.keys(state2.board.hexes).filter((id3) => hexDistance(centre2, state2.board.hexes[id3]) <= radius);
   } else if (id2 === "ancientDefenseBeam" && start && end && state2.board.hexes[start] && state2.board.hexes[end]) {
     result2.endpoints = [start, end];
     result2.areaHexes = beamHexes(state2.board, start, end);
@@ -6211,8 +6224,8 @@ function selectPlayerTarget(instance, hexId, pilotId) {
 function selectedEffectHexes(instance = selectedCard()) {
   if (!instance || instance.cardId !== "droneSwarm" || !selectedHexId) return /* @__PURE__ */ new Set();
   const radius = card(instance.cardId).areaRadius ?? 0;
-  const centre = getHex(state.board, selectedHexId);
-  return new Set(Object.keys(state.board.hexes).filter((hexId) => hexDistance(centre, getHex(state.board, hexId)) <= radius));
+  const centre2 = getHex(state.board, selectedHexId);
+  return new Set(Object.keys(state.board.hexes).filter((hexId) => hexDistance(centre2, getHex(state.board, hexId)) <= radius));
 }
 function selectedBeamHexes(instance = selectedCard()) {
   if (!instance || instance.cardId !== "ancientDefenseBeam" || !selectedHexId || !selectedSecondHexId) return /* @__PURE__ */ new Set();

@@ -881,14 +881,9 @@ body {
 .seat-name[data-seat="p3"] { --seat-ink: var(--seat-p3); }
 .seat-name[data-seat="p4"] { --seat-ink: var(--seat-p4); }
 .seat-name[data-seat] { color: var(--seat-ink); }
-/* These two seat colors lose contrast on the blue turn banner and amber target chips. */
-:is(.command-centre, [data-counter-target]) .seat-name:is([data-seat="p2"], [data-seat="p3"]) {
-  -webkit-text-stroke: .065em #fff;
-  paint-order: stroke fill;
-}
-@media (forced-colors: active) {
-  .seat-name[data-seat] { -webkit-text-stroke-width: 0 !important; }
-}
+/* Lighter seat inks stay legible on the blue banner and amber target chips. */
+:is(.command-centre, [data-counter-target]) .seat-name[data-seat="p2"] { --seat-ink: #e4c3ff; }
+:is(.command-centre, [data-counter-target]) .seat-name[data-seat="p3"] { --seat-ink: #ffc0c6; }
 .hack-progress strong, .discard-count strong { font-variant-numeric: tabular-nums; }
 
 :is(.controls,.terrain-actions,.recycler-choice,.operation-actions,.pending) button, .new-game {

@@ -748,6 +748,11 @@ body {
 .turn-line > div { border-color: #3f667a; }
 .round-stamp b { color: #f0fcff; text-shadow: 2px 3px #0b2d79; }
 .phase-prompt, .terrain-actions, .recycler-choice { color: #c9dce6; }
+.command-centre .phase-prompt { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 12px; }
+.premium-pile { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; margin-inline-start: auto; color: #d7e1f4; font-size: 12px; font-variant-numeric: tabular-nums; }
+.premium-pile > span { white-space: nowrap; }
+.premium-pile > span + span { border-inline-start: 1px solid #647c9e; padding-inline-start: 8px; }
+.premium-pile b { color: var(--sc-accent); }
 .pending, .operation-tray { border-left: 3px solid #50b8c7; background: #112b3a; }
 .equipment-swap { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 5px 0 8px; padding: 4px 0; border: 0; }
 .equipment-swap label { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
@@ -4735,6 +4740,12 @@ function soundsForFrame(frame2) {
 }
 
 // room/protocol.ts
+function premiumPileInfo(state2) {
+  return {
+    remaining: state2.premiumDeck.length,
+    artifactInPile: state2.premiumDeck.some((card2) => card2.cardId === "artifact")
+  };
+}
 function privateDecisionActor(pending2, viewer) {
   if (pending2 && pending2.actorId !== viewer && (pending2.kind === "focusedArcFollowup" || pending2.kind === "remoteFollowup")) {
     return pending2.actorId;
@@ -5900,18 +5911,25 @@ function actionPanel() {
   const waitingFor = waitingForDecision();
   const phaseLabel = state.pending || waitingFor ? "\u7B49\u5F85\u54CD\u5E94" : countdown !== null ? "\u590D\u6D3B\u5012\u8BA1\u65F6" : phaseLabels[state.phase];
   const turnHeading = `<div class="turn-line"><span class="round-stamp"><b>${String(state.round).padStart(2, "0")}</b>\u8F6E\u6B21</span><div><span class="phase-label">${phaseLabel}</span><strong>${escaping(pilotName(current.name))}</strong></div></div>`;
+  const pile = room ? room.premiumPile : premiumPileInfo(state);
+  let pileMeter = "";
+  if (pile) {
+    const odds = pile.artifactInPile && pile.remaining > 0 ? `\u4E0B\u5F20\u4E3A\u795E\u5668 <b>${Number((100 / pile.remaining).toFixed(1))}%</b>` : "\u795E\u5668\u5DF2\u51FA\u73B0";
+    pileMeter = `<span class="premium-pile"><span>\u9AD8\u7EA7\u724C\u5806\u5269\u4F59 <b>${pile.remaining}</b> \u5F20</span><span>${odds}</span></span>`;
+  }
+  const phasePrompt = (hint2) => `<div class="phase-prompt"><p>${escaping(hint2)}</p>${pileMeter}</div>`;
   if (room && room.occupied.length < 4) {
     const isHost = room.hostSeat === room.seat;
     const hint2 = !room.hostSeat ? "\u56DB\u4EBA\u5230\u9F50\u540E\u5F00\u5C40\u3002" : isHost ? `\u53EF\u4EE5\u7EE7\u7EED\u9080\u8BF7\u597D\u53CB\uFF0C\u4E5F\u53EF\u4EE5\u8BA9\u7535\u8111\u63A5\u7BA1\u5269\u4F59 ${4 - room.occupied.length} \u4E2A\u7A7A\u4F4D\u3002` : "\u7B49\u5F85\u5176\u4ED6\u597D\u53CB\u52A0\u5165\uFF0C\u6216\u7531\u623F\u4E3B\u7528\u7535\u8111\u8865\u9F50\u7A7A\u4F4D\u3002";
-    return `<section class="command-centre">${turnHeading}<p class="phase-prompt">\u5DF2\u5165\u5EA7 ${room.occupied.length}/4\u3002${hint2}</p>
+    return `<section class="command-centre">${turnHeading}${phasePrompt(`\u5DF2\u5165\u5EA7 ${room.occupied.length}/4\u3002${hint2}`)}
       ${isHost ? `<div class="controls"><button type="button" data-fill-bots ${online.busy ? "disabled" : ""}>\u7528\u7535\u8111\u8865\u9F50\u5E76\u5F00\u5C40</button></div>` : ""}</section>`;
   }
   if (waitingFor) {
-    return `<section class="command-centre">${turnHeading}<p class="phase-prompt">\u7B49\u5F85${escaping(pilotName(state.players[waitingFor].name))}\u5B8C\u6210\u54CD\u5E94\u3002</p></section>`;
+    return `<section class="command-centre">${turnHeading}${phasePrompt(`\u7B49\u5F85${pilotName(state.players[waitingFor].name)}\u5B8C\u6210\u54CD\u5E94\u3002`)}</section>`;
   }
   if (state.pending?.kind === "rescue" || viewerSeat() && (!myTurn() || state.pending)) {
     const waiting2 = online.busy ? "\u6B63\u5728\u63D0\u4EA4\u884C\u52A8\u2026" : practice && !room && paused && automaticSeat(state) ? "\u7535\u8111\u884C\u52A8\u5DF2\u6682\u505C\u3002\u70B9\u51FB\u300C\u7EE7\u7EED\u7535\u8111\u884C\u52A8\u300D\u6062\u590D\u5BF9\u5C40\u3002" : pendingPrompt() ?? countdownHint ?? `\u7B49\u5F85${pilotName(current.name)}\u884C\u52A8\u3002`;
-    return `<section class="command-centre">${turnHeading}<p class="phase-prompt">${escaping(waiting2)}</p></section>`;
+    return `<section class="command-centre">${turnHeading}${phasePrompt(waiting2)}</section>`;
   }
   const terrain = getHex(state.board, current.position).terrain;
   const canEscape = current.energy >= 1 && current.hand.some((c) => c.cardId === "artifact") && isBoardEdge(state.board, current.position);
@@ -5940,7 +5958,7 @@ function actionPanel() {
   const hint = pendingPrompt() ?? (selected ? specialTargetCards.has(selected.cardId) ? `\u9009\u62E9\u9AD8\u4EAE\u7684\u9A7E\u9A76\u5458\uFF0C\u518D\u786E\u8BA4\u51FA\u724C\u3002\u5F53\u524D\u76EE\u6807\uFF1A${chosenTarget}\u3002` : hexTargetCards.has(selected.cardId) ? `\u9009\u62E9\u9AD8\u4EAE\u7684\u5730\u683C\uFF0C\u518D\u786E\u8BA4\u51FA\u724C\u3002\u5F53\u524D\u76EE\u6807\uFF1A${chosenHex}\u3002` : selected.cardId === "ancientDefenseBeam" ? "\u4F9D\u6B21\u9009\u62E9\u4E24\u4E2A\u7EFF\u8272\u7A7A\u95F4\u7AD9\uFF0C\u518D\u786E\u8BA4\u53D1\u5C04\u5149\u675F\u3002" : `\u8BF7\u786E\u8BA4\u4F7F\u7528\u300C${cardName(selected.cardId)}\u300D\uFF0C\u6216\u53D6\u6D88\u9009\u724C\u3002` : state.phase === "action" ? `${pilotName(current.name)}\u53EF\u4EE5\u51FA\u724C\uFF0C\u6216\u70B9\u51FB\u9752\u8272\u5730\u683C\u79FB\u52A8\u3002\u5269\u4F59\u80FD\u91CF ${current.energy}\u3002` : state.phase === "terrain" ? terrainHint : countdownHint ?? (current.skipNextDraw ? "\u672C\u56DE\u5408\u5C06\u8DF3\u8FC7\u6478\u724C\u3002" : "\u5F00\u59CB\u56DE\u5408\u540E\u6478\u4E24\u5F20\u57FA\u7840\u724C\u3002"));
   return `<section class="command-centre">
     ${turnHeading}
-    <div class="phase-prompt"><p>${escaping(hint)}</p></div>
+    ${phasePrompt(hint)}
     <div class="controls">
       ${state.phase === "draw" && !state.pending ? `<button data-command="begin">${beginLabel}</button>` : ""}
       ${state.phase === "action" && !state.pending ? `<button data-command="end">\u7ED3\u675F\u56DE\u5408</button>${canEscape ? '<button data-command="leave">\u643A\u5E26\u795E\u5668\u64A4\u79BB</button>' : ""}${terrain === "orbital" ? `<button data-command="orbital">${orbitalJumpMode ? "\u9009\u62E9\u76EE\u6807\u4E2D\u7EE7\u5668" : "\u8F68\u9053\u8DF3\u8DC3"}</button>` : ""}` : ""}

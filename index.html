@@ -825,6 +825,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .log .controls button[aria-pressed=true] { color: var(--sc-warn); border-color: #9b7945; }
 .log ol { background: #0d1d2b; color: #c1d7e3; }
 .log li { border-color: #253b4d; }
+.log [data-log-pilot] { color: var(--pilot); font-weight: 700; }
 .error { border-color: var(--sc-danger); background: #3e2634; color: #ffc2c5; }
 .hand-heading { color: var(--sc-text); border-bottom-color: var(--sc-line); }
 .hand-heading h2::before { background: var(--sc-accent); }
@@ -1107,6 +1108,8 @@ dialog.equipment-detail[open] { display:grid; grid-template-columns:minmax(0, 42
 .map .hex:has(.wreck-marker):has(.spawn-marker) .fleet { inset: 31% 5% 24% 22%; }
 .board-heading .wreck-key { display: inline-flex; align-items: center; }
 .board-heading .wreck-key svg { width: 18px; height: 18px; image-rendering: pixelated; }
+[data-wreck-picker] [data-wreck-index][aria-pressed="true"] { outline: 2px solid currentColor; outline-offset: -3px; }
+.upgrade-options { border: 0; padding: 0; margin: 0; }
 .board-heading .spawn-key { color: #abebfe; }
 .board-heading .map-legend { gap: 5px 9px; color: #d2e9f4; flex-wrap: wrap; justify-content: flex-end; }
 .board-heading .range-key { display: inline-flex; align-items: center; gap: 4px; }
@@ -1604,12 +1607,51 @@ var event = (events, type, message, playerId, data) => {
   events.push(entry);
 };
 var alive = (state2) => Object.values(state2.players).filter((p) => !p.eliminated);
+function finishIfLastSurvivor(state2, events) {
+  if (state2.phase === "setup" || state2.phase === "finished" || state2.turnOrder.length !== 4) return false;
+  const survivors = alive(state2);
+  if (survivors.length !== 1 || survivors[0].hp <= 0) return false;
+  const winner = survivors[0];
+  state2.winnerId = winner.id;
+  state2.winReason = "lastSurvivor";
+  state2.phase = "finished";
+  delete state2.pending;
+  event(events, "lastSurvivor", `${winner.name} is the last surviving pilot and wins.`, winner.id);
+  return true;
+}
 var player = (state2, id2) => {
   const found = state2.players[id2];
   if (!found) throw new Error(`Unknown player '${id2}'`);
   return found;
 };
 var hasEquipment = (p, id2) => p.equipment.some((c) => c.cardId === id2);
+function setDamagePoints(pilot, total) {
+  if (pilot.maxHp >= 8 && pilot.maxEnergy >= 8) {
+    pilot.damagePoints = 4;
+    delete pilot.deferredDamagePoints;
+    return;
+  }
+  pilot.damagePoints = Math.min(4, total);
+  if (total > 4) pilot.deferredDamagePoints = total - 4;
+  else delete pilot.deferredDamagePoints;
+}
+function queueDamageUpgrade(state2, events = []) {
+  if (state2.phase === "setup" || state2.phase === "finished") return false;
+  let changed = false;
+  for (const pilot of Object.values(state2.players)) {
+    const capped = pilot.maxHp >= 8 && pilot.maxEnergy >= 8;
+    if (pilot.damagePoints > 4 || capped && (pilot.damagePoints !== 4 || pilot.deferredDamagePoints)) {
+      setDamagePoints(pilot, pilot.damagePoints + (pilot.deferredDamagePoints ?? 0));
+      changed = true;
+    }
+  }
+  if (state2.pending?.kind === "damageUpgrade" || state2.pending?.kind === "rescue" || alive(state2).some((p) => p.hp <= 0)) return changed;
+  const owner = state2.turnOrder.map((id2) => player(state2, id2)).find((p) => !p.eliminated && p.damagePoints === 4 && (p.maxHp < 8 || p.maxEnergy < 8));
+  if (!owner) return changed;
+  state2.pending = { kind: "damageUpgrade", actorId: owner.id, data: { resume: state2.pending } };
+  event(events, "upgradeRequired", `${owner.name} must spend 4 damage points on an upgrade.`, owner.id);
+  return true;
+}
 function revealEquipment(owner, cardId, events) {
   const item = owner.equipment.find((e) => e.cardId === cardId);
   if (!item || item.revealed) return;
@@ -1757,10 +1799,9 @@ var dealDamage = (state2, targetId, amount, sourceInfo, events) => {
   target.hp -= amount;
   event(events, "damage", `${target.name} takes ${amount} damage.`, targetId, { amount, kind, distance, ...sourceId && { sourceId } });
   if (source) {
-    source.damagePoints += amount;
+    setDamagePoints(source, source.damagePoints + (source.deferredDamagePoints ?? 0) + amount);
     state2.lastDamage = { sourceId: source.id, targetId };
     target.lastDamageSourceId = source.id;
-    if (source.damagePoints >= 4) event(events, "upgradeAvailable", `${source.name} may spend 4 damage points for a max-HP or max-energy upgrade.`, source.id);
   } else target.lastDamageSourceId = void 0;
   if (!ignoresEquipment && canRecover && takeDiscardedCard(state2, sourceCard)) {
     revealEquipment(target, "reverseEngineering", events);
@@ -1799,12 +1840,18 @@ var completeTurn = (state2, actor2) => {
   actor2.energy = actor2.maxEnergy;
   advanceTurn(state2);
 };
-function lootAtPosition(state2, actor2, events) {
-  const drop = state2.deathDrops.find((d) => d.position === actor2.position);
-  if (!drop) return;
+function lootAtPosition(state2, actor2, events, wreckIndex) {
+  if (wreckIndex === void 0) {
+    const eligible = state2.deathDrops.filter((d) => d.position === actor2.position && d.cards.length > 0);
+    if (eligible.length !== 1) return false;
+    wreckIndex = state2.deathDrops.indexOf(eligible[0]);
+  }
+  const drop = state2.deathDrops[wreckIndex];
+  if (!drop || !Number.isSafeInteger(wreckIndex) || drop.position !== actor2.position || !drop.cards.length) return false;
   for (const instance of drop.cards) receiveCard(state2, actor2, instance, events);
-  state2.deathDrops = state2.deathDrops.filter((d) => d !== drop);
+  state2.deathDrops.splice(wreckIndex, 1);
   event(events, "deathDropLooted", `${actor2.name} loots a death drop.`, actor2.id);
+  return true;
 }
 function offerRemote(state2, events) {
   const hits = events.filter((e) => e.type === "damage");
@@ -1847,6 +1894,7 @@ function settleDying(state2, events, movedToLoot) {
     eliminateIfNeeded(state2, target, events);
     if (state2.lastDamage?.targetId === id2 || state2.lastDamage?.sourceId === id2) delete state2.lastDamage;
   }
+  if (finishIfLastSurvivor(state2, events)) return;
   clearSpentRemoteControl(state2);
   const pending2 = state2.pending;
   if (pending2?.kind === "droneDodge" || pending2?.kind === "beamDodge") {
@@ -1971,12 +2019,17 @@ function applyCommand(state2, command, rng2) {
   const next = clone(state2);
   const events = [];
   try {
+    if (finishIfLastSurvivor(next, events)) return { ok: true, state: next, events };
     if (state2.pending?.kind !== "rescue" && alive(next).some((p) => p.hp <= 0)) {
       settleDying(next, events);
+      if (next.winnerId) return { ok: true, state: next, events };
       const rescue = next.pending;
       const canRespond = rescue?.kind === "rescue" && rescue.actorId === command.playerId && (command.type === "RESPOND" || command.type === "PLAY_CARD" && command.targetPlayerId === rescue.data.targetId);
       if (!canRespond) return { ok: true, state: next, events };
     }
+    queueDamageUpgrade(next, events);
+    if (next.pending?.kind === "damageUpgrade" && state2.pending?.kind !== "damageUpgrade" && command.type !== "CHOOSE_UPGRADE")
+      return { ok: true, state: next, events };
     const result = runCommand(next, command, rng2, events);
     if (result.ok) {
       let eventStart = 0;
@@ -1986,6 +2039,7 @@ function applyCommand(state2, command, rng2) {
         eventStart = events.length;
         offerRemote(next, stepEvents);
         settleDying(next, events, movedToLoot);
+        if (next.winnerId) break;
         const woundedIds = new Set(stepEvents.filter((e) => e.type === "damage").map((e) => e.playerId));
         for (const id2 of [...woundedIds].reverse()) {
           if (!id2) continue;
@@ -1993,6 +2047,7 @@ function applyCommand(state2, command, rng2) {
           const required = owner.equipment.length - equipmentLimit(owner);
           if (required > 0) next.pending = { kind: "equipmentOverflow", actorId: id2, data: { required, resume: next.pending } };
         }
+        queueDamageUpgrade(next, events);
       } while (next.pending?.kind === "tetherBreaks");
     }
     return result;
@@ -2002,6 +2057,17 @@ function applyCommand(state2, command, rng2) {
 }
 function runCommand(next, command, rng2, events) {
   const actor2 = player(next, command.playerId);
+  if (next.pending?.kind === "damageUpgrade") {
+    if (command.type !== "CHOOSE_UPGRADE" || next.pending.actorId !== actor2.id) return fail("Resolve the pending upgrade first");
+    if (command.stat !== "maxHp" && command.stat !== "maxEnergy") return fail("Choose max HP or max energy upgrade");
+    if (actor2[command.stat] >= 8) return fail(command.stat === "maxHp" ? "Max HP is already 8" : "Max energy is already 8");
+    actor2[command.stat]++;
+    setDamagePoints(actor2, actor2.deferredDamagePoints ?? 0);
+    next.pending = next.pending.data.resume;
+    event(events, "damageUpgrade", `${actor2.name} upgrades ${command.stat === "maxHp" ? "max HP" : "max energy"} with damage points.`, actor2.id);
+    queueDamageUpgrade(next, events);
+    return { ok: true, state: next, events };
+  }
   if (next.pending?.kind === "remoteFollowup" && command.type === "PLAY_CARD" && command.targetPlayerId === next.pending.data.targetId) {
     return respond(next, actor2, { type: "RESPOND", playerId: actor2.id, cardInstanceId: command.cardInstanceId }, rng2, events);
   }
@@ -2032,9 +2098,11 @@ function runCommand(next, command, rng2, events) {
           actor2.maxEnergy = 4;
           actor2.hp = 4;
           actor2.energy = 4;
+          actor2.damagePoints = 0;
+          delete actor2.deferredDamagePoints;
           actor2.energyZeroNextTurn = false;
           actor2.lastDamageSourceId = void 0;
-          event(events, "respawned", `${actor2.name} respawns at their starting position.`, actor2.id);
+          event(events, "respawned", `${actor2.name} respawns at their starting position with 0 damage points.`, actor2.id);
         } else {
           advanceTurn(next);
           return { ok: true, state: next, events };
@@ -2108,6 +2176,7 @@ function runCommand(next, command, rng2, events) {
         if (!isBoardEdge(next.board, actor2.position)) return fail("The Artifact carrier must leave from an outer edge hex");
         useCost(actor2, 1);
         next.winnerId = actor2.id;
+        next.winReason = "artifactEscape";
         next.phase = "finished";
         event(events, "artifactEscaped", `${actor2.name} leaves the board with the Artifact and wins.`, actor2.id);
         return { ok: true, state: next, events };
@@ -2126,6 +2195,11 @@ function runCommand(next, command, rng2, events) {
       actor2.position = command.to;
       resolveTethersAfterMove(next, actor2.id, true);
       if (next.pending?.kind !== "tetherBreaks") lootAtPosition(next, actor2, events);
+      return { ok: true, state: next, events };
+    }
+    case "LOOT_WRECK": {
+      if (next.phase !== "action" || actor2.hp <= 0) return fail("Wrecks can only be looted during your action phase");
+      if (!lootAtPosition(next, actor2, events, command.wreckIndex)) return fail("Choose a loaded wreck on your current hex");
       return { ok: true, state: next, events };
     }
     case "EQUIP": {
@@ -2154,16 +2228,8 @@ function runCommand(next, command, rng2, events) {
       discard(next, instance);
       return { ok: true, state: next, events };
     }
-    case "CHOOSE_UPGRADE": {
-      if (actor2.damagePoints < 4) return fail("At least 4 damage points are required");
-      if (command.stat === "maxHp" && actor2.maxHp >= 8) return fail("Max HP is already 8");
-      if (command.stat === "maxEnergy" && actor2.maxEnergy >= 8) return fail("Max energy is already 8");
-      actor2.damagePoints -= 4;
-      if (command.stat === "maxHp") actor2.maxHp++;
-      else actor2.maxEnergy++;
-      event(events, "damageUpgrade", `${actor2.name} upgrades ${command.stat === "maxHp" ? "max HP" : "max energy"} with damage points.`, actor2.id);
-      return { ok: true, state: next, events };
-    }
+    case "CHOOSE_UPGRADE":
+      return fail("No damage-point upgrade is due");
     case "RECYCLE": {
       if (next.phase !== "action" || !hasEquipment(actor2, "resourceRecycler")) return fail("Resource Recycler can only be used during your action phase while equipped");
       if (actor2.resourceRecyclerUsed) return fail("Resource Recycler is already used this turn");
@@ -2780,6 +2846,7 @@ function pursuitMove(state2, pilot, carrier) {
 
 // ../game_engine/src/bot.ts
 var equipped = (p, id2) => p.equipment.some((c) => c.cardId === id2);
+var hasWreckLoot = (drop) => drop.hasLoot ?? drop.cards.length > 0;
 var keepValue = (c) => {
   if (c.cardId === "artifact") return 100;
   if (["repair", "enhancedDodge", "fuelTank", "supplyCrate"].includes(c.cardId)) return 8;
@@ -2852,6 +2919,11 @@ function respond2(s, p) {
     return play(preferredSkillOutcome(s, p) === outcomeWithHack ? hack : void 0);
   }
   if (pending2.actorId !== p.id) return;
+  if (pending2.kind === "damageUpgrade") return {
+    type: "CHOOSE_UPGRADE",
+    playerId: p.id,
+    stat: p.maxHp <= p.maxEnergy && p.maxHp < 8 ? "maxHp" : "maxEnergy"
+  };
   const recoil = equipped(p, "recoilThruster");
   const dodge = hand.filter((c) => c.cardId === "dodge" || recoil && c.cardId === "shoot");
   const enhanced = hand.find((c) => c.cardId === "enhancedDodge");
@@ -2927,19 +2999,13 @@ function respond2(s, p) {
   }
 }
 function objectiveMove(s, p, carrying) {
-  const drops = new Set(s.deathDrops.map((drop) => drop.position));
+  const drops = new Set(s.deathDrops.filter(hasWreckLoot).map((drop) => drop.position));
   function goal(id2) {
     if (carrying) return isBoardEdge(s.board, id2);
     if (drops.size) return drops.has(id2);
     return getHex(s.board, id2).terrain === "ruin";
   }
-  if (goal(p.position)) {
-    if (!carrying && drops.has(p.position)) {
-      const to = adjacentHexIds(getHex(s.board, p.position)).find((id2) => s.board.hexes[id2] && getHex(s.board, id2).terrain !== "blackHoleCore");
-      if (to) return { type: "MOVE", playerId: p.id, to };
-    }
-    return;
-  }
+  if (goal(p.position)) return;
   const first = /* @__PURE__ */ new Map([[p.position, p.position]]);
   const queue = [p.position];
   for (let i = 0; i < queue.length; i++) {
@@ -2981,6 +3047,8 @@ function chooseBotCommand(s, id2) {
   const holder = s.players[s.artifactCarrierId ?? ""];
   const quarry = !holding && holder && !holder.eliminated ? holder : void 0;
   if (holding && p.energy && isBoardEdge(s.board, p.position)) return { type: "MOVE", playerId: id2, leaveBoard: true };
+  const wreckIndex = s.deathDrops.findIndex((drop) => drop.position === p.position && hasWreckLoot(drop));
+  if (wreckIndex >= 0) return { type: "LOOT_WRECK", playerId: id2, wreckIndex };
   if (quarry && quarry.energy > 0 && s.lastDamage?.sourceId === id2 && s.lastDamage.targetId === quarry.id) {
     const control = p.hand.find((c) => c.cardId === "remoteControl");
     if (control) return play(control, { targetPlayerId: quarry.id });
@@ -2994,9 +3062,6 @@ function chooseBotCommand(s, id2) {
   if (holding && p.energy) {
     const escape = objectiveMove(s, p, true);
     if (escape) return escape;
-  }
-  if (p.damagePoints >= 4 && (p.maxHp < 8 || p.maxEnergy < 8)) {
-    return { type: "CHOOSE_UPGRADE", playerId: id2, stat: p.maxHp <= p.maxEnergy && p.maxHp < 8 ? "maxHp" : "maxEnergy" };
   }
   const modules = p.hand.filter((c) => card(c.cardId).equipment);
   const module = modules.find((c) => !equipped(p, c.cardId)) ?? modules[0];
@@ -3079,6 +3144,7 @@ function effectCues(before, after, command, events) {
   }
   if (command.type === "EQUIP" || command.type === "CHOOSE_UPGRADE") emit("equip", pilot.position);
   if (command.type === "RECYCLE") emit("supply", pilot.position);
+  if (command.type === "LOOT_WRECK" && events.some((e) => e.type === "deathDropLooted")) emit("supply", pilot.position);
   const resolvedSkill = command.type === "RESPOND" && pending2?.kind === "hackWindow" && after.pending?.kind !== "hackWindow" && !events.some((e) => e.type === "skillHacked");
   if (resolvedSkill && pending2) {
     const id2 = pending2.data.sourceCard.cardId;
@@ -3254,8 +3320,7 @@ function energyTokens(value, maximum2) {
   return capacityTokens(value, maximum2, "energyBlue", "energyRed");
 }
 function damageTokens(value) {
-  const groups2 = Math.max(1, Math.ceil(value / 4));
-  const pairs = Array.from({ length: groups2 * 2 }, (_, i) => `<span class="token-pair">${token("expLeft", i * 2 >= value)}${token("expRight", i * 2 + 1 >= value)}</span>`);
+  const pairs = Array.from({ length: 2 }, (_, i) => `<span class="token-pair">${token("expLeft", i * 2 >= value)}${token("expRight", i * 2 + 1 >= value)}</span>`);
   return pairs.join("");
 }
 function meter(kind, label, value, maximum2, tokens) {
@@ -3267,7 +3332,8 @@ function meter(kind, label, value, maximum2, tokens) {
 function pilotMeters(pilot, attackRange, knownRangeOnly = false) {
   const health = meter("health", "\u751F\u547D", pilot.hp, pilot.maxHp, capacityTokens(pilot.hp, pilot.maxHp, "hpBlue", "hpRed"));
   const energy = meter("energy", "\u80FD\u91CF", pilot.energy, pilot.maxEnergy, energyTokens(pilot.energy, pilot.maxEnergy));
-  const damage = meter("damage", "\u4F24\u5BB3\u70B9", pilot.damagePoints, 4, damageTokens(pilot.damagePoints));
+  const points = Math.min(pilot.damagePoints, 4);
+  const damage = meter("damage", "\u4F24\u5BB3\u70B9", points, 4, damageTokens(points));
   const range = `<span class="pilot-meter meter-range"><span class="meter-label">${knownRangeOnly ? "\u5DF2\u77E5\u5C04\u7A0B" : "\u5C04\u7A0B"}</span>
     <span class="meter-reading"><svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="10" cy="10" r="5.6"/><path d="M10 1.3v4.8m0 7.8v4.8M1.3 10h4.8m7.8 0h4.8"/></svg><b>${attackRange}</b></span></span>`;
   return `<span class="pilot-meters">${health}${energy}${damage}${range}</span>`;
@@ -3464,6 +3530,8 @@ var messages = {
   "Game is already finished": "\u672C\u5C40\u5DF2\u7ED3\u675F\u3002",
   "Unknown player": "\u627E\u4E0D\u5230\u8BE5\u73A9\u5BB6\u3002",
   "Resolve the pending decision first": "\u8BF7\u5148\u5B8C\u6210\u5F53\u524D\u54CD\u5E94\u3002",
+  "Resolve the pending upgrade first": "\u8BF7\u5148\u7531\u83B7\u5F97\u4F24\u5BB3\u70B9\u7684\u9A7E\u9A76\u5458\u9009\u62E9\u5347\u7EA7\u3002",
+  "No damage-point upgrade is due": "\u5F53\u524D\u6CA1\u6709\u9700\u8981\u7ED3\u7B97\u7684\u4F24\u5BB3\u70B9\u5347\u7EA7\u3002",
   "It is not this player\u2019s turn": "\u8FD8\u6CA1\u8F6E\u5230\u8FD9\u540D\u73A9\u5BB6\u3002",
   "Turn is not ready to begin": "\u73B0\u5728\u65E0\u6CD5\u5F00\u59CB\u56DE\u5408\u3002",
   "Eliminated player has an invalid death countdown": "\u8BE5\u73A9\u5BB6\u7684\u590D\u6D3B\u5012\u8BA1\u65F6\u65E0\u6548\u3002",
@@ -3471,6 +3539,8 @@ var messages = {
   "Only geological and ruin exchanges may be skipped": "\u53EA\u80FD\u8DF3\u8FC7\u5730\u8D28\u884C\u661F\u6216\u8FDC\u53E4\u9057\u8FF9\u7684\u4EA4\u6362\u3002",
   "Choose max HP or max energy upgrade": "\u8BF7\u9009\u62E9\u63D0\u5347\u751F\u547D\u4E0A\u9650\u6216\u80FD\u91CF\u4E0A\u9650\u3002",
   "Movement is only allowed in the action phase": "\u53EA\u80FD\u5728\u884C\u52A8\u9636\u6BB5\u79FB\u52A8\u3002",
+  "Wrecks can only be looted during your action phase": "\u53EA\u80FD\u5728\u81EA\u5DF1\u7684\u884C\u52A8\u9636\u6BB5\u62FE\u53D6\u6B8B\u9AB8\u3002",
+  "Choose a loaded wreck on your current hex": "\u8BF7\u9009\u62E9\u5F53\u524D\u5730\u683C\u4E2D\u4ECD\u6709\u724C\u7684\u6B8B\u9AB8\u3002",
   "Only an Artifact carrier can leave the board": "\u9700\u8981\u6301\u6709\u795E\u5668\u624D\u80FD\u64A4\u79BB\u3002",
   "The Artifact carrier must leave from an outer edge hex": "\u8BF7\u79FB\u52A8\u5230\u5730\u56FE\u8FB9\u7F18\u683C\u518D\u64A4\u79BB\u3002",
   "Choose a destination hex": "\u8BF7\u9009\u62E9\u76EE\u7684\u5730\u3002",
@@ -3533,6 +3603,7 @@ var messages = {
   "Invalid seat session.": "\u5EA7\u4F4D\u8FDE\u63A5\u5DF2\u5931\u6548\u3002",
   "Invalid game command.": "\u65E0\u6548\u7684\u6E38\u620F\u64CD\u4F5C\u3002",
   "This command belongs to another pilot.": "\u8BE5\u64CD\u4F5C\u9700\u7531\u53E6\u4E00\u540D\u9A7E\u9A76\u5458\u6267\u884C\u3002",
+  "This upgrade belongs to another pilot.": "\u8FD9\u6B21\u5347\u7EA7\u9700\u7531\u83B7\u5F97\u4F24\u5BB3\u70B9\u7684\u9A7E\u9A76\u5458\u9009\u62E9\u3002",
   "Waiting for four pilots.": "\u8BF7\u7B49\u5F85\u56DB\u540D\u9A7E\u9A76\u5458\u5230\u9F50\u3002",
   "Only the room host may fill empty seats.": "\u53EA\u6709\u623F\u4E3B\u53EF\u4EE5\u8BA9\u7535\u8111\u63A5\u7BA1\u7A7A\u4F4D\u3002",
   "Room has changed. Check the current turn.": "\u623F\u95F4\u72B6\u6001\u5DF2\u66F4\u65B0\uFF0C\u8BF7\u67E5\u770B\u5F53\u524D\u56DE\u5408\u540E\u91CD\u8BD5\u3002",
@@ -3559,6 +3630,7 @@ var patterns = [
   [/^(.+) needs Repair to survive\.$/, (p) => `${p} \u9677\u5165\u6FD2\u6B7B\uFF0C\u7B49\u5F85\u6551\u63F4\u3002`],
   [/^(.+) declines to rescue (.+)\.$/, (p, target) => `${p} \u653E\u5F03\u6551\u63F4${target}\u3002`],
   [/^(.+) may spend 4 damage points for a max-HP or max-energy upgrade\.$/, (p) => `${p} \u53EF\u4EE5\u6D88\u8017 4 \u70B9\u4F24\u5BB3\u70B9\u6570\uFF0C\u63D0\u9AD8\u751F\u547D\u6216\u80FD\u91CF\u4E0A\u9650\u3002`],
+  [/^(.+) must spend 4 damage points on an upgrade\.$/, (p) => `${p} \u7684\u4F24\u5BB3\u70B9\u5DF2\u6EE1\uFF0C\u987B\u9009\u62E9\u63D0\u5347\u751F\u547D\u4E0A\u9650\u6216\u80FD\u91CF\u4E0A\u9650\u3002`],
   [/^(.+) recovers (.+) with Reverse Engineering\.$/, (p, c) => `${p} \u901A\u8FC7\u9006\u5411\u5DE5\u7A0B\u83B7\u5F97\u300C${translatedCard(c)}\u300D\u3002`],
   [/^(.+) obtains the card that damaged them\.$/, (p) => `${p} \u83B7\u5F97\u4E86\u9020\u6210\u6B64\u6B21\u4F24\u5BB3\u7684\u724C\u3002`],
   [/^(.+) recovers (\d+) HP for the kill\.$/, (p, n) => `${p} \u5B8C\u6210\u51FB\u6740\uFF0C\u6062\u590D ${n} \u70B9\u751F\u547D\u3002`],
@@ -3567,12 +3639,14 @@ var patterns = [
   [/^(.+) breaks a magnetic tether\.$/, (p) => `${p} \u62C9\u65AD\u4E86\u78C1\u529B\u94FE\u3002`],
   [/^(.+)'s respawn countdown becomes (\d+)\.$/, (p, n) => `${p} \u7684\u590D\u6D3B\u5012\u8BA1\u65F6\u964D\u81F3 ${n}\u3002`],
   [/^(.+) respawns at their starting position\.$/, (p) => `${p} \u5728\u51FA\u751F\u70B9\u590D\u6D3B\uFF0C\u751F\u547D\u548C\u80FD\u91CF\u5747\u4E3A 4/4\uFF0C\u624B\u724C\u4E3A\u7A7A\u3002`],
+  [/^(.+) is the last surviving pilot and wins\.$/, (p) => `\u5176\u4F59\u4E09\u540D\u73A9\u5BB6\u5747\u5DF2\u9635\u4EA1\uFF0C${p} \u6210\u4E3A\u552F\u4E00\u5E78\u5B58\u8005\uFF0C\u83B7\u5F97\u80DC\u5229\u3002`],
+  [/^(.+) respawns at their starting position with 0 damage points\.$/, (p) => `${p} \u5728\u51FA\u751F\u70B9\u590D\u6D3B\uFF0C\u4F24\u5BB3\u70B9\u6E05\u96F6\u3002\u751F\u547D\u548C\u80FD\u91CF\u5747\u4E3A 4/4\uFF0C\u624B\u724C\u4E3A\u7A7A\u3002`],
   [/^(.+) begins this turn with 0 energy\.$/, (p) => `${p} \u5728\u672C\u56DE\u5408\u5F00\u59CB\u65F6\u80FD\u91CF\u964D\u4E3A 0\u3002`],
   [/^(.+) skips drawing\.$/, (p) => `${p} \u8DF3\u8FC7\u4E86\u6478\u724C\u9636\u6BB5\u3002`],
   [/^(.+) has no terrain effect to resolve\.$/, (p) => `${p} \u672C\u56DE\u5408\u65E0\u9700\u7ED3\u7B97\u5730\u5F62\u6548\u679C\u3002`],
   [/^(.+) skips the terrain exchange\.$/, (p) => `${p} \u8DF3\u8FC7\u4E86\u5730\u5F62\u4EA4\u6362\uFF0C\u4FDD\u7559\u5168\u90E8\u624B\u724C\u3002`],
   [/^(.+) leaves the board with the Artifact and wins\.$/, (p) => `${p} \u643A\u5E26\u795E\u5668\u64A4\u79BB\uFF0C\u83B7\u5F97\u80DC\u5229\u3002`],
-  [/^(.+) loots a death drop\.$/, (p) => `${p} \u62FE\u53D6\u4E86\u9635\u4EA1\u73A9\u5BB6\u9057\u7559\u7684\u724C\u3002`],
+  [/^(.+) loots a death drop\.$/, (p) => `${p} \u4ECE\u6B8B\u9AB8\u4E2D\u62FE\u53D6\u4E86\u9057\u7559\u7684\u724C\u3002`],
   [/^(.+) equips (.+)\.$/, (p, c) => `${p} \u5B89\u88C5\u4E86\u300C${translatedCard(c)}\u300D\u3002`],
   [/^(.+) installs equipment\.$/, (p) => `${p} \u5B89\u88C5\u4E86\u4E00\u4EF6\u88C5\u5907\u3002`],
   [/^(.+) discards equipment to make room\.$/, (p) => `${p} \u4E3A\u5B89\u88C5\u65B0\u88C5\u5907\u5F03\u7F6E\u4E86\u4E00\u4EF6\u65E7\u88C5\u5907\u3002`],
@@ -3603,10 +3677,7 @@ function msg(text) {
     const match = pattern.exec(text);
     if (match) return translate2(...match.slice(1).map(pilotName));
   }
-  return text.replace(
-    /(^|[：、，]|你是| 将 | 为 )((?:Pilot|驾驶员) 0[1-4])(?=$|[\s。、，！？.,'’])/g,
-    (_, prefix, name) => prefix + pilotName(name)
-  );
+  return text.replace(/(?<!\w)(?:Pilot|驾驶员) 0[1-4](?!\w)/g, pilotName);
 }
 
 // src/action-caption.ts
@@ -3616,6 +3687,10 @@ function actionCaption(before, after, command, events) {
   const pending2 = before.pending;
   const collision = events.find((event2) => event2.type === "blackHoleRepelled");
   if (collision) return msg(collision.message);
+  if (command.type === "CHOOSE_UPGRADE") {
+    const upgraded = events.find((event2) => event2.type === "damageUpgrade");
+    if (upgraded) return msg(upgraded.message);
+  }
   if (command.type === "EQUIP") return `${name}\u5B89\u88C5\u4E86\u4E00\u4EF6\u88C5\u5907`;
   if (command.type === "PLAY_CARD") {
     const item = pilot.hand.find((c) => c.instanceId === command.cardInstanceId);
@@ -4130,6 +4205,61 @@ async function copyRecordText(record) {
   return true;
 }
 
+// src/recovery-markers.ts
+var hasLoot = (drop) => drop.hasLoot ?? drop.cards.length > 0;
+function hasWreckChoice(state2, position) {
+  let available = 0;
+  for (const drop of state2.deathDrops) {
+    if (drop.position === position && hasLoot(drop) && ++available === 2) return true;
+  }
+  return false;
+}
+function recoveryTiles(state2) {
+  const tiles = /* @__PURE__ */ new Map();
+  function tileAt(hex) {
+    let tile = tiles.get(hex);
+    if (!tile) {
+      tile = { wrecks: [], lootIndices: [] };
+      tiles.set(hex, tile);
+    }
+    return tile;
+  }
+  for (const [index, drop] of state2.deathDrops.entries()) {
+    const owner = drop.playerId && state2.players[drop.playerId];
+    const tile = tileAt(drop.position);
+    tile.wrecks.push(owner ? pilotName(owner.name) : "");
+    if (hasLoot(drop)) tile.lootIndices.push(index);
+  }
+  for (const pilot of Object.values(state2.players)) {
+    const spawn = state2.board.starts[pilot.id];
+    if (pilot.eliminated && spawn) tileAt(spawn).respawn = pilot;
+  }
+  return tiles;
+}
+function recoveryMarker(tile, colors) {
+  if (!tile) return { label: "", art: "" };
+  const parts = [], labels = [];
+  if (tile.wrecks.length) {
+    const owners = tile.wrecks.filter(Boolean).join("\u3001");
+    const hint = tile.lootIndices.length > 1 ? "\u6B64\u683C\u6709\u591A\u5904\u53EF\u62FE\u53D6\u7684\u6B8B\u9AB8\uFF0C\u505C\u5728\u8FD9\u91CC\u53EF\u5728\u81EA\u5DF1\u7684\u884C\u52A8\u9636\u6BB5\u9009\u62E9\u62FE\u53D6\u3002" : tile.lootIndices.length ? "\u79FB\u5165\u6B64\u683C\u4F1A\u81EA\u52A8\u62FE\u53D6\u3002\u5DF2\u5728\u6B64\u683C\u7684\u9A7E\u9A76\u5458\u53EF\u5728\u81EA\u5DF1\u7684\u884C\u52A8\u9636\u6BB5\u514D\u8D39\u62FE\u53D6\u3002" : "\u6CA1\u6709\u53EF\u62FE\u53D6\u7684\u724C\u3002";
+    labels.push(`\u98DE\u8239\u6B8B\u9AB8${owners ? " \xB7 " + owners : ""}${tile.wrecks.length > 1 ? " \xB7 \u5171 " + tile.wrecks.length + " \u5904" : ""}\uFF0C${hint}`);
+    parts.push(`<svg class="wreck-marker" data-wreck-count="${tile.wrecks.length}" viewBox="0 0 96 96" aria-hidden="true"><path d="M18 12h60l12 12v48L78 84H18L6 72V24Z" fill="#182737" stroke="#c79253" stroke-width="3"/><use href="#wreck-sprite" x="3" y="1" width="90" height="94"/></svg>`);
+  }
+  const pilot = tile.respawn;
+  if (pilot) {
+    labels.push(`${pilotName(pilot.name)}\u7684\u590D\u6D3B\u70B9 \xB7 \u5012\u8BA1\u65F6 ${pilot.deathCountdown}\u3002\u590D\u6D3B\u65F6\u751F\u547D\u3001\u80FD\u91CF\u5747\u4E3A 4/4\uFF0C\u4F24\u5BB3\u70B9\u6E05\u96F6\uFF0C\u7A7A\u624B\u5F00\u59CB\u56DE\u5408\u3002`);
+    const seat = Number(pilot.id.slice(1));
+    parts.push(`<svg class="spawn-marker" data-respawn-seat="${seat}" viewBox="0 0 68 64" aria-hidden="true" style="--seat:${colors[pilot.id]}">
+      <path d="M4 20v-6l9-6h8m26 0h8l9 6v6m0 16v7l-9 6h-8m-26 0h-8l-9-6v-7" fill="none" stroke="#102436" stroke-width="6"/>
+      <path d="M4 20v-6l9-6h8m26 0h8l9 6v6m0 16v7l-9 6h-8m-26 0h-8l-9-6v-7" fill="none" stroke="var(--seat)" stroke-width="3"/>
+      <path d="M12 17h44v24H12z" fill="#112634" stroke="var(--seat)" stroke-width="2"/>
+      <text x="34" y="36" text-anchor="middle" fill="var(--seat)" font-size="21" font-weight="900" font-family="monospace">P${seat}</text>
+      <path d="M20 41h28v17H20z" fill="#112634"/><text x="34" y="55" text-anchor="middle" fill="#fff" font-size="16" font-weight="800" font-family="monospace">${pilot.deathCountdown}</text>
+    </svg>`);
+  }
+  return { label: labels.join(" \xB7 "), art: parts.join("") };
+}
+
 // src/online.ts
 var storageKey = "black-hole-artifact.room.v1";
 var roomCodePattern = /^[A-Z0-9]{4,12}$/;
@@ -4427,7 +4557,7 @@ var OnlineRoom = class {
         if (!next) return;
         if (command.type === "MOVE") {
           const mover = next.state.players[command.playerId];
-          if (next.state.pending || next.waitingFor || next.state.activePlayerId !== mover.id || mover.eliminated || mover.energy === 0) break;
+          if (next.state.pending || next.waitingFor || next.state.activePlayerId !== mover.id || mover.eliminated || mover.energy === 0 || hasWreckChoice(next.state, mover.position)) break;
         }
       }
     });
@@ -4875,7 +5005,7 @@ function attentionFor(state2, seat, match, revision, autoPassEmptyHack) {
     return { sound: "responseNeeded", key: JSON.stringify([...turn, decision.kind, decision.actorId, revision]) };
   }
   if (seat && seat !== state2.activePlayerId) return;
-  if (state2.phase === "draw") return { sound: "yourTurn", key: JSON.stringify([...turn, "draw"]) };
+  if (state2.phase === "draw" && !state2.players[state2.activePlayerId].eliminated) return { sound: "yourTurn", key: JSON.stringify([...turn, "draw"]) };
   if (state2.phase === "terrain") return { sound: "responseNeeded", key: JSON.stringify([...turn, "terrain"]) };
 }
 
@@ -5202,50 +5332,6 @@ var MapViewport = class {
   }
 };
 
-// src/recovery-markers.ts
-function recoveryTiles(state2) {
-  const tiles = /* @__PURE__ */ new Map();
-  function tileAt(hex) {
-    let tile = tiles.get(hex);
-    if (!tile) {
-      tile = { wrecks: [] };
-      tiles.set(hex, tile);
-    }
-    return tile;
-  }
-  for (const drop of state2.deathDrops) {
-    const owner = drop.playerId && state2.players[drop.playerId];
-    tileAt(drop.position).wrecks.push(owner ? pilotName(owner.name) : "");
-  }
-  for (const pilot of Object.values(state2.players)) {
-    const spawn = state2.board.starts[pilot.id];
-    if (pilot.eliminated && spawn) tileAt(spawn).respawn = pilot;
-  }
-  return tiles;
-}
-function recoveryMarker(tile, colors) {
-  if (!tile) return { label: "", art: "" };
-  const parts = [], labels = [];
-  if (tile.wrecks.length) {
-    const owners = tile.wrecks.filter(Boolean).join("\u3001");
-    labels.push(`\u98DE\u8239\u6B8B\u9AB8${owners ? " \xB7 " + owners : ""}${tile.wrecks.length > 1 ? " \xB7 \u5171 " + tile.wrecks.length + " \u5904" : ""}\uFF0C\u8FDB\u5165\u6B64\u683C\u53EF\u641C\u5BFB\u6389\u843D\u7269`);
-    parts.push(`<svg class="wreck-marker" data-wreck-count="${tile.wrecks.length}" viewBox="0 0 96 96" aria-hidden="true"><path d="M18 12h60l12 12v48L78 84H18L6 72V24Z" fill="#182737" stroke="#c79253" stroke-width="3"/><use href="#wreck-sprite" x="3" y="1" width="90" height="94"/></svg>`);
-  }
-  const pilot = tile.respawn;
-  if (pilot) {
-    labels.push(`${pilotName(pilot.name)}\u7684\u590D\u6D3B\u70B9 \xB7 \u5012\u8BA1\u65F6 ${pilot.deathCountdown}\u3002\u590D\u6D3B\u65F6\u751F\u547D\u3001\u80FD\u91CF\u5747\u4E3A 4/4\uFF0C\u7A7A\u624B\u5F00\u59CB\u56DE\u5408\u3002`);
-    const seat = Number(pilot.id.slice(1));
-    parts.push(`<svg class="spawn-marker" data-respawn-seat="${seat}" viewBox="0 0 68 64" aria-hidden="true" style="--seat:${colors[pilot.id]}">
-      <path d="M4 20v-6l9-6h8m26 0h8l9 6v6m0 16v7l-9 6h-8m-26 0h-8l-9-6v-7" fill="none" stroke="#102436" stroke-width="6"/>
-      <path d="M4 20v-6l9-6h8m26 0h8l9 6v6m0 16v7l-9 6h-8m-26 0h-8l-9-6v-7" fill="none" stroke="var(--seat)" stroke-width="3"/>
-      <path d="M12 17h44v24H12z" fill="#112634" stroke="var(--seat)" stroke-width="2"/>
-      <text x="34" y="36" text-anchor="middle" fill="var(--seat)" font-size="21" font-weight="900" font-family="monospace">P${seat}</text>
-      <path d="M20 41h28v17H20z" fill="#112634"/><text x="34" y="55" text-anchor="middle" fill="#fff" font-size="16" font-weight="800" font-family="monospace">${pilot.deathCountdown}</text>
-    </svg>`);
-  }
-  return { label: labels.join(" \xB7 "), art: parts.join("") };
-}
-
 // src/pilot-status.ts
 function pilotStatuses(state2, id2, terrainNames) {
   const pilot = state2.players[id2];
@@ -5331,15 +5417,15 @@ function updateCountdown(label, nextMatchNumber, deadline) {
   }
   tick();
 }
-function showMatchResult(container, winner, round, onContinue, room) {
+function showMatchResult(container, winner, round, reason, onContinue, room) {
   container.innerHTML = `<main class="match-result" aria-labelledby="result-title">
     <section class="result-panel">
       <p class="result-label">\u9ED1\u6D1E\u795E\u5668</p>
       <h1 id="result-title" tabindex="-1"></h1>
-      <p class="result-summary">\u5DF2\u643A\u5E26\u795E\u5668\u7A7F\u8FC7\u5730\u56FE\u8FB9\u7F18\uFF0C\u6210\u529F\u64A4\u79BB\u3002</p>
+      <p class="result-summary">${reason === "lastSurvivor" ? "\u5176\u4F59\u4E09\u540D\u73A9\u5BB6\u5747\u5DF2\u9635\u4EA1\uFF0C\u6700\u540E\u4E00\u8258\u98DE\u8239\u8D62\u5F97\u4E86\u8FD9\u573A\u5BF9\u5C40\u3002" : "\u5DF2\u643A\u5E26\u795E\u5668\u7A7F\u8FC7\u5730\u56FE\u8FB9\u7F18\uFF0C\u6210\u529F\u64A4\u79BB\u3002"}</p>
       <dl class="result-stats">
         <div><dt>\u6700\u7EC8\u8F6E\u6B21</dt><dd data-result-round></dd></div>
-        <div><dt>\u64A4\u79BB\u683C\u5750\u6807</dt><dd data-result-hex></dd></div>
+        <div><dt>${reason === "lastSurvivor" ? "\u5E78\u5B58\u8005\u5750\u6807" : "\u64A4\u79BB\u683C\u5750\u6807"}</dt><dd data-result-hex></dd></div>
         <div><dt>\u751F\u547D</dt><dd data-result-hp></dd></div>
         <div><dt>\u80FD\u91CF</dt><dd data-result-energy></dd></div>
       </dl>
@@ -5433,6 +5519,7 @@ var selectedSecondHexId;
 var selectedDiscardIds = /* @__PURE__ */ new Set();
 var orbitalJumpMode = false;
 var recycleMode = false;
+var wreckPicker;
 var lastError = "";
 var computerCaption = "";
 var lastEvents = [{ type: "ready", message: `\u7535\u8111\u5BF9\u6218\u5F00\u59CB\u3002\u4F60\u662F${pilotName(state.players[humanSeat].name)}\u3002` }];
@@ -5441,6 +5528,7 @@ var effectCursor;
 var online = new OnlineRoom((changed) => {
   if (online.view) {
     savedLocal ??= { state, events: lastEvents };
+    const previousState = state;
     state = online.view.state;
     lastEvents = state.log;
     const matchNumber = online.view.matchNumber ?? 1;
@@ -5467,7 +5555,10 @@ var online = new OnlineRoom((changed) => {
       }
     }
     effectCursor = { code: online.view.code, matchNumber, revision: online.view.revision };
-    if (changed) clearSelection();
+    if (changed) {
+      clearSelection();
+      if (sameMatch) openWreckPickerOnArrival(previousState);
+    }
   }
   if (online.lobby) {
     effectCursor = void 0;
@@ -5551,15 +5642,20 @@ function canControl(id2) {
   const seat = viewerSeat();
   return !seat || seat === id2;
 }
-function scheduleComputer() {
+function scheduleLocalAction() {
   clearTimeout(botTimer);
-  if (!practice || paused || online.view || online.lobby || document.querySelector("dialog.equipment-detail[open], dialog.sound-review[open]")) return;
-  const seat = automaticSeat(state);
+  if (online.view || online.lobby || document.querySelector("dialog.equipment-detail[open], dialog.sound-review[open]")) return;
+  const countdown = state.phase === "draw" && !state.pending && actor().eliminated;
+  if (!countdown && (!practice || paused)) return;
+  const seat = countdown ? state.activePlayerId : automaticSeat(state);
   if (!seat) return;
+  if (countdown && failedCommand?.type === "BEGIN_TURN" && failedCommand.playerId === seat) return;
   if (!actionShownAt) actionShownAt = performance.now();
-  const deadline = Math.max(actionShownAt + readingTime * pace[botSpeed], effectsUntil);
+  const deadline = Math.max(actionShownAt + readingTime * (practice ? pace[botSpeed] : 1), effectsUntil);
+  const scheduledState = state;
   botTimer = window.setTimeout(() => {
-    const command = seat === humanSeat ? { type: "RESPOND", playerId: humanSeat } : chooseBotCommand(state, seat);
+    if (state !== scheduledState || online.view || online.lobby) return;
+    const command = countdown ? { type: "BEGIN_TURN", playerId: seat } : seat === humanSeat ? { type: "RESPOND", playerId: humanSeat } : chooseBotCommand(state, seat);
     if (!command) {
       paused = true;
       lastError = "\u7535\u8111\u6CA1\u6709\u53EF\u6267\u884C\u7684\u64CD\u4F5C\u3002\u53EF\u590D\u5236\u5BF9\u5C40\u8BB0\u5F55\u6392\u67E5\u3002";
@@ -5696,6 +5792,8 @@ function pendingPrompt() {
   if (!pending2) return void 0;
   const owner = state.players[pending2.actorId];
   switch (pending2.kind) {
+    case "damageUpgrade":
+      return canControl(owner.id) ? `${pilotName(owner.name)}\u7684\u4F24\u5BB3\u70B9\u5DF2\u6EE1\uFF0C\u8BF7\u9009\u62E9\u5347\u7EA7\u3002` : `\u7B49\u5F85${pilotName(owner.name)}\u9009\u62E9\u4F24\u5BB3\u70B9\u5347\u7EA7\u3002`;
     case "rescue":
       return `${pilotName(state.players[pending2.data.targetId].name)}\u6FD2\u6B7B\uFF0C\u8F6E\u5230${pilotName(owner.name)}\u51B3\u5B9A\u662F\u5426\u6551\u63F4\u3002`;
     case "hackWindow":
@@ -5734,6 +5832,7 @@ function pendingPrompt() {
   }
 }
 function clearSelection() {
+  wreckPicker = void 0;
   selectedCardId = void 0;
   replaceEquipmentId = void 0;
   selectedTargetId = void 0;
@@ -5742,6 +5841,10 @@ function clearSelection() {
   selectedDiscardIds = /* @__PURE__ */ new Set();
   orbitalJumpMode = false;
   recycleMode = false;
+}
+function openWreckPickerOnArrival(before) {
+  const pilot = actor();
+  if (myTurn() && state.phase === "action" && !state.pending && !pilot.eliminated && pilot.hp > 0 && before.players[pilot.id]?.position !== pilot.position && hasWreckChoice(state, pilot.position)) wreckPicker = {};
 }
 function run(command) {
   if (!canControl(command.playerId)) return;
@@ -5799,9 +5902,11 @@ function applyLocal(command, automatic = false) {
   readingTime = playedCard ? 2200 : duration ? duration / scale + 180 : silentPass ? 340 : 850;
   if (duration) effectsUntil = Math.max(effectsUntil, actionShownAt + duration + 75);
   lastEvents = localHistory(lastEvents, state, command, result.events);
+  const previousState = state;
   state = result.state;
   lastError = "";
   clearSelection();
+  if (!automatic) openWreckPickerOnArrival(previousState);
   return true;
 }
 function runMovementPath(path) {
@@ -5813,7 +5918,8 @@ function runMovementPath(path) {
   const mover = state.activePlayerId;
   for (const destination of path) {
     if (!applyLocal({ type: "MOVE", playerId: mover, to: destination })) break;
-    if (state.pending || state.activePlayerId !== mover || state.players[mover].eliminated || state.players[mover].energy === 0) break;
+    const pilot = state.players[mover];
+    if (state.pending || state.activePlayerId !== mover || pilot.eliminated || pilot.energy === 0 || hasWreckChoice(state, pilot.position)) break;
   }
   render();
 }
@@ -5851,14 +5957,14 @@ function cardButton(instance, owner, pending2 = false, disabled = false, harvest
     ${printedFace(instance, cost, responseLabel)}
   </button>`;
 }
-function playerPanel(id2, skill) {
+function playerPanel(id2, skill, lootIndices) {
   const p = state.players[id2];
   const isActive = id2 === state.activePlayerId;
-  const isTarget = id2 === selectedTargetId;
+  const isTarget = id2 === (wreckPicker ? wreckPicker.ownerId : selectedTargetId);
   const choosingAnchor = state.pending?.kind === "tetherAnchor";
-  const isCandidate = choosingAnchor ? tetherAnchorPilot(id2) : legalPlayerTargetIds().has(id2);
+  const isCandidate = wreckPicker ? lootIndices.some((index) => state.deathDrops[index].playerId === id2) : choosingAnchor ? tetherAnchorPilot(id2) : legalPlayerTargetIds().has(id2);
   const locateLabel = `\u5B9A\u4F4D${pilotName(p.name)}${p.eliminated ? "\u7684\u590D\u6D3B\u70B9" : "\u7684\u98DE\u8239"}`;
-  const pilotAction = isCandidate ? `${locateLabel}\u5E76\u9009\u4E3A${choosingAnchor ? "\u951A\u70B9" : "\u76EE\u6807"}` : locateLabel;
+  const pilotAction = wreckPicker && isCandidate ? `\u9009\u62E9${pilotName(p.name)}\u7684\u6B8B\u9AB8` : isCandidate ? `${locateLabel}\u5E76\u9009\u4E3A${choosingAnchor ? "\u951A\u70B9" : "\u76EE\u6807"}` : locateLabel;
   const room = online.view;
   const emptySeat = room && !room.occupied.includes(id2);
   const pilotType = room ? emptySeat ? "" : room.botSeats?.includes(id2) ? "\u7535\u8111" : "\u771F\u4EBA" : practice && viewerSeat() !== id2 ? "\u7535\u8111" : "";
@@ -5877,7 +5983,7 @@ function playerPanel(id2, skill) {
   const inventory = emptySeat ? "\u7A7A\u5EA7" : p.eliminated ? `\u590D\u6D3B\u5012\u8BA1\u65F6 ${p.deathCountdown}` : `<span>${online.view?.handCounts[id2] ?? p.hand.length} \u5F20\u624B\u724C \xB7</span> ${equipment || "\u65E0\u88C5\u5907"}`;
   const badges = emptySeat ? [] : pilotStatuses(state, id2, terrainLabels);
   return `<article class="pilot ${isActive ? "active" : ""} ${isTarget ? "target" : ""} ${isCandidate ? "candidate" : ""} ${isSkillTarget ? "skill-target" : ""} ${p.eliminated ? "eliminated" : ""}" data-player="${id2}" style="--pilot:${playerColors[id2]}">
-    <span class="pilot-head"><button type="button" class="pilot-select" id="pilot-locate-${id2}" data-select-pilot="${id2}" aria-label="${escaping(pilotAction)}" title="${escaping(pilotAction)}" ${isCandidate ? `aria-pressed="${isTarget}"` : ""}><strong>${escaping(pilotName(p.name))}</strong></button><span class="pilot-role">${status}${isSkillTarget ? ' <b class="target-tag">\u76EE\u6807</b>' : ""}</span></span>
+    <span class="pilot-head"><button type="button" class="pilot-select" id="pilot-locate-${id2}" data-select-pilot="${id2}" aria-label="${escaping(pilotAction)}" title="${escaping(pilotAction)}" ${isCandidate ? `aria-pressed="${isTarget}"` : ""}><strong>${escaping(pilotName(p.name))}</strong></button><span class="pilot-role">${status}${isSkillTarget ? ' <b class="target-tag">\u76EE\u6807</b>' : ""}${wreckPicker && isCandidate ? `<b class="target-tag">${isTarget ? "\u5DF2\u9009\u6B8B\u9AB8" : "\u53EF\u62FE\u53D6\u6B8B\u9AB8"}</b>` : ""}</span></span>
     ${badges.length ? `<span class="pilot-statuses">${badges.map(({ kind, label, detail }) => `<label for="pilot-locate-${id2}" data-status="${kind}" title="${escaping(detail)}"><span role="img" aria-label="${escaping(label + "\uFF0C" + detail)}">${escaping(label)}</span></label>`).join("")}</span>` : ""}
     ${pilotMeters(p, getEffectiveRange({ ...p, equipment: visible }, "attack"), hidden > 0)}
     <span class="pilot-sub">${inventory}</span>
@@ -5905,11 +6011,11 @@ function inspectEquipment(button) {
     dialog2.remove();
     const trigger = app.querySelector(`[data-inspect-equipment="${CSS.escape(item.instanceId)}"]`);
     trigger?.focus({ preventScroll: true });
-    scheduleComputer();
+    scheduleLocalAction();
   };
   document.body.append(dialog2);
   dialog2.showModal();
-  scheduleComputer();
+  scheduleLocalAction();
 }
 function mapCell(hexId, moveRoutes, targetRange, effectRange, beamRange, skill, recovery, remoteStep) {
   const hex = getHex(state.board, hexId);
@@ -5991,9 +6097,16 @@ function pendingPanel(skill) {
     enhancedDodgePenalty: "\u5F3A\u5316\u95EA\u907F \xB7 \u5F03\u724C",
     handLimitDiscard: "\u624B\u724C\u4E0A\u9650",
     rescue: "\u6FD2\u6B7B\u6551\u63F4",
-    equipmentOverflow: "\u88C5\u5907\u5BB9\u91CF"
+    equipmentOverflow: "\u88C5\u5907\u5BB9\u91CF",
+    damageUpgrade: "\u4F24\u5BB3\u70B9\u5347\u7EA7"
   };
   const title = `${pendingLabels[pending2.kind]} \xB7 ${pilotName(owner.name)}`;
+  if (pending2.kind === "damageUpgrade") {
+    if (!canControl(owner.id)) return "";
+    const hp = owner.maxHp < 8 ? `<button type="button" data-upgrade="maxHp">\u751F\u547D\u4E0A\u9650 ${owner.maxHp} \u2192 ${owner.maxHp + 1}</button>` : "";
+    const energy = owner.maxEnergy < 8 ? `<button type="button" data-upgrade="maxEnergy">\u80FD\u91CF\u4E0A\u9650 ${owner.maxEnergy} \u2192 ${owner.maxEnergy + 1}</button>` : "";
+    return `<section class="pending response-window" data-damage-upgrade="${escaping(owner.id)}"><h3>${escaping(title)}</h3><p>\u6D88\u8017 4 \u70B9\u4F24\u5BB3\u70B9\uFF0C\u63D0\u9AD8\u4E00\u9879\u4E0A\u9650\u3002</p><fieldset class="operation-actions upgrade-options" aria-label="\u9009\u62E9\u5347\u7EA7" ${online.busy ? "disabled" : ""}>${hp}${energy}</fieldset></section>`;
+  }
   if (pending2.kind === "rescue") {
     const target = state.players[pending2.data.targetId];
     const control = canControl(owner.id);
@@ -6128,15 +6241,30 @@ function selectionTray() {
   }
   return `<section class="operation-tray"><span class="operation-kicker">\u5DF2\u9009\u724C \xB7 ${cost} \u80FD\u91CF</span><strong>${escaping(name)}</strong><p>${escaping(noEnergy ? `\u9700\u8981 ${cost} \u70B9\u80FD\u91CF\uFF0C\u5F53\u524D\u5269\u4F59 ${actor().energy} \u70B9\u3002` : instruction)}</p><div class="operation-actions"><button data-confirm-selected="true" ${ready ? "" : "disabled"}>${escaping(confirmLabel)}</button><button class="subtle" data-clear="true">\u53D6\u6D88</button></div></section>`;
 }
-function actionPanel() {
+function wreckSelectionTray(indices) {
+  if (!wreckPicker) return "";
+  const owner = wreckPicker.ownerId && state.players[wreckPicker.ownerId];
+  const owned = owner ? indices.filter((index) => state.deathDrops[index].playerId === owner.id) : [];
+  const options = indices.map((index, order) => {
+    const ownerId = state.deathDrops[index].playerId;
+    const known = ownerId && state.players[ownerId];
+    if (known && (known.id !== wreckPicker?.ownerId || owned.length < 2)) return "";
+    const label = `${known ? escaping(pilotName(known.name)) : "\u672A\u77E5\u9A7E\u9A76\u5458"} \xB7 \u6B8B\u9AB8 ${order + 1}`;
+    return `<button type="button" data-wreck-index="${index}" aria-pressed="${wreckPicker?.index === index}">${label}</button>`;
+  }).join("");
+  const selected = wreckPicker.index;
+  const chosen = selected !== void 0 && indices.includes(selected);
+  const hint = chosen ? `\u5DF2\u9009\u62E9${owner ? escaping(pilotName(owner.name)) + "\u7684" : "\u672A\u77E5\u9A7E\u9A76\u5458\u7684"}\u6B8B\u9AB8 ${indices.indexOf(selected) + 1}\u3002` : owned.length > 1 ? "\u8FD9\u540D\u9A7E\u9A76\u5458\u5728\u6B64\u5904\u6709\u591A\u5904\u6B8B\u9AB8\uFF0C\u8BF7\u9009\u62E9\u5176\u4E2D\u4E00\u5904\u3002" : indices.some((index) => state.players[state.deathDrops[index].playerId ?? ""]) ? "\u70B9\u51FB\u661F\u56FE\u4E0B\u65B9\u9AD8\u4EAE\u7684\u9A7E\u9A76\u5458\u9762\u677F\uFF0C\u9009\u62E9\u8981\u62FE\u53D6\u7684\u6B8B\u9AB8\u3002" : "\u8BF7\u9009\u62E9\u8981\u62FE\u53D6\u7684\u6B8B\u9AB8\u3002";
+  return `<section class="operation-tray" data-wreck-picker><strong>\u9009\u62E9\u6B8B\u9AB8</strong><p>${hint}</p><div class="operation-actions">${options}<button data-confirm-wreck ${chosen ? "" : "disabled"}>\u786E\u8BA4\u62FE\u53D6</button><button class="subtle" data-cancel-wreck>\u53D6\u6D88</button></div></section>`;
+}
+function actionPanel(lootIndices) {
   const current = actor();
   const room = online.view;
   const countdown = current.eliminated && state.phase === "draw" ? current.deathCountdown : null;
-  const beginLabel = countdown === null ? "\u5F00\u59CB\u56DE\u5408" : countdown === 1 ? "\u590D\u6D3B\u5E76\u5F00\u59CB\u56DE\u5408" : "\u7ED3\u7B97\u590D\u6D3B\u5012\u8BA1\u65F6";
-  const countdownHint = countdown === null ? void 0 : countdown === 1 ? "\u5C06\u5728\u51FA\u751F\u70B9\u4EE5 4/4 \u751F\u547D\u30014/4 \u80FD\u91CF\u548C\u7A7A\u624B\u724C\u590D\u6D3B\uFF0C\u968F\u540E\u6309\u672C\u56DE\u5408\u89C4\u5219\u6478\u724C\u3002" : `\u672C\u6B21\u8F6E\u5230${pilotName(current.name)}\u65F6\uFF0C\u590D\u6D3B\u5012\u8BA1\u65F6\u4ECE ${countdown} \u51CF\u81F3 ${countdown - 1}\uFF0C\u968F\u540E\u8F6E\u5230\u4E0B\u4E00\u4F4D\u9A7E\u9A76\u5458\u3002`;
   const waitingFor = waitingForDecision();
-  const phaseLabel = state.pending || waitingFor ? "\u7B49\u5F85\u54CD\u5E94" : countdown !== null ? "\u590D\u6D3B\u5012\u8BA1\u65F6" : phaseLabels[state.phase];
-  const turnHeading = `<div class="turn-line"><span class="round-stamp"><b>${String(state.round).padStart(2, "0")}</b>\u8F6E\u6B21</span><div><span class="phase-label">${phaseLabel}</span><strong>${escaping(pilotName(current.name))}</strong></div></div>`;
+  const phaseLabel = state.pending?.kind === "damageUpgrade" ? "\u4F24\u5BB3\u70B9\u5347\u7EA7" : state.pending || waitingFor ? "\u7B49\u5F85\u54CD\u5E94" : countdown !== null ? "\u590D\u6D3B\u5012\u8BA1\u65F6" : phaseLabels[state.phase];
+  const headingPilot = state.pending?.kind === "damageUpgrade" ? state.players[state.pending.actorId] : current;
+  const turnHeading = `<div class="turn-line"><span class="round-stamp"><b>${String(state.round).padStart(2, "0")}</b>\u8F6E\u6B21</span><div><span class="phase-label">${phaseLabel}</span><strong>${escaping(pilotName(headingPilot.name))}</strong></div></div>`;
   const pile = room ? room.premiumPile : premiumPileInfo(state);
   let pileMeter = "";
   if (pile) {
@@ -6153,11 +6281,16 @@ function actionPanel() {
   if (waitingFor) {
     return `<section class="command-centre">${turnHeading}${phasePrompt(`\u7B49\u5F85${pilotName(state.players[waitingFor].name)}\u5B8C\u6210\u54CD\u5E94\u3002`)}</section>`;
   }
-  if (state.pending?.kind === "rescue" || viewerSeat() && (!myTurn() || state.pending)) {
-    const waiting2 = online.busy ? "\u6B63\u5728\u63D0\u4EA4\u884C\u52A8\u2026" : practice && !room && paused && automaticSeat(state) ? "\u7535\u8111\u884C\u52A8\u5DF2\u6682\u505C\u3002\u70B9\u51FB\u300C\u7EE7\u7EED\u7535\u8111\u884C\u52A8\u300D\u6062\u590D\u5BF9\u5C40\u3002" : pendingPrompt() ?? countdownHint ?? `\u7B49\u5F85${pilotName(current.name)}\u884C\u52A8\u3002`;
+  if (!state.pending && countdown !== null) {
+    const hint2 = countdown === 1 ? "\u5373\u5C06\u5728\u51FA\u751F\u70B9\u81EA\u52A8\u590D\u6D3B\u3002\u751F\u547D\u4E0E\u80FD\u91CF\u6062\u590D\u5230 4/4\uFF0C\u4F24\u5BB3\u70B9\u6E05\u96F6\uFF0C\u968F\u540E\u6309\u672C\u56DE\u5408\u89C4\u5219\u6478\u724C\u3002" : `\u6B63\u5728\u81EA\u52A8\u7ED3\u7B97\u590D\u6D3B\u5012\u8BA1\u65F6\uFF08${countdown} \u2192 ${countdown - 1}\uFF09\uFF0C\u968F\u540E\u8F6E\u5230\u4E0B\u4E00\u4F4D\u9A7E\u9A76\u5458\u3002`;
+    return `<section class="command-centre" data-auto-respawn="${escaping(current.id)}">${turnHeading}${phasePrompt(hint2)}</section>`;
+  }
+  if (state.pending?.kind === "rescue" || state.pending?.kind === "damageUpgrade" || viewerSeat() && (!myTurn() || state.pending)) {
+    const waiting2 = online.busy ? "\u6B63\u5728\u63D0\u4EA4\u884C\u52A8\u2026" : state.pending?.kind === "damageUpgrade" ? pendingPrompt() : practice && !room && paused && automaticSeat(state) ? "\u7535\u8111\u884C\u52A8\u5DF2\u6682\u505C\u3002\u70B9\u51FB\u300C\u7EE7\u7EED\u7535\u8111\u884C\u52A8\u300D\u6062\u590D\u5BF9\u5C40\u3002" : pendingPrompt() ?? `\u7B49\u5F85${pilotName(current.name)}\u884C\u52A8\u3002`;
     return `<section class="command-centre">${turnHeading}${phasePrompt(waiting2)}</section>`;
   }
   const terrain = getHex(state.board, current.position).terrain;
+  const canLoot = state.phase === "action" && !state.pending && current.hp > 0 && !current.eliminated && lootIndices.length > 0;
   const canEscape = current.energy >= 1 && current.hand.some((c) => c.cardId === "artifact") && isBoardEdge(state.board, current.position);
   const selected = selectedCard();
   const chosenTarget = selectedTargetId ? pilotName(state.players[selectedTargetId].name) : "\u5C1A\u672A\u9009\u62E9\u9A7E\u9A76\u5458";
@@ -6181,18 +6314,19 @@ function actionPanel() {
   }
   const terrainHint = terrain === "blackHole" ? "\u63B7\u51FA 6 \u70B9\u4F1A\u53D7\u5230 2 \u70B9\u5730\u5F62\u4F24\u5BB3\u3002\u7ED3\u7B97\u540E\u5B58\u6D3B\u5373\u53EF\u989D\u5916\u6478\u4E00\u5F20\u9AD8\u7EA7\u724C\u3002" : exchange ? `${terrainLabels[terrain]}\u7684\u4EA4\u6362\u53EF\u9009\u3002\u9009\u4E09\u5F20\u624B\u724C\u4EA4\u6362\uFF0C\u6216\u4FDD\u7559\u624B\u724C\u8FDB\u5165\u884C\u52A8\u9636\u6BB5\u3002` : `${pilotName(current.name)}\u4F4D\u4E8E${terrainLabels[terrain]}\uFF0C\u8BF7\u7ED3\u7B97\u5730\u5F62\u6548\u679C\u3002`;
   const recyclerControls = recycleMode ? `<div class="recycler-choice"><span>\u9009\u62E9\u81F3\u5C11\u4E00\u5F20\u624B\u724C\u8FDB\u884C\u56DE\u6536\uFF0C\u795E\u5668\u4E0D\u80FD\u56DE\u6536\u3002</span><strong>\u5DF2\u9009 ${selectedDiscardIds.size} \u5F20</strong><button data-recycle-confirm="true" ${selectedDiscardIds.size ? "" : "disabled"}>\u56DE\u6536\u6240\u9009\u624B\u724C</button><button class="subtle" data-recycle-cancel="true">\u53D6\u6D88</button></div>` : "";
-  const hint = pendingPrompt() ?? (selected ? specialTargetCards.has(selected.cardId) ? `\u9009\u62E9\u9AD8\u4EAE\u7684\u9A7E\u9A76\u5458\uFF0C\u518D\u786E\u8BA4\u51FA\u724C\u3002\u5F53\u524D\u76EE\u6807\uFF1A${chosenTarget}\u3002` : hexTargetCards.has(selected.cardId) ? `\u9009\u62E9\u9AD8\u4EAE\u7684\u5730\u683C\uFF0C\u518D\u786E\u8BA4\u51FA\u724C\u3002\u5F53\u524D\u76EE\u6807\uFF1A${chosenHex}\u3002` : selected.cardId === "ancientDefenseBeam" ? "\u4F9D\u6B21\u9009\u62E9\u4E24\u4E2A\u7EFF\u8272\u7A7A\u95F4\u7AD9\uFF0C\u518D\u786E\u8BA4\u53D1\u5C04\u5149\u675F\u3002" : `\u8BF7\u786E\u8BA4\u4F7F\u7528\u300C${cardName(selected.cardId)}\u300D\uFF0C\u6216\u53D6\u6D88\u9009\u724C\u3002` : state.phase === "action" ? `${pilotName(current.name)}\u53EF\u4EE5\u51FA\u724C\uFF0C\u6216\u70B9\u51FB\u9752\u8272\u5730\u683C\u79FB\u52A8\u3002\u5269\u4F59\u80FD\u91CF ${current.energy}\u3002` : state.phase === "terrain" ? terrainHint : countdownHint ?? (current.skipNextDraw ? "\u672C\u56DE\u5408\u5C06\u8DF3\u8FC7\u6478\u724C\u3002" : "\u5F00\u59CB\u56DE\u5408\u540E\u6478\u4E24\u5F20\u57FA\u7840\u724C\u3002"));
+  const hint = pendingPrompt() ?? (selected ? specialTargetCards.has(selected.cardId) ? `\u9009\u62E9\u9AD8\u4EAE\u7684\u9A7E\u9A76\u5458\uFF0C\u518D\u786E\u8BA4\u51FA\u724C\u3002\u5F53\u524D\u76EE\u6807\uFF1A${chosenTarget}\u3002` : hexTargetCards.has(selected.cardId) ? `\u9009\u62E9\u9AD8\u4EAE\u7684\u5730\u683C\uFF0C\u518D\u786E\u8BA4\u51FA\u724C\u3002\u5F53\u524D\u76EE\u6807\uFF1A${chosenHex}\u3002` : selected.cardId === "ancientDefenseBeam" ? "\u4F9D\u6B21\u9009\u62E9\u4E24\u4E2A\u7EFF\u8272\u7A7A\u95F4\u7AD9\uFF0C\u518D\u786E\u8BA4\u53D1\u5C04\u5149\u675F\u3002" : `\u8BF7\u786E\u8BA4\u4F7F\u7528\u300C${cardName(selected.cardId)}\u300D\uFF0C\u6216\u53D6\u6D88\u9009\u724C\u3002` : canLoot && lootIndices.length > 1 ? "\u6B64\u683C\u6709\u591A\u5904\u6B8B\u9AB8\u3002\u53EF\u4EE5\u9009\u62E9\u4E00\u5904\u514D\u8D39\u62FE\u53D6\uFF0C\u4E5F\u53EF\u4EE5\u7EE7\u7EED\u5176\u4ED6\u884C\u52A8\u3002" : state.phase === "action" ? `${pilotName(current.name)}\u53EF\u4EE5\u51FA\u724C\uFF0C\u6216\u70B9\u51FB\u9752\u8272\u5730\u683C\u79FB\u52A8\u3002\u5269\u4F59\u80FD\u91CF ${current.energy}\u3002` : state.phase === "terrain" ? terrainHint : current.skipNextDraw ? "\u672C\u56DE\u5408\u5C06\u8DF3\u8FC7\u6478\u724C\u3002" : "\u5F00\u59CB\u56DE\u5408\u540E\u6478\u4E24\u5F20\u57FA\u7840\u724C\u3002");
   return `<section class="command-centre">
     ${turnHeading}
     ${phasePrompt(hint)}
     <div class="controls">
-      ${state.phase === "draw" && !state.pending ? `<button data-command="begin">${beginLabel}</button>` : ""}
+      ${state.phase === "draw" && !state.pending && !current.eliminated ? '<button data-command="begin">\u5F00\u59CB\u56DE\u5408</button>' : ""}
+      ${canLoot && !wreckPicker ? '<button data-command="loot-wreck" title="\u539F\u5730\u62FE\u53D6\uFF0C\u4E0D\u6D88\u8017\u80FD\u91CF">\u62FE\u53D6\u6B8B\u9AB8</button>' : ""}
       ${state.phase === "action" && !state.pending ? `<button data-command="end">\u7ED3\u675F\u56DE\u5408</button>${canEscape ? '<button data-command="leave">\u643A\u5E26\u795E\u5668\u64A4\u79BB</button>' : ""}${terrain === "orbital" ? `<button data-command="orbital">${orbitalJumpMode ? "\u9009\u62E9\u76EE\u6807\u4E2D\u7EE7\u5668" : "\u8F68\u9053\u8DF3\u8DC3"}</button>` : ""}` : ""}
       ${state.phase === "action" && !state.pending && hasEquipment2(current, "resourceRecycler") && !current.resourceRecyclerUsed && !recycleMode ? '<button data-command="recycle">\u8D44\u6E90\u56DE\u6536\u5668</button>' : ""}
-      ${state.phase === "action" && !state.pending && current.damagePoints >= 4 ? '<button data-upgrade="maxHp">\u6D88\u8017 4 \u4F24\u5BB3\u70B9\uFF1A\u751F\u547D\u4E0A\u9650 +1</button><button data-upgrade="maxEnergy">\u6D88\u8017 4 \u4F24\u5BB3\u70B9\uFF1A\u80FD\u91CF\u4E0A\u9650 +1</button>' : ""}
     </div>
     ${terrainControls}
     ${recyclerControls}
+    ${canLoot ? wreckSelectionTray(lootIndices) : ""}
   </section>`;
 }
 function rangeLegend(selected, skill, remoteSteps, moveRoutes) {
@@ -6247,6 +6381,25 @@ function wireRecordExport() {
     };
   }
 }
+function battleLogLines() {
+  const seats2 = /* @__PURE__ */ new Map();
+  for (const [index, id2] of playerIds.entries()) {
+    seats2.set(defaultPilotNames[index], id2);
+    const name = pilotName(state.players[id2].name);
+    if (/\p{L}/u.test(name)) seats2.set(name, id2);
+  }
+  const names = [...seats2.keys()].sort((a, b) => b.length - a.length).map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  const mention = new RegExp(`(?<!\\w)(${names.join("|")})(?!\\w)`, "g");
+  return [...lastEvents].reverse().map((entry) => {
+    const line = msg(entry.message).split(mention).map((part, index) => {
+      const text = escaping(part);
+      if (index % 2 === 0) return text;
+      const id2 = seats2.get(part);
+      return `<span data-log-pilot="${id2}" style="--pilot:${playerColors[id2]}">${text}</span>`;
+    }).join("");
+    return `<li${entry.type === "voidPhaseEnded" ? ' class="phase-ended"' : ""}>${line}</li>`;
+  }).join("");
+}
 function render() {
   const attentionRoom = online.view;
   const readyForInput = !online.lobby && !waitingForDecision() && (!attentionRoom || attentionRoom.occupied.length === 4);
@@ -6254,7 +6407,7 @@ function render() {
   syncAttention(readyForInput ? attentionFor(state, viewerSeat(), attentionMatch, attentionRoom?.revision ?? commands.length, practice && !attentionRoom) : void 0);
   const musicScope = online.lobby ? void 0 : attentionRoom ? "room:" + attentionRoom.code : state.phase === "finished" ? void 0 : "local";
   syncRoomMusic(musicScope, musicScope && attentionRoom ? attentionRoom.roomMusic : void 0, online.serverNow);
-  scheduleComputer();
+  scheduleLocalAction();
   if (online.lobby) {
     showRoomLobby(app, online, returnToLocal);
     return;
@@ -6265,6 +6418,7 @@ function render() {
       app,
       state.players[state.winnerId],
       state.round,
+      state.winReason,
       room2 ? () => online.exit() : resetLocalMatch,
       room2 && { matchNumber: room2.matchNumber ?? 1, ...room2.nextMatchAt !== void 0 && { nextMatchAt: room2.nextMatchAt }, notice: online.notice }
     );
@@ -6285,6 +6439,7 @@ function render() {
   const effectRange = isActionPreview ? selectedEffectHexes(selected) : new Set(skill?.centreHex ? skill.areaHexes : []);
   const beamRange = isActionPreview ? selectedBeamHexes(selected) : new Set(skill?.endpoints ? skill.areaHexes : []);
   const recovery = recoveryTiles(state);
+  const lootIndices = recovery.get(current.position)?.lootIndices ?? [];
   const remoteSteps = state.pending && canControl(state.pending.actorId) ? remoteStepOptions(state) : /* @__PURE__ */ new Map();
   const room = online.view;
   const handOwner = state.players[handViewer()];
@@ -6302,7 +6457,7 @@ function render() {
   }).join("");
   const previousHand = app.querySelector(".hand-options");
   const handScroll = previousHand?.dataset.view === handView ? previousHand.scrollTop : 0;
-  const eventLines = [...lastEvents].reverse().map((entry) => `<li${entry.type === "voidPhaseEnded" ? ' class="phase-ended"' : ""}>${escaping(msg(entry.message))}</li>`).join("");
+  const eventLines = battleLogLines();
   const botControls = practice && !room ? `<label class="speed-control">\u7535\u8111\u901F\u5EA6 <select data-bot-speed aria-label="\u7535\u8111\u901F\u5EA6">${botSpeedOptions()}</select></label><button data-pause-bots aria-pressed="${paused}">${paused ? "\u7EE7\u7EED\u7535\u8111\u884C\u52A8" : "\u6682\u505C\u7535\u8111\u884C\u52A8"}</button>` : "";
   const recordControls = room ? copyRecordButton + downloadRecordButton + (room.matchNumber > 1 ? previousRecordButton : "") : practice ? copyRecordButton : "";
   app.innerHTML = `<div class="app-shell">
@@ -6316,10 +6471,10 @@ function render() {
         <div class="board-panel"><div class="board-heading"><h2>${compass}\u6218\u672F\u661F\u56FE</h2>${practice && !room && computerCaption ? `<p class="action-caption" role="status">${escaping(computerCaption)}</p>` : ""}<span class="map-legend">${state.deathDrops.length ? '<span class="wreck-key"><svg viewBox="0 0 96 96" aria-hidden="true"><use href="#wreck-sprite"/></svg>\u6B8B\u9AB8</span>' : ""}${playerIds.some((id2) => state.players[id2].eliminated) ? '<span class="spawn-key">\u2316 \u590D\u6D3B\u70B9</span>' : ""}${rangeLegend(preview, skill, remoteSteps, moveRoutes)}</span></div>
           <div class="table"><div class="map-frame"><div class="map" aria-label="\u5BF9\u6218\u5730\u56FE" style="--hex-width:${100 * MAP_IMAGE.columnStep / MAP_IMAGE.width}%;--hex-height:${200 * MAP_IMAGE.hexRadius / MAP_IMAGE.height}%">${tetherOverlay(state)}${Object.keys(state.board.hexes).map((hexId) => mapCell(hexId, moveRoutes, targetRange, effectRange, beamRange, skill, recovery, remoteSteps.get(hexId))).join("")}</div></div>${mapControls}</div>
         </div>
-        <aside class="sidebar pilots"><h2>\u9A7E\u9A76\u5458</h2>${playerIds.map((id2) => playerPanel(id2, skill)).join("")}</aside>
+        <aside class="sidebar pilots"><h2>\u9A7E\u9A76\u5458</h2>${playerIds.map((id2) => playerPanel(id2, skill, lootIndices)).join("")}</aside>
       </section>
       <aside class="control-dock" aria-label="\u5BF9\u5C40\u64CD\u4F5C">
-        <div class="decision-dock">${actionPanel()}${pendingPanel(skill)}${selectionTray()}</div>
+        <div class="decision-dock">${actionPanel(lootIndices)}${pendingPanel(skill)}${selectionTray()}</div>
         <section class="hand-zone"><div class="hand-heading"><h2>${escaping(pilotName(handOwner.name))}\u7684\u624B\u724C</h2><span><b>${handOwner.hand.length}</b> \u5F20</span></div>${allowed?.length === 0 ? '<p class="response-note">\u6CA1\u6709\u53EF\u7528\u4E8E\u672C\u6B21\u54CD\u5E94\u7684\u624B\u724C\u3002</p>' : ""}<fieldset class="hand hand-options" aria-label="${escaping(pilotName(handOwner.name))}\u7684\u624B\u724C" data-view="${handView}" ${waitingHand ? "disabled" : ""}>${handCards || '<p class="empty">\u6682\u65E0\u624B\u724C\u3002</p>'}</fieldset></section>
         <section class="sidebar log"><div class="log-toolbar"><button class="log-toggle" aria-expanded="${logExpanded}" aria-controls="battle-history" data-toggle-log>\u6218\u6597\u65E5\u5FD7 <i aria-hidden="true">${logExpanded ? "\u25BE" : "\u25B4"}</i></button>${recordControls ? `<div class="controls test-controls">${botControls}${recordControls}</div>` : ""}</div>${lastError ? `<p class="error" role="alert">${escaping(msg(lastError))}</p>` : ""}<ol id="battle-history" ${logExpanded ? "" : 'class="latest-only"'}>${eventLines}</ol></section>
       </aside>
@@ -6329,7 +6484,7 @@ function render() {
   mapViewport.attach(app.querySelector(".table"));
   refreshArtifactDrainAnchor();
   if (handScroll) app.querySelector(".hand-options").scrollTop = handScroll;
-  wireEvents(remoteSteps, moveRoutes);
+  wireEvents(remoteSteps, moveRoutes, lootIndices);
 }
 function executeSelected(targetPlayerId, targetHexId, secondTargetHexId) {
   const selected = selectedCard();
@@ -6368,13 +6523,13 @@ function selectionLimit(owner) {
   if (!state.pending && state.phase === "terrain" && isDiscardContext()) return 3;
   return Infinity;
 }
-function wireEvents(remoteSteps, moveRoutes) {
+function wireEvents(remoteSteps, moveRoutes, lootIndices) {
   wireRoomInvite(app, online);
   app.querySelector("[data-fill-bots]")?.addEventListener("click", () => void online.fillBots());
   wireMusicControls(app, online.view?.roomMusic && !online.busy ? () => void online.nextMusic() : void 0);
   app.querySelector("[data-sound-review]")?.addEventListener("click", () => {
-    openSoundReview(scheduleComputer);
-    scheduleComputer();
+    openSoundReview(scheduleLocalAction);
+    scheduleLocalAction();
   });
   document.querySelector("[data-toggle-log]")?.addEventListener("click", () => {
     logExpanded = !logExpanded;
@@ -6394,7 +6549,7 @@ function wireEvents(remoteSteps, moveRoutes) {
       localStorage.setItem("bha.botSpeed", botSpeed);
     } catch {
     }
-    scheduleComputer();
+    scheduleLocalAction();
   };
   document.querySelector("[data-pause-bots]")?.addEventListener("click", () => {
     paused = !paused;
@@ -6404,18 +6559,50 @@ function wireEvents(remoteSteps, moveRoutes) {
   document.querySelector("[data-lobby]")?.addEventListener("click", () => online.view ? online.exit() : online.showLobby());
   document.querySelector("[data-new-game]")?.addEventListener("click", resetLocalMatch);
   document.querySelector('[data-command="begin"]')?.addEventListener("click", () => run({ type: "BEGIN_TURN", playerId: actor().id }));
+  app.querySelector('[data-command="loot-wreck"]')?.addEventListener("click", () => {
+    if (lootIndices.length === 1) {
+      run({ type: "LOOT_WRECK", playerId: actor().id });
+      return;
+    }
+    clearSelection();
+    wreckPicker = {};
+    render();
+  });
+  app.querySelectorAll("[data-wreck-index]").forEach((button) => button.onclick = () => {
+    const index = Number(button.dataset.wreckIndex);
+    if (!wreckPicker || !lootIndices.includes(index) || !button.isConnected) return;
+    const ownerId = state.deathDrops[index].playerId;
+    wreckPicker = { index, ...ownerId && state.players[ownerId] && { ownerId } };
+    render();
+  });
+  app.querySelector("[data-confirm-wreck]")?.addEventListener("click", (event2) => {
+    const index = wreckPicker?.index;
+    if (index !== void 0 && lootIndices.includes(index) && event2.currentTarget.isConnected)
+      run({ type: "LOOT_WRECK", playerId: actor().id, wreckIndex: index });
+  });
+  app.querySelector("[data-cancel-wreck]")?.addEventListener("click", () => {
+    wreckPicker = void 0;
+    render();
+  });
   document.querySelector('[data-command="end"]')?.addEventListener("click", () => run({ type: "END_TURN", playerId: actor().id }));
   document.querySelector('[data-command="leave"]')?.addEventListener("click", () => run({ type: "MOVE", playerId: actor().id, leaveBoard: true }));
   document.querySelector('[data-command="orbital"]')?.addEventListener("click", () => {
+    wreckPicker = void 0;
     orbitalJumpMode = !orbitalJumpMode;
     render();
   });
   document.querySelector('[data-command="recycle"]')?.addEventListener("click", () => {
+    wreckPicker = void 0;
     recycleMode = true;
     selectedDiscardIds = /* @__PURE__ */ new Set();
     render();
   });
-  document.querySelectorAll("[data-upgrade]").forEach((button) => button.addEventListener("click", () => run({ type: "CHOOSE_UPGRADE", playerId: actor().id, stat: button.dataset.upgrade })));
+  app.querySelectorAll("[data-upgrade]").forEach((button) => button.onclick = () => {
+    const pending2 = state.pending;
+    const stat = button.dataset.upgrade;
+    if (pending2?.kind === "damageUpgrade" && canControl(pending2.actorId) && !online.busy && button.isConnected && (stat === "maxHp" || stat === "maxEnergy"))
+      run({ type: "CHOOSE_UPGRADE", playerId: pending2.actorId, stat });
+  });
   document.querySelectorAll("[data-terrain]").forEach((button) => button.addEventListener("click", () => {
     const mode = button.dataset.terrain;
     const choice = mode === "upgradeHp" || mode === "upgradeEnergy" || mode === "premiumCard" || mode === "heal" || mode === "extraDraw" || mode === "skip" ? mode : void 0;
@@ -6456,6 +6643,16 @@ function wireEvents(remoteSteps, moveRoutes) {
   }
   document.querySelectorAll("[data-select-pilot]").forEach((button) => button.addEventListener("click", () => {
     const id2 = button.dataset.selectPilot;
+    if (wreckPicker) {
+      const owned = lootIndices.filter((index) => state.deathDrops[index].playerId === id2);
+      if (owned.length) {
+        wreckPicker = { ownerId: id2, ...owned.length === 1 && { index: owned[0] } };
+        const marker2 = app.querySelector(`.map [data-hex="${actor().position}"] .wreck-marker`);
+        if (marker2) mapViewport.focusOn(marker2);
+        render();
+      }
+      return;
+    }
     const marker = app.querySelector(`.map [data-ship="${id2}"], .map [data-respawn-seat="${id2.slice(1)}"]`);
     if (marker) mapViewport.focusOn(marker);
     if (state.pending?.kind === "tetherAnchor") {
@@ -6593,6 +6790,7 @@ function wireEvents(remoteSteps, moveRoutes) {
       render();
       return;
     }
+    wreckPicker = void 0;
     selectedCardId = instanceId;
     replaceEquipmentId = void 0;
     selectedTargetId = void 0;

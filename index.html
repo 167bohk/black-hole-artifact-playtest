@@ -171,6 +171,7 @@ body { background: radial-gradient(#a69f902a .85px, transparent .95px) 0 0/5px 5
 .log ol { list-style:none; margin:0; padding:4px 8px; background:var(--white); max-height:14vh; overflow:auto; }
 .log li { padding:3px 0; font-size:11px; line-height:1.45; border-bottom:1px solid #ddd8ce; }
 .log li:last-child,.latest-only li { border:0; }.log .latest-only li:not(:first-child){display:none;}
+.log .latest-only li.phase-ended:first-child + li { display: list-item; }
 .error { padding:7px 10px; background:#ffe2d6; color:#8b251b; font-size:12px; border-left:3px solid var(--red); }
 @media (min-width:1680px) { .card-picture { height:clamp(100px,11vh,180px); }.hand { gap:12px; }.card-copy { padding:8px 12px; } }
 @media (max-height:760px) and (min-width:761px) { .layout { padding-block:8px; }.topbar { min-height:52px; }.brand { padding-block:3px; }.decision-dock > .command-centre { padding:8px 12px; }.round-stamp b { font-size:30px; }.control-dock { gap:7px; }.board-column { gap:6px; }.card-picture { height:62px; } }
@@ -1702,7 +1703,15 @@ var dealDamage = (state2, targetId, amount, sourceInfo, events) => {
   if (target.eliminated || amount <= 0) return;
   if (target.immuneNextDamage) {
     target.immuneNextDamage = false;
-    event(events, "damagePrevented", `${target.name} is immune to this damage.`, targetId);
+    const cause = sourceCard ? ` from ${card(sourceCard.cardId).name}` : "";
+    event(
+      events,
+      "damagePrevented",
+      `${target.name}'s Void Phase prevents ${amount} damage${cause}.`,
+      targetId,
+      { reason: "voidPhase", amount, kind, ...sourceCard && { cardId: sourceCard.cardId } }
+    );
+    event(events, "voidPhaseEnded", `${target.name}'s Void Phase ends.`, targetId);
     return;
   }
   const source = sourceId ? player(state2, sourceId) : void 0;
@@ -2236,6 +2245,7 @@ function resolveCardEffect(state2, actor2, played, targeting, rng2, events) {
     case "voidPhase":
       if (!target) return fail("Void Phase needs a target");
       target.immuneNextDamage = true;
+      event(events, "voidPhaseApplied", `${actor2.name} grants Void Phase to ${target.name}.`, target.id);
       break;
     case "breacherMissile": {
       if (!target) return fail("Breacher Missile needs a target");
@@ -3535,7 +3545,11 @@ var patterns = [
   [/^(.+) draws a (standard|premium) card\.$/, (p, d) => `${p} \u6478\u4E86\u4E00\u5F20${deckName(d)}\u724C\u3002`],
   [/^(.+) obtains the Artifact and loses all energy\.$/, (p) => `${p} \u83B7\u5F97\u795E\u5668\uFF0C\u80FD\u91CF\u6E05\u96F6\u3002`],
   [/^(.+) discards excess equipment\.$/, (p) => `${p} \u5F03\u7F6E\u4E86\u8D85\u51FA\u88C5\u5907\u680F\u5BB9\u91CF\u7684\u88C5\u5907\u3002`],
-  [/^(.+) is immune to this damage\.$/, (p) => `${p} \u514D\u75AB\u4E86\u8FD9\u6B21\u4F24\u5BB3\u3002`],
+  [/^(.+) grants Void Phase to (.+)\.$/, (p, target) => `${p} \u5BF9${p === target ? "\u81EA\u5DF1" : target}\u65BD\u52A0\u4E86\u300C\u9041\u5165\u865A\u5883\u300D\uFF0C\u53EF\u62B5\u6D88\u4E0B\u4E00\u6B21\u4F24\u5BB3\u3002`],
+  [/^(.+)'s Void Phase prevents (\d+) damage from (.+)\.$/, (p, n, c) => `${p} \u7684\u300C\u9041\u5165\u865A\u5883\u300D\u62B5\u6D88\u4E86\u300C${translatedCard(c)}\u300D\u7684 ${n} \u70B9\u4F24\u5BB3\u3002`],
+  [/^(.+)'s Void Phase prevents (\d+) damage\.$/, (p, n) => `${p} \u7684\u300C\u9041\u5165\u865A\u5883\u300D\u62B5\u6D88\u4E86 ${n} \u70B9\u4F24\u5BB3\u3002`],
+  [/^(.+)'s Void Phase ends\.$/, (p) => `${p} \u7684\u76F8\u4F4D\u72B6\u6001\u5DF2\u7ED3\u675F\u3002`],
+  [/^(.+) is immune to this damage\.$/, (p) => `${p} \u7684\u300C\u9041\u5165\u865A\u5883\u300D\u62B5\u6D88\u4E86\u8FD9\u6B21\u4F24\u5BB3\uFF0C\u76F8\u4F4D\u4FDD\u62A4\u5DF2\u6D88\u8017\u3002`],
   [/^(.+) is outside the swarm and avoids the reflected damage\.$/, (p) => `${p} \u5728\u65E0\u4EBA\u673A\u8303\u56F4\u5916\uFF0C\u504F\u6298\u672A\u51FB\u4E2D\u3002`],
   [/^(.+)'s Energy Dampening Field reduces damage by 1 at range (\d+)\.$/, (p, n) => `${p} \u7684\u80FD\u91CF\u8870\u51CF\u62A4\u76FE\u5728 ${n} \u683C\u8DDD\u79BB\u51CF\u514D\u4E86 1 \u70B9\u4F24\u5BB3\u3002`],
   [/^Choose Remote Control or pass$/, () => "\u9009\u62E9\u4E00\u5F20\u300C\u9065\u63A7\u300D\u6216\u653E\u5F03\u8FFD\u52A0\u3002"],
@@ -6288,7 +6302,7 @@ function render() {
   }).join("");
   const previousHand = app.querySelector(".hand-options");
   const handScroll = previousHand?.dataset.view === handView ? previousHand.scrollTop : 0;
-  const eventLines = [...lastEvents].reverse().map((entry) => `<li>${escaping(msg(entry.message))}</li>`).join("");
+  const eventLines = [...lastEvents].reverse().map((entry) => `<li${entry.type === "voidPhaseEnded" ? ' class="phase-ended"' : ""}>${escaping(msg(entry.message))}</li>`).join("");
   const botControls = practice && !room ? `<label class="speed-control">\u7535\u8111\u901F\u5EA6 <select data-bot-speed aria-label="\u7535\u8111\u901F\u5EA6">${botSpeedOptions()}</select></label><button data-pause-bots aria-pressed="${paused}">${paused ? "\u7EE7\u7EED\u7535\u8111\u884C\u52A8" : "\u6682\u505C\u7535\u8111\u884C\u52A8"}</button>` : "";
   const recordControls = room ? copyRecordButton + downloadRecordButton + (room.matchNumber > 1 ? previousRecordButton : "") : practice ? copyRecordButton : "";
   app.innerHTML = `<div class="app-shell">

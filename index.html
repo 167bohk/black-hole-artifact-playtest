@@ -1531,7 +1531,7 @@ var CARD_DEFINITIONS = {
   reinforcedPlating: { ...standard("reinforcedPlating", "Reinforced Plating", 1, 0, "equipment", "Skill damage received -1."), equipment: true },
   particleDeflector: { ...standard("particleDeflector", "Particle Deflector", 1, 0, "equipment", "After reductions, reflect remaining non-terrain damage back to its pilot source and discard this equipment. Measure the return from the deflecting ship."), equipment: true },
   enhancedShoot: premium("enhancedShoot", "Enhanced Shoot", 2, 1, "attack", "Ignore attack range. The target must play two Dodges or one Enhanced Dodge to avoid 2 damage."),
-  enhancedDodge: premium("enhancedDodge", "Enhanced Dodge", 2, 0, "reaction", "Cancel attack damage; attacker discards 2 cards."),
+  enhancedDodge: premium("enhancedDodge", "Enhanced Dodge", 2, 0, "reaction", "Evade Shoot, Enhanced Shoot or Drone Swarm. The attacker discards two non-Artifact hand cards, or as many as they have."),
   enhancedRepair: premium("enhancedRepair", "Enhanced Repair", 2, 0, "repair", "Restore 2 HP and 1 energy."),
   energyDrain: { ...premium("energyDrain", "Energy Drain", 1, 2, "skill", "Target begins next turn with 0 energy.", 2), advancedSkill: true },
   remoteControl: { ...premium("remoteControl", "Remote Control", 1, 0, "skill", "Immediately after damaging a target, spend its remaining energy to move it one adjacent hex per energy. Entering the central black hole ends the effect."), advancedSkill: true },
@@ -2380,6 +2380,25 @@ function grantBlackHoleRewardAfterRepair(state2, recipient, rng2, events) {
 }
 var isDodgeLike = (owner, instance) => instance?.cardId === "dodge" || instance?.cardId === "shoot" && hasEquipment(owner, "recoilThruster");
 var isShootLike = (owner, instance) => instance?.cardId === "shoot" || instance?.cardId === "dodge" && hasEquipment(owner, "recoilThruster");
+function logDodge(events, defender, source, attackKind, responses, dodged) {
+  const used = responses.map((c) => c.cardId === "shoot" ? "Shoot as Dodge" : card(c.cardId).name).join(" + ");
+  const attack = `${source.name}'s ${card(attackKind).name}`;
+  const message = dodged ? `${defender.name} uses ${used} to dodge ${attack}.` : `${defender.name} uses ${used} against ${attack} (1/2 Dodges).`;
+  event(
+    events,
+    dodged ? "attackDodged" : "insufficientDodge",
+    message,
+    defender.id,
+    { sourceId: source.id, targetId: defender.id, attackKind, responseCards: responses.map((c) => c.cardId) }
+  );
+}
+function queueEnhancedDodgePenalty(state2, source, events) {
+  if (!source.eliminated && source.hand.some((c) => c.cardId !== "artifact")) {
+    state2.pending = { kind: "enhancedDodgePenalty", actorId: source.id, data: { resume: state2.pending } };
+  } else {
+    event(events, "enhancedDodgeDiscarded", `${source.name} has no discardable hand cards for Enhanced Dodge.`, source.id, { count: 0 });
+  }
+}
 var startAttack = (state2, sourceId, targetId, sourceCard) => {
   state2.pending = { kind: "damageResponse", actorId: targetId, data: { sourceId, targetId, sourceCard, attackKind: sourceCard.cardId } };
 };
@@ -2704,23 +2723,10 @@ function respond(state2, actor2, command, rng2, events) {
     if (responses.some((c) => c.cardId === "shoot")) revealEquipment(actor2, "recoilThruster", events);
     for (const response of responses) discard(state2, removeFromHand(actor2, response.instanceId));
     const dodged = enhancedDefence || responses.length === required;
-    if (responses.length) {
-      const used = responses.map((c) => c.cardId === "shoot" ? "Shoot as Dodge" : card(c.cardId).name).join(" + ");
-      const attack = `${shooter.name}'s ${card(attackKind).name}`;
-      const message = dodged ? `${actor2.name} uses ${used} to dodge ${attack}.` : `${actor2.name} uses ${used} against ${attack} (1/2 Dodges).`;
-      event(
-        events,
-        dodged ? "attackDodged" : "insufficientDodge",
-        message,
-        actor2.id,
-        { sourceId, targetId: actor2.id, attackKind, responseCards: responses.map((c) => c.cardId) }
-      );
-    }
+    if (responses.length) logDodge(events, actor2, shooter, attackKind, responses, dodged);
     finishPending(state2);
     if (enhancedDefence) {
-      if (shooter.hand.some((c) => c.cardId !== "artifact")) {
-        state2.pending = { kind: "enhancedDodgePenalty", actorId: sourceId, data: {} };
-      }
+      queueEnhancedDodgePenalty(state2, shooter, events);
     } else if (!dodged) {
       dealDamage(state2, actor2.id, required, { kind: "attack", pilotId: sourceId, card: pending2.data.sourceCard }, events);
     } else if (required === 1 && hasEquipment(shooter, "focusedArcEmitter")) {
@@ -2756,7 +2762,8 @@ function respond(state2, actor2, command, rng2, events) {
     const required = Math.min(2, available.length);
     if (ids.length !== required || new Set(ids).size !== ids.length || ids.some((id2) => !available.some((cardInHand) => cardInHand.instanceId === id2))) return fail(`Choose exactly ${required} non-Artifact card(s) to discard`);
     for (const id2 of ids) discard(state2, removeFromHand(actor2, id2));
-    finishPending(state2);
+    event(events, "enhancedDodgeDiscarded", `${actor2.name} discards ${required} ${required === 1 ? "card" : "cards"} due to Enhanced Dodge.`, actor2.id, { count: required });
+    state2.pending = pending2.data.resume;
     return { ok: true, state: state2, events };
   }
   if (pending2.kind === "handLimitDiscard") {
@@ -2772,22 +2779,30 @@ function respond(state2, actor2, command, rng2, events) {
   if (pending2.kind === "droneDodge") {
     const remaining = pending2.data.remaining;
     if (remaining[0] !== actor2.id) return fail("Drone Swarm responses must resolve in order");
-    const response = command.cardInstanceId ? findCard(actor2, command.cardInstanceId) : void 0;
-    const evades = isDodgeLike(actor2, response) || response?.cardId === "enhancedDodge";
-    if (response && !evades) return fail("Drone Swarm can only be avoided with Dodge or Enhanced Dodge");
-    if (evades) {
-      if (response.cardId === "shoot") revealEquipment(actor2, "recoilThruster", events);
-      discard(state2, removeFromHand(actor2, response.instanceId));
-    } else dealDamage(state2, actor2.id, 2, {
-      kind: "skill",
-      pilotId: pending2.data.sourceId,
-      swarmCentre: pending2.data.targetHexId,
-      originHexes: [actor2.position],
-      card: pending2.data.sourceCard
-    }, events);
+    if (command.cardInstanceIds && command.cardInstanceId !== void 0) return fail("Submit one defence selection");
+    const ids = command.cardInstanceIds ?? (command.cardInstanceId === void 0 ? [] : [command.cardInstanceId]);
+    const response = ids.length === 1 ? findCard(actor2, ids[0]) : void 0;
+    if (ids.length && (!response || !isDodgeLike(actor2, response) && response.cardId !== "enhancedDodge")) {
+      return fail("Drone Swarm can only be avoided with Dodge or Enhanced Dodge");
+    }
+    const source = player(state2, pending2.data.sourceId);
     const later = remaining.slice(1);
     if (later.length) state2.pending = { ...pending2, actorId: later[0], data: { ...pending2.data, remaining: later } };
     else finishPending(state2);
+    if (response) {
+      if (response.cardId === "shoot") revealEquipment(actor2, "recoilThruster", events);
+      discard(state2, removeFromHand(actor2, response.instanceId));
+      logDodge(events, actor2, source, "droneSwarm", [response], true);
+      if (response.cardId === "enhancedDodge") queueEnhancedDodgePenalty(state2, source, events);
+    } else {
+      dealDamage(state2, actor2.id, 2, {
+        kind: "skill",
+        pilotId: source.id,
+        swarmCentre: pending2.data.targetHexId,
+        originHexes: [actor2.position],
+        card: pending2.data.sourceCard
+      }, events);
+    }
     return { ok: true, state: state2, events };
   }
   if (pending2.kind === "beamDodge") {
@@ -3353,13 +3368,12 @@ function effectCues(before, after, command, events) {
   }
   if (command.type === "RESPOND" && pending2) {
     const count = command.cardInstanceIds?.length ?? Number(Boolean(command.cardInstanceId));
-    if (pending2.kind === "damageResponse" && count) {
+    if ((pending2.kind === "damageResponse" || pending2.kind === "droneDodge") && count) {
       const responseId = command.cardInstanceId ?? command.cardInstanceIds?.[0];
       const enhanced = count === 1 && pilot.hand.find((c) => c.instanceId === responseId)?.cardId === "enhancedDodge";
       if (enhanced) emit("shield", pilot.position);
       else if (count >= (pending2.data.attackKind === "enhancedShoot" ? 2 : 1)) emit(count === 2 ? "doubleDodge" : "dodge", pilot.position);
     }
-    if (pending2.kind === "droneDodge" && count) emit("dodge", pilot.position);
     if (pending2.kind === "beamDodge" && count) emit("shield", pilot.position);
     if (pending2.kind === "hackWindow" && count) {
       const chain = pending2.data.hackChain;
@@ -3682,7 +3696,7 @@ var cards = {
   reinforcedPlating: ["\u52A0\u539A\u88C5\u7532", "\u53D7\u5230\u7684\u6280\u80FD\u4F24\u5BB3\u51CF\u5C11 1 \u70B9\u3002"],
   particleDeflector: ["\u7C92\u5B50\u675F\u504F\u6298\u529B\u573A", "\u4E0B\u4E00\u6B21\u53D7\u5230\u975E\u5730\u5F62\u4F24\u5BB3\u65F6\uFF0C\u81EA\u52A8\u5F03\u7F6E\u6B64\u88C5\u5907\uFF1A\u4F60\u514D\u53D7\u8FD9\u6B21\u4F24\u5BB3\uFF0C\u5E76\u5C06\u4F24\u5BB3\u5F39\u56DE\u7ED9\u6765\u6E90\u3002"],
   enhancedShoot: ["\u5F3A\u5316\u5C04\u51FB", "\u65E0\u89C6\u653B\u51FB\u8DDD\u79BB\uFF0C\u9020\u6210 2 \u70B9\u4F24\u5BB3\u3002\u76EE\u6807\u987B\u540C\u65F6\u6253\u51FA\u4E24\u5F20\u95EA\u907F\uFF0C\u6216\u6253\u51FA\u4E00\u5F20\u5F3A\u5316\u95EA\u907F\uFF0C\u624D\u80FD\u907F\u5F00\u6574\u6B21\u653B\u51FB\u3002"],
-  enhancedDodge: ["\u5F3A\u5316\u95EA\u907F", "\u62B5\u6D88\u6574\u6B21\u5C04\u51FB\u6216\u5F3A\u5316\u5C04\u51FB\uFF0C\u5E76\u4EE4\u653B\u51FB\u8005\u5F03\u7F6E\u4E24\u5F20\u724C\u3002"],
+  enhancedDodge: ["\u5F3A\u5316\u95EA\u907F", "\u907F\u5F00\u5C04\u51FB\u3001\u5F3A\u5316\u5C04\u51FB\u6216\u65E0\u4EBA\u673A\u96C6\u7FA4\u5BF9\u4F60\u7684\u4F24\u5BB3\u3002\u653B\u51FB\u8005\u987B\u5F03\u4E24\u5F20\u624B\u724C\u3002"],
   enhancedRepair: ["\u5F3A\u5316\u4FEE\u590D", "\u4E3A\u81EA\u5DF1\u6062\u590D 2 \u70B9\u751F\u547D\u548C 1 \u70B9\u80FD\u91CF\u3002"],
   energyDrain: ["\u84B8\u53D1\u80FD\u91CF", "\u4F7F\u76EE\u6807\u5728\u4E0B\u4E2A\u56DE\u5408\u5F00\u59CB\u65F6\u80FD\u91CF\u964D\u4E3A 0\u3002"],
   remoteControl: ["\u9065\u63A7", "\u4F60\u5BF9\u76EE\u6807\u9020\u6210\u4F24\u5BB3\u540E\uFF0C\u53EF\u7ACB\u5373\u64CD\u63A7\u5B83\u79FB\u52A8\u3002\u6BCF\u4E00\u6B65\u7531\u4F60\u9009\u65B9\u5411\uFF0C\u6D88\u8017\u76EE\u6807 1 \u70B9\u80FD\u91CF\uFF0C\u76F4\u5230\u8017\u5C3D\u3002"],
@@ -3817,7 +3831,9 @@ var patterns = [
   [/^(.+) reflects (\d+) damage\.$/, (p, n) => `${p} \u53CD\u5F39\u4E86 ${n} \u70B9\u4F24\u5BB3\u3002`],
   [/^(.+) reflects damage\.$/, (p) => `${p} \u53CD\u5F39\u4E86\u8FD9\u6B21\u4F24\u5BB3\u3002`],
   [/^(.+) takes (\d+) damage\.$/, (p, n) => `${p} \u53D7\u5230 ${n} \u70B9\u4F24\u5BB3\u3002`],
-  [/^(.+) uses (.+) to dodge (.+)'s (Shoot|Enhanced Shoot)\.$/, (defender, cards2, shooter, attack) => `${defender} \u6253\u51FA${dodgeCardsLabel(cards2)}\uFF0C\u8EB2\u8FC7\u4E86${shooter}\u7684\u300C${translatedCard(attack)}\u300D\u3002`],
+  [/^(.+) uses (.+) to dodge (.+)'s (Shoot|Enhanced Shoot|Drone Swarm)\.$/, (defender, cards2, shooter, attack) => `${defender} \u6253\u51FA${dodgeCardsLabel(cards2)}\uFF0C\u8EB2\u8FC7\u4E86${shooter}\u7684\u300C${translatedCard(attack)}\u300D\u3002`],
+  [/^(.+) discards (\d+) cards? due to Enhanced Dodge\.$/, (p, n) => `${p} \u56E0\u300C\u5F3A\u5316\u95EA\u907F\u300D\u5F03\u7F6E\u4E86 ${n} \u5F20\u624B\u724C\u3002`],
+  [/^(.+) has no discardable hand cards for Enhanced Dodge\.$/, (p) => `${p} \u6CA1\u6709\u53EF\u56E0\u300C\u5F3A\u5316\u95EA\u907F\u300D\u5F03\u7F6E\u7684\u624B\u724C\u3002`],
   [/^(.+) uses (.+) against (.+)'s Enhanced Shoot \(1\/2 Dodges\)\.$/, (defender, cards2, shooter) => `${defender} \u6253\u51FA${dodgeCardsLabel(cards2)}\uFF0C\u53EA\u51D1\u9F50 1/2 \u5F20\u95EA\u907F\uFF0C\u672A\u80FD\u8EB2\u8FC7${shooter}\u7684\u300C\u5F3A\u5316\u5C04\u51FB\u300D\u3002`],
   [/^(.+) uses Focused Arc Emitter to force the dodged Shoot to hit (.+)\.$/, (shooter, defender) => `${shooter} \u53D1\u52A8\u300C\u805A\u80FD\u7535\u5F27\u53D1\u5C04\u5668\u300D\uFF0C\u8BA9\u521A\u88AB\u95EA\u907F\u7684\u300C\u5C04\u51FB\u300D\u5F3A\u5236\u547D\u4E2D${defender}\u3002`],
   [/^(.+) needs Repair to survive\.$/, (p) => `${p} \u9677\u5165\u6FD2\u6B7B\uFF0C\u7B49\u5F85\u6551\u63F4\u3002`],
@@ -3915,7 +3931,7 @@ function actionCaption(before, after, command, events) {
   if (command.type === "RESPOND" && pending2?.kind === "equipmentOverflow") {
     return `${name}\u5F03\u7F6E\u4E86 ${command.cardInstanceIds?.length ?? 0} \u4EF6\u5DF2\u5B89\u88C5\u88C5\u5907`;
   }
-  const result2 = events.find((e) => ["attackDodged", "insufficientDodge", "forcedHit", "skillHacked", "damageReflected", "damagePrevented", "damage", "respawned", "terrainExchangeSkipped", "upgraded"].includes(e.type));
+  const result2 = events.find((e) => ["attackDodged", "insufficientDodge", "enhancedDodgeDiscarded", "forcedHit", "skillHacked", "damageReflected", "damagePrevented", "damage", "respawned", "terrainExchangeSkipped", "upgraded"].includes(e.type));
   if (result2) return msg(result2.message);
   if (command.type === "RESPOND" && pending2?.kind === "hackWindow") {
     const played = pending2.data.sourceCard;
@@ -6665,7 +6681,7 @@ function pendingPanel(skill) {
   }
   if (pending2.kind === "enhancedDodgePenalty") {
     const required = Math.min(2, owner.hand.filter((instance) => instance.cardId !== "artifact").length);
-    return `<section class="pending discard-window"><span class="pending-kicker">\u9700\u8981\u5F03\u724C</span><h3>${title}</h3><p>\u5F3A\u5316\u95EA\u907F\u5DF2\u62B5\u6D88\u6B64\u6B21\u653B\u51FB\u3002${seatName(owner)}\u987B\u5F03\u7F6E ${required} \u5F20\u624B\u724C\uFF0C\u795E\u5668\u4E0D\u80FD\u5F03\u7F6E\u3002</p><div class="discard-count">\u5DF2\u9009 <strong>${selectedDiscardIds.size} / ${required}</strong></div><button data-confirm-penalty="true" ${selectedDiscardIds.size === required ? "" : "disabled"}>\u786E\u8BA4\u5F03\u724C</button></section>`;
+    return `<section class="pending discard-window"><span class="pending-kicker">\u9700\u8981\u5F03\u724C</span><h3>${title}</h3><p>\u56E0\u300C\u5F3A\u5316\u95EA\u907F\u300D\uFF0C${seatName(owner)}\u987B\u9009\u62E9 ${required} \u5F20\u975E\u795E\u5668\u624B\u724C\u5F03\u7F6E\u3002</p><div class="discard-count">\u5DF2\u9009 <strong>${selectedDiscardIds.size} / ${required}</strong></div><button data-confirm-penalty="true" ${selectedDiscardIds.size === required ? "" : "disabled"}>\u786E\u8BA4\u5F03\u724C</button></section>`;
   }
   if (pending2.kind === "handLimitDiscard") {
     const required = pending2.data.required;

@@ -315,6 +315,7 @@ dialog textarea {display:block;width:100%; margin:.7rem 0;}
 
 .pilots .pilot-head strong {
   display: flex;
+  color: var(--pilot);
   align-items: center;
   gap: 5px;
   min-width: 0;
@@ -757,6 +758,14 @@ body {
 .equipment-swap { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 5px 0 8px; padding: 4px 0; border: 0; }
 .equipment-swap label { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
 .equipment-swap input { accent-color: var(--sc-accent); }
+.overflow-options { display: grid; gap: 4px; padding: 0; margin: 5px 0 9px; border: 0; }
+.overflow-options legend { margin-bottom: 6px; }
+.overflow-options label { display: flex; align-items: baseline; gap: 7px; padding: 4px 7px; border: 1px solid var(--sc-line); cursor: pointer; }
+.overflow-options label:has(:checked) { border-color: var(--sc-accent); }
+.overflow-options label:has(:disabled) { opacity: .6; cursor: default; }
+.overflow-options input { margin: 0; accent-color: var(--sc-accent); }
+.overflow-options small { display: block; font-size: 11px; color: var(--sc-muted); }
+.pending [data-confirm-equipment-discard] { margin-inline-start: 8px; }
 .operation-kicker, .pending-kicker { color: var(--sc-accent); }
 .pending.response-window, .pending.hack-window {
   border-left-color: var(--sc-violet);
@@ -872,6 +881,16 @@ dialog::backdrop { background: #03101ccd; }
 .hand .card:hover:enabled, .hand .card:focus-visible { outline: 2px solid #8ff9ff; box-shadow: 0 0 10px #43d9ed66; }
 .hand .card.selected { outline: 3px solid #8ef4ff; box-shadow: 0 0 0 4px #165bc1, 0 0 13px #48adf077; }
 .hand .card.selected::after { content:'✓'; position:absolute; right:2%; top:2%; display:grid; place-items:center; border-radius:50%; width:20px; height:20px; font-weight:900; color:#031736; background:#8ef4ff; }
+.hand .card:disabled { filter: grayscale(1) brightness(.72); }
+.hand .card[data-pending-card]:enabled:not(.selected) { outline: 2px solid var(--sc-accent); }
+.hand.harvest-offer {
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  width: min(100%, 34rem);
+  padding: 3px;
+  gap: 6px;
+}
+.harvest-offer .card { max-width: 8rem; }
+.response-note { margin: 0 0 5px; color: var(--sc-muted); font-size: 12px; }
 .print-face {
   display: block;
   position: relative;
@@ -967,6 +986,9 @@ dialog.equipment-detail[open] { display:grid; grid-template-columns:minmax(0, 42
 .map .hex.effect-range { background: rgb(237 150 37 / 48%); }
 .map .hex.beam-range { background: rgb(145 89 203 / 48%); }
 .map .hex.candidate { background-color: rgb(28 165 150 / 32%); }
+.map .hex.core-impact {
+  background: repeating-linear-gradient(-45deg, rgb(206 49 59 / 40%) 0 2px, rgb(245 81 92 / 15%) 2px 6px);
+}
 .map .hex.selected-hex,
 .map .hex.skill-target-cell { background: rgb(255 198 90 / 51%); }
 .map .hex:is(:hover, :focus-visible, .selected-hex, .skill-target-cell)::before {
@@ -1095,6 +1117,7 @@ dialog.equipment-detail[open] { display:grid; grid-template-columns:minmax(0, 42
 .board-heading .map-legend .key-area { background: #efa23f; }
 .board-heading .map-legend .key-beam { background: #b98de9; }
 .board-heading .map-legend .key-target { background: #ffd66b; }
+.board-heading .map-legend .key-impact { background: #ff777e; }
 .table .map-camera {
   left: 8px;
   bottom: 8px;
@@ -1393,7 +1416,7 @@ var CARD_DEFINITIONS = {
   enhancedDodge: premium("enhancedDodge", "Enhanced Dodge", 2, 0, "reaction", "Cancel attack damage; attacker discards 2 cards."),
   enhancedRepair: premium("enhancedRepair", "Enhanced Repair", 2, 0, "repair", "Restore 2 HP and 1 energy."),
   energyDrain: { ...premium("energyDrain", "Energy Drain", 1, 2, "skill", "Target begins next turn with 0 energy.", 2), advancedSkill: true },
-  remoteControl: { ...premium("remoteControl", "Remote Control", 1, 0, "skill", "Immediately after damaging a target, force it to move 3 hexes."), advancedSkill: true },
+  remoteControl: { ...premium("remoteControl", "Remote Control", 1, 0, "skill", "Immediately after damaging a target, spend its remaining energy to move it one adjacent hex per energy. Entering the central black hole ends the effect."), advancedSkill: true },
   recoilThruster: { ...premium("recoilThruster", "Recoil Thruster Module", 1, 0, "equipment", "Shoot may be used as Dodge and Dodge as Shoot."), equipment: true },
   supplyCrate: premium("supplyCrate", "Supply Crate", 1, 0, "utility", "Draw one premium or three standard cards."),
   tachyonLance: { ...premium("tachyonLance", "Tachyon Lance", 1, 0, "equipment", "+4 attack range; Shoot costs +1."), equipment: true },
@@ -1620,22 +1643,22 @@ var shuffle = (items, rng2) => {
     [items[i], items[j]] = [items[j], items[i]];
   }
 };
-var refillDeck = (state2, deck, rng2) => {
+var takeFromDeck = (state2, deck, rng2) => {
   const pile = deck === "standard" ? state2.standardDeck : state2.premiumDeck;
   const discarded = deck === "standard" ? state2.standardDiscard : state2.premiumDiscard;
   if (!pile.length && discarded.length) {
     shuffle(discarded, rng2);
     pile.push(...discarded.splice(0));
   }
-  return pile;
+  if (!pile.length) return void 0;
+  return pile.splice(rng2.nextInt(pile.length), 1)[0];
 };
 var drawOne = (state2, target, deck, rng2, events) => {
-  const pile = refillDeck(state2, deck, rng2);
-  if (!pile.length) {
+  const instance = takeFromDeck(state2, deck, rng2);
+  if (!instance) {
     event(events, "drawSkipped", `${target.name} cannot draw: both ${deck} piles are empty.`, target.id);
     return void 0;
   }
-  const instance = pile.splice(rng2.nextInt(pile.length), 1)[0];
   receiveCard(state2, target, instance, events);
   event(events, "cardDrawn", `${target.name} draws a ${deck} card.`, target.id);
   return instance;
@@ -1658,14 +1681,10 @@ var receiveCard = (state2, target, instance, events) => {
 var draw = (state2, target, deck, amount, rng2, events) => {
   for (let i = 0; i < amount; i++) drawOne(state2, target, deck, rng2, events);
 };
-var takeStandardTop = (state2, rng2) => {
-  const pile = refillDeck(state2, "standard", rng2);
-  return pile.pop();
-};
-var checkEquipmentLimit = (state2, p, events) => {
-  while (p.equipment.length > equipmentLimit(p)) {
-    const removed = p.equipment.pop();
-    discard(state2, removed);
+var discardExcessEquipment = (state2, p, selected, events) => {
+  p.equipment = p.equipment.filter((item) => !selected.includes(item));
+  for (const item of selected) {
+    discard(state2, item);
     event(events, "equipmentDiscarded", `${p.name} discards excess equipment.`, p.id);
   }
 };
@@ -1738,7 +1757,7 @@ var dealDamage = (state2, targetId, amount, sourceInfo, events) => {
     receiveCard(state2, target, sourceCard, events);
     event(events, "reverseEngineered", `${target.name} recovers ${card(sourceCard.cardId).name} with Reverse Engineering.`, target.id);
   }
-  checkEquipmentLimit(state2, target, events);
+  if (equipmentLimit(target) === 0) discardExcessEquipment(state2, target, target.equipment, events);
 };
 var eliminateIfNeeded = (state2, target, events) => {
   if (target.hp > 0 || target.eliminated) return;
@@ -1784,7 +1803,7 @@ function offerRemote(state2, events) {
     const sourceId = hit.data?.sourceId;
     if (!hit.playerId || typeof sourceId !== "string") continue;
     const source = player(state2, sourceId);
-    if (!source.hand.some((c) => c.cardId === "remoteControl") || source.eliminated) continue;
+    if (!source.hand.some((c) => c.cardId === "remoteControl") || source.eliminated || !player(state2, hit.playerId).energy) continue;
     if (ordinaryPlay && player(state2, hit.playerId).hp > 0 && sourceId === state2.activePlayerId && state2.lastDamage?.sourceId === sourceId && state2.lastDamage.targetId === hit.playerId) continue;
     state2.pending = { kind: "remoteFollowup", actorId: sourceId, data: { targetId: hit.playerId, resume: state2.pending } };
   }
@@ -1818,11 +1837,7 @@ function settleDying(state2, events, movedToLoot) {
     eliminateIfNeeded(state2, target, events);
     if (state2.lastDamage?.targetId === id2 || state2.lastDamage?.sourceId === id2) delete state2.lastDamage;
   }
-  while (state2.pending?.kind === "remoteFollowup") {
-    const offer = state2.pending;
-    if (!player(state2, offer.actorId).eliminated && !player(state2, offer.data.targetId).eliminated && player(state2, offer.actorId).hand.some((c) => c.cardId === "remoteControl")) break;
-    state2.pending = offer.data.resume;
-  }
+  clearSpentRemoteControl(state2);
   const pending2 = state2.pending;
   if (pending2?.kind === "droneDodge" || pending2?.kind === "beamDodge") {
     const remaining = pending2.data.remaining.filter((id2) => !player(state2, id2).eliminated);
@@ -1854,35 +1869,74 @@ var useCost = (p, cost) => {
 var finishPending = (state2) => {
   state2.pending = void 0;
 };
+function clearSpentRemoteControl(state2) {
+  const initial = state2.pending;
+  while (state2.pending?.kind === "remoteFollowup" || state2.pending?.kind === "remoteMove") {
+    const decision = state2.pending;
+    const controller = player(state2, decision.actorId);
+    const target = player(state2, decision.data.targetId);
+    if (!target.eliminated && !controller.eliminated && target.energy > 0 && (decision.kind === "remoteMove" || controller.hand.some((c) => c.cardId === "remoteControl"))) break;
+    state2.pending = decision.data.resume;
+  }
+  return state2.pending !== initial;
+}
+function enterBlackHole(state2, ship, core, events, controller, cause) {
+  const previousEnergy = ship.energy;
+  ship.energy = 0;
+  event(
+    events,
+    "blackHoleRepelled",
+    `${ship.name} collides with the black-hole core, loses all energy, and returns to the previous hex.`,
+    ship.id,
+    { core, returnHex: ship.position, energyBefore: previousEnergy }
+  );
+  dealDamage(state2, ship.id, 2, { kind: "terrain", originHexes: [core], ...controller && { pilotId: controller }, ...cause && { card: cause } }, events);
+}
 function hasTetherAnchor(state2, targetId) {
   const target = state2.players[targetId];
   if (!target || target.eliminated) return false;
   const inReach = (hexId) => withinTetherReach(state2.board, target.position, hexId);
   return Object.values(state2.players).some((p) => p.id !== targetId && !p.eliminated && inReach(p.position)) || Object.entries(state2.board.hexes).some(([id2, hex]) => isTetherAnchorTerrain(hex.terrain) && inReach(id2));
 }
-var resolveTethersAfterMove = (state2, movingPlayerId, events) => {
-  const movingPlayer = player(state2, movingPlayerId);
-  const broken = /* @__PURE__ */ new Set();
-  for (const tether of state2.tethers) {
+var resolveTethersAfterMove = (state2, movingPlayerId, loot) => {
+  const broken = [];
+  state2.tethers = state2.tethers.filter((tether) => {
     const movingIsTarget = tether.targetId === movingPlayerId;
     const movingIsPlayerAnchor = tether.anchor.kind === "player" && tether.anchor.playerId === movingPlayerId;
-    if (!movingIsTarget && !movingIsPlayerAnchor) continue;
+    if (!movingIsTarget && !movingIsPlayerAnchor) return true;
     const target = player(state2, tether.targetId);
     const anchorHexId = tether.anchor.kind === "hex" ? tether.anchor.hexId : player(state2, tether.anchor.playerId).position;
     if (!withinTetherReach(state2.board, target.position, anchorHexId)) {
-      dealDamage(state2, movingPlayer.id, 2, { kind: "terrain", pilotId: tether.sourceId, originHexes: [movingPlayer.position], ...tether.sourceCard && { card: tether.sourceCard } }, events);
-      broken.add(tether);
-      event(
-        events,
-        "tetherBroken",
-        `${movingPlayer.name} breaks a magnetic tether.`,
-        movingPlayer.id,
-        { targetHexId: target.position, anchorHexId }
-      );
+      broken.push({ tether, targetHexId: target.position, anchorHexId });
+      return false;
     }
-  }
-  if (broken.size) state2.tethers = state2.tethers.filter((tether) => !broken.has(tether));
+    return true;
+  });
+  if (broken.length) state2.pending = {
+    kind: "tetherBreaks",
+    actorId: movingPlayerId,
+    data: { broken, ...loot && { arrival: player(state2, movingPlayerId).position }, resume: state2.pending }
+  };
 };
+function resolveNextTetherBreak(state2, events) {
+  const pending2 = state2.pending;
+  if (pending2?.kind !== "tetherBreaks") return;
+  const mover = player(state2, pending2.actorId);
+  const broken = pending2.data.broken;
+  const { tether, targetHexId, anchorHexId } = broken.shift();
+  if (!broken.length) state2.pending = pending2.data.resume;
+  dealDamage(state2, mover.id, 2, {
+    kind: "terrain",
+    pilotId: tether.sourceId,
+    originHexes: [mover.position],
+    ...tether.sourceCard && { card: tether.sourceCard }
+  }, events);
+  event(events, "tetherBroken", `${mover.name} breaks a magnetic tether.`, mover.id, { targetHexId, anchorHexId });
+  if (!broken.length && pending2.data.arrival === mover.position) {
+    if (mover.hp > 0) lootAtPosition(state2, mover, events);
+    return mover.id;
+  }
+}
 function createDeck() {
   let serial = 0;
   const standard2 = [];
@@ -1915,8 +1969,21 @@ function applyCommand(state2, command, rng2) {
     }
     const result = runCommand(next, command, rng2, events);
     if (result.ok) {
-      offerRemote(next, events);
-      settleDying(next, events, command.type === "MOVE" ? command.playerId : void 0);
+      let eventStart = 0;
+      do {
+        const movedToLoot = resolveNextTetherBreak(next, events);
+        const stepEvents = events.slice(eventStart);
+        eventStart = events.length;
+        offerRemote(next, stepEvents);
+        settleDying(next, events, movedToLoot);
+        const woundedIds = new Set(stepEvents.filter((e) => e.type === "damage").map((e) => e.playerId));
+        for (const id2 of [...woundedIds].reverse()) {
+          if (!id2) continue;
+          const owner = player(next, id2);
+          const required = owner.equipment.length - equipmentLimit(owner);
+          if (required > 0) next.pending = { kind: "equipmentOverflow", actorId: id2, data: { required, resume: next.pending } };
+        }
+      } while (next.pending?.kind === "tetherBreaks");
     }
     return result;
   } catch (error) {
@@ -1935,7 +2002,7 @@ function runCommand(next, command, rng2, events) {
     return respond(next, actor2, command, rng2, events);
   }
   const isImmediateRemote = command.type === "PLAY_CARD" && findCard(actor2, command.cardInstanceId)?.cardId === "remoteControl" && next.lastDamage?.sourceId === actor2.id && next.lastDamage.targetId === command.targetPlayerId;
-  if (next.lastDamage && !isImmediateRemote) next.lastDamage = void 0;
+  if (next.lastDamage && !isImmediateRemote && next.pending?.kind !== "equipmentOverflow") next.lastDamage = void 0;
   if (next.pending && command.type !== "RESPOND") return fail("Resolve the pending decision first");
   if (command.type !== "RESPOND" && (next.activePlayerId !== actor2.id || actor2.eliminated && command.type !== "BEGIN_TURN")) return fail("It is not this player\u2019s turn");
   switch (command.type) {
@@ -1951,6 +2018,8 @@ function runCommand(next, command, rng2, events) {
           actor2.eliminated = false;
           actor2.deathCountdown = null;
           actor2.position = spawn;
+          actor2.maxHp = 4;
+          actor2.maxEnergy = 4;
           actor2.hp = 4;
           actor2.energy = 4;
           actor2.energyZeroNextTurn = false;
@@ -2036,13 +2105,17 @@ function runCommand(next, command, rng2, events) {
       if (!command.to) return fail("Choose a destination hex");
       const from = getHex(next.board, actor2.position);
       const to = getHex(next.board, command.to);
-      if (to.terrain === "blackHoleCore") return fail("Players cannot enter the black-hole core voluntarily");
       const orbital = command.useOrbitalJump === true && from.terrain === "orbital" && to.terrain === "orbital";
       if (!orbital && !areAdjacent(from, to)) return fail("Destination must be adjacent");
+      if (to.terrain === "blackHoleCore") {
+        if (actor2.energy < 1) return fail("Not enough energy");
+        enterBlackHole(next, actor2, command.to, events);
+        return { ok: true, state: next, events };
+      }
       useCost(actor2, 1);
       actor2.position = command.to;
-      resolveTethersAfterMove(next, actor2.id, events);
-      if (actor2.hp > 0) lootAtPosition(next, actor2, events);
+      resolveTethersAfterMove(next, actor2.id, true);
+      if (next.pending?.kind !== "tetherBreaks") lootAtPosition(next, actor2, events);
       return { ok: true, state: next, events };
     }
     case "EQUIP": {
@@ -2186,8 +2259,9 @@ function resolveCardEffect(state2, actor2, played, targeting, rng2, events) {
       break;
     case "harvestDay": {
       const revealed = [];
-      for (let i = 0; i < alive(state2).length; i++) {
-        const instance = takeStandardTop(state2, rng2);
+      const count = alive(state2).length;
+      for (let i = 0; i < count; i++) {
+        const instance = takeFromDeck(state2, "standard", rng2);
         if (!instance) break;
         revealed.push(instance);
       }
@@ -2205,7 +2279,7 @@ function resolveCardEffect(state2, actor2, played, targeting, rng2, events) {
       break;
     case "remoteControl":
       if (!target) return fail("Remote Control needs a target");
-      state2.pending = { kind: "remoteMove", actorId: actor2.id, data: { targetId: target.id, remaining: 3, sourceCard: played } };
+      if (target.energy > 0) state2.pending = { kind: "remoteMove", actorId: actor2.id, data: { targetId: target.id, remaining: target.energy, sourceCard: played } };
       break;
     case "droneSwarm": {
       if (!targeting.targetHexId) return fail("Drone Swarm needs a centre hex");
@@ -2273,6 +2347,16 @@ function respond(state2, actor2, command, rng2, events) {
   const pending2 = state2.pending;
   if (!pending2) return fail("There is no pending decision");
   if (pending2.kind !== "hackWindow" && pending2.actorId !== actor2.id) return fail("This player has no pending decision");
+  if (pending2.kind === "equipmentOverflow") {
+    const ids = command.cardInstanceIds ?? [];
+    const required = actor2.equipment.length - equipmentLimit(actor2);
+    const selected = actor2.equipment.filter((item) => ids.includes(item.instanceId));
+    if (required < 1 || ids.length !== required || selected.length !== required || command.cardInstanceId !== void 0)
+      return fail(`Choose exactly ${required} installed equipment card(s) to discard`);
+    discardExcessEquipment(state2, actor2, selected, events);
+    state2.pending = pending2.data.resume;
+    return { ok: true, state: state2, events };
+  }
   if (pending2.kind === "remoteFollowup") {
     const targetId = pending2.data.targetId;
     const resume = pending2.data.resume;
@@ -2359,6 +2443,7 @@ function respond(state2, actor2, command, rng2, events) {
       finishPending(state2);
       const result = resolveCardEffect(state2, player(state2, pending2.data.sourceId), sourceCard, pending2.data.targeting, rng2, events);
       if (result.ok && state2.pending?.kind === "remoteMove") state2.pending.data.resume = pending2.data.resume;
+      else if (result.ok && sourceCard.cardId === "remoteControl") state2.pending = pending2.data.resume;
       return result;
     }
     state2.pending = { ...pending2, data: { ...pending2.data, passed: [...passed] } };
@@ -2381,19 +2466,22 @@ function respond(state2, actor2, command, rng2, events) {
   }
   if (pending2.kind === "remoteMove") {
     const target = player(state2, pending2.data.targetId);
+    if (target.energy <= 0) {
+      state2.pending = pending2.data.resume;
+      return { ok: true, state: state2, events };
+    }
     if (!command.targetHexId || !areAdjacent(getHex(state2.board, target.position), getHex(state2.board, command.targetHexId))) return fail("Remote Control chooses one adjacent forced step at a time");
     const destination = getHex(state2.board, command.targetHexId);
-    if (destination.terrain === "blackHoleCore") return fail("Remote Control cannot move a player into the black-hole core");
-    if (destination.terrain === "blackHole") {
-      dealDamage(state2, target.id, 2, { kind: "terrain", pilotId: actor2.id, originHexes: [command.targetHexId], card: pending2.data.sourceCard }, events);
-      event(events, "blackHoleRepelled", `${target.name} is forced into a black hole, returns to the previous hex, and takes 2 damage.`, target.id);
+    if (destination.terrain === "blackHoleCore") {
+      enterBlackHole(state2, target, command.targetHexId, events, actor2.id, pending2.data.sourceCard);
     } else {
+      useCost(target, 1);
       target.position = command.targetHexId;
-      resolveTethersAfterMove(state2, target.id, events);
     }
-    const remaining = pending2.data.remaining - 1;
+    const remaining = target.energy;
     if (remaining > 0) state2.pending = { ...pending2, data: { ...pending2.data, remaining } };
     else state2.pending = pending2.data.resume;
+    if (destination.terrain !== "blackHoleCore") resolveTethersAfterMove(state2, target.id, false);
     return { ok: true, state: state2, events };
   }
   if (pending2.kind === "harvestPick") {
@@ -2528,6 +2616,9 @@ function respond(state2, actor2, command, rng2, events) {
   return fail(`Response flow '${pending2.kind}' has not been resolved by this command`);
 }
 
+// ../game_engine/src/pilot-names.ts
+var defaultPilotNames = ["\u84DD\u8272 01", "\u7D2B\u8272 02", "\u7EA2\u8272 03", "\u9EC4\u8272 04"];
+
 // ../game_engine/src/new-game.ts
 function createMatch(rng2) {
   const turnOrder = ["p1", "p2", "p3", "p4"];
@@ -2537,7 +2628,7 @@ function createMatch(rng2) {
   for (const [index, id2] of turnOrder.entries()) {
     players[id2] = {
       id: id2,
-      name: "Pilot 0" + (index + 1),
+      name: defaultPilotNames[index],
       position: board.starts[id2],
       hp: 4,
       maxHp: 4,
@@ -2754,10 +2845,14 @@ function respond2(s, p) {
   const dodge = hand.filter((c) => c.cardId === "dodge" || recoil && c.cardId === "shoot");
   const enhanced = hand.find((c) => c.cardId === "enhancedDodge");
   switch (pending2.kind) {
+    case "equipmentOverflow": {
+      const cards2 = [...p.equipment].sort((a, b) => keepValue(a) - keepValue(b));
+      return answer({ cardInstanceIds: cards2.slice(0, Number(data.required)).map((item) => item.instanceId) });
+    }
     case "remoteFollowup": {
       const targetId = data.targetId;
       const pursues = !s.artifactCarrierId || s.artifactCarrierId === p.id || s.artifactCarrierId === targetId;
-      return play(targetId !== p.id && pursues ? hand.find((c) => c.cardId === "remoteControl") : void 0);
+      return play(targetId !== p.id && s.players[targetId].energy > 0 && pursues ? hand.find((c) => c.cardId === "remoteControl") : void 0);
     }
     case "rescue": {
       const targetId = data.targetId;
@@ -2813,7 +2908,7 @@ function respond2(s, p) {
     }
     case "remoteMove": {
       const target = s.players[data.targetId];
-      const moves = adjacentHexIds(getHex(s.board, target.position)).filter((id2) => s.board.hexes[id2] && getHex(s.board, id2).terrain !== "blackHoleCore");
+      const moves = adjacentHexIds(getHex(s.board, target.position)).filter((id2) => s.board.hexes[id2]);
       const centre = { q: 0, r: 0 };
       moves.sort((a, b) => hexDistance(getHex(s.board, a), centre) - hexDistance(getHex(s.board, b), centre));
       return answer({ targetHexId: moves[0] });
@@ -2875,7 +2970,7 @@ function chooseBotCommand(s, id2) {
   const holder = s.players[s.artifactCarrierId ?? ""];
   const quarry = !holding && holder && !holder.eliminated ? holder : void 0;
   if (holding && p.energy && isBoardEdge(s.board, p.position)) return { type: "MOVE", playerId: id2, leaveBoard: true };
-  if (quarry && s.lastDamage?.sourceId === id2 && s.lastDamage.targetId === quarry.id) {
+  if (quarry && quarry.energy > 0 && s.lastDamage?.sourceId === id2 && s.lastDamage.targetId === quarry.id) {
     const control = p.hand.find((c) => c.cardId === "remoteControl");
     if (control) return play(control, { targetPlayerId: quarry.id });
   }
@@ -2914,7 +3009,8 @@ function chooseBotCommand(s, id2) {
     const target = enemies.find((t) => (c.cardId === "enhancedShoot" || distance.get(t.id) <= range) && (c.cardId !== "magneticTether" || hasTetherAnchor(s, t.id)));
     if (quarry && (c.cardId === "energyDrain" && quarry.energyZeroNextTurn || c.cardId === "magneticTether" && s.tethers.some((t) => t.targetId === quarry.id) || c.cardId === "signalInterference" && quarry.skipNextDraw)) continue;
     if (target && ["shoot", "enhancedShoot", "plunder", "signalInterference", "breacherMissile", "energyDrain", "standoff", "magneticTether"].includes(c.cardId)) return play(c, { targetPlayerId: target.id });
-    if (!quarry && c.cardId === "remoteControl" && s.lastDamage?.sourceId === id2) return play(c, { targetPlayerId: s.lastDamage.targetId });
+    if (!quarry && c.cardId === "remoteControl" && s.lastDamage?.sourceId === id2 && s.players[s.lastDamage.targetId].energy > 0)
+      return play(c, { targetPlayerId: s.lastDamage.targetId });
     if (c.cardId === "voidPhase" && !p.immuneNextDamage && cell.terrain !== "blackHole" && cell.terrain !== "blackHoleCore") return play(c, { targetPlayerId: id2 });
     if (c.cardId === "harvestDay") return play(c);
     if (c.cardId === "droneSwarm") {
@@ -3045,7 +3141,7 @@ function effectCues(before, after, command, events) {
     const recharge = command.type === "END_TURN" || pending2?.kind === "handLimitDiscard";
     if (!recharge && b.energy > a.energy) cues.push({ kind: "energy", at: b.position, amount: b.energy - a.energy });
     const obtainedArtifact = events.some((e) => e.type === "artifactObtained" && e.playerId === id2);
-    if (b.energy < a.energy && !obtainedArtifact && (resolvedSkill || events.some((e) => e.type === "energyDrained" && e.playerId === id2))) {
+    if (b.energy < a.energy && !obtainedArtifact && (resolvedSkill || events.some((e) => (e.type === "energyDrained" || e.type === "blackHoleRepelled") && e.playerId === id2))) {
       cues.push({ kind: "drain", at: b.position, amount: a.energy - b.energy });
     }
   }
@@ -3104,7 +3200,7 @@ function showTerrainDie(roll, pilot, outcome, onSettled, onCancel) {
       <div class="terrain-die-bounce"><div class="terrain-die-tilt"><div class="terrain-die-cube">${cube}</div></div></div>
     </div>
     <div class="terrain-die-copy">
-      <div class="terrain-die-label">\u9ED1\u6D1E\u5224\u5B9A \xB7 <span></span></div>
+      <div class="terrain-die-label">\u9ED1\u6D1E\u8FB9\u7F18\u683C\u5224\u5B9A \xB7 <span></span></div>
       <div role="status" aria-live="polite" aria-atomic="true">
         <strong class="terrain-die-value">\u63B7\u9AB0\u4E2D\u2026</strong><div class="terrain-die-outcome"></div>
       </div>
@@ -3316,17 +3412,17 @@ var cards = {
   droneSwarm: ["\u65E0\u4EBA\u673A\u96C6\u7FA4", "\u9009\u62E9 4 \u683C\u5185\u7684\u4E00\u683C\u3002\u8DDD\u8BE5\u683C 2 \u683C\u5185\u7684\u6240\u6709\u73A9\u5BB6\uFF08\u5305\u62EC\u81EA\u5DF1\uFF09\u987B\u6253\u51FA\u95EA\u907F\uFF0C\u5426\u5219\u53D7\u5230 2 \u70B9\u6280\u80FD\u4F24\u5BB3\u3002\u4F24\u5BB3\u8DDD\u79BB\u4E3A 0\u3002\u504F\u6298\u53EA\u80FD\u5F39\u4E2D\u8303\u56F4\u5185\u7684\u65BD\u6CD5\u8005\uFF1B\u81EA\u4F24\u4E0D\u89E6\u53D1\u504F\u6298\u3002"],
   standoff: ["\u5BF9\u5CD9", "\u7531\u76EE\u6807\u5148\u51FA\u724C\uFF0C\u53CC\u65B9\u8F6E\u6D41\u6253\u51FA\u5C04\u51FB\uFF0C\u65E0\u9700\u6D88\u8017\u80FD\u91CF\u3002\u5148\u65E0\u6CD5\u51FA\u724C\u7684\u4E00\u65B9\u53D7\u5230\u5BF9\u65B9\u9020\u6210\u7684 1 \u70B9\u4F24\u5BB3\u3002"],
   ancientDefenseBeam: ["\u4E0A\u53E4\u9632\u5FA1\u5C04\u7EBF", "\u8FDE\u63A5\u4EFB\u610F\u4E24\u4E2A\u7A7A\u95F4\u7AD9\uFF0C\u5149\u675F\u64E6\u8FB9\u65F6\u4E24\u683C\u90FD\u547D\u4E2D\u3002\u5F03\u4E00\u5F20\u5C04\u51FB\u6216\u53D7 1 \u70B9\u4E0D\u53EF\u53CD\u5F39\u7684\u5730\u5F62\u4F24\u5BB3\u3002\u4E24\u7AD9\u540C\u65F6\u53D1\u5C04\uFF0C\u6309\u8F83\u8FD1\u7AD9\u6D4B\u8DDD\u3002"],
-  harvestDay: ["\u4E30\u6536\u65E5", "\u4ECE\u57FA\u7840\u724C\u5806\u9876\u7FFB\u5F00\u7B49\u540C\u4E8E\u5B58\u6D3B\u4EBA\u6570\u7684\u724C\u3002\u4ECE\u4F60\u5F00\u59CB\uFF0C\u6BCF\u540D\u5B58\u6D3B\u73A9\u5BB6\u4F9D\u6B21\u9009\u62E9\u4E00\u5F20\u52A0\u5165\u624B\u724C\u3002"],
+  harvestDay: ["\u4E30\u6536\u65E5", "\u6BCF\u6709\u4E00\u540D\u5B58\u6D3B\u73A9\u5BB6\uFF0C\u968F\u673A\u7FFB\u5F00\u4E00\u5F20\u57FA\u7840\u724C\u3002\u4ECE\u4F60\u5F00\u59CB\uFF0C\u6309\u5EA7\u6B21\u5404\u9009\u4E00\u5F20\u52A0\u5165\u624B\u724C\u3002"],
   armorPiercingRounds: ["\u7A7F\u7532\u5F39", "\u653B\u51FB\u8DDD\u79BB\u589E\u52A0 1 \u683C\u3002\u5C04\u51FB\u65E0\u89C6\u76EE\u6807\u7684\u88C5\u5907\u6548\u679C\u3002"],
   swarmMissiles: ["\u866B\u7FA4\u5BFC\u5F39\u6A21\u5757", "\u653B\u51FB\u8DDD\u79BB\u51CF\u5C11 1 \u683C\uFF0C\u5C04\u51FB\u7684\u80FD\u91CF\u6D88\u8017\u51CF\u5C11 1 \u70B9\u3002"],
   fuelTank: ["\u71C3\u6599\u7BB1", "\u83B7\u5F97 2 \u70B9\u80FD\u91CF\u3002"],
   reinforcedPlating: ["\u52A0\u539A\u88C5\u7532", "\u53D7\u5230\u7684\u6280\u80FD\u4F24\u5BB3\u51CF\u5C11 1 \u70B9\u3002"],
-  particleDeflector: ["\u7C92\u5B50\u675F\u504F\u6298\u529B\u573A", "\u5148\u7ED3\u7B97\u51CF\u4F24\uFF0C\u518D\u5F39\u56DE\u5269\u4F59\u7684\u975E\u5730\u5F62\u4F24\u5BB3\u5E76\u5F03\u7F6E\u6B64\u88C5\u5907\u3002\u8FD4\u7A0B\u4ECE\u4F60\u7684\u4F4D\u7F6E\u6D4B\u8DDD\uFF0C\u4FDD\u7559\u539F\u724C\u3001\u4F24\u5BB3\u79CD\u7C7B\u4E0E\u539F\u653B\u51FB\u8005\u7684\u6B66\u5668\uFF0C\u53EF\u518D\u6B21\u504F\u6298\u3002"],
+  particleDeflector: ["\u7C92\u5B50\u675F\u504F\u6298\u529B\u573A", "\u4E0B\u4E00\u6B21\u53D7\u5230\u975E\u5730\u5F62\u4F24\u5BB3\u65F6\uFF0C\u81EA\u52A8\u5F03\u7F6E\u6B64\u88C5\u5907\uFF1A\u4F60\u514D\u53D7\u8FD9\u6B21\u4F24\u5BB3\uFF0C\u5E76\u5C06\u4F24\u5BB3\u5F39\u56DE\u7ED9\u6765\u6E90\u3002"],
   enhancedShoot: ["\u5F3A\u5316\u5C04\u51FB", "\u65E0\u89C6\u653B\u51FB\u8DDD\u79BB\uFF0C\u9020\u6210 2 \u70B9\u4F24\u5BB3\u3002\u76EE\u6807\u987B\u540C\u65F6\u6253\u51FA\u4E24\u5F20\u95EA\u907F\uFF0C\u6216\u6253\u51FA\u4E00\u5F20\u5F3A\u5316\u95EA\u907F\uFF0C\u624D\u80FD\u907F\u5F00\u6574\u6B21\u653B\u51FB\u3002"],
   enhancedDodge: ["\u5F3A\u5316\u95EA\u907F", "\u62B5\u6D88\u6574\u6B21\u5C04\u51FB\u6216\u5F3A\u5316\u5C04\u51FB\uFF0C\u5E76\u4EE4\u653B\u51FB\u8005\u5F03\u7F6E\u4E24\u5F20\u724C\u3002"],
   enhancedRepair: ["\u5F3A\u5316\u4FEE\u590D", "\u4E3A\u81EA\u5DF1\u6062\u590D 2 \u70B9\u751F\u547D\u548C 1 \u70B9\u80FD\u91CF\u3002"],
   energyDrain: ["\u84B8\u53D1\u80FD\u91CF", "\u4F7F\u76EE\u6807\u5728\u4E0B\u4E2A\u56DE\u5408\u5F00\u59CB\u65F6\u80FD\u91CF\u964D\u4E3A 0\u3002"],
-  remoteControl: ["\u9065\u63A7", "\u5BF9\u76EE\u6807\u9020\u6210\u4F24\u5BB3\u540E\u53EF\u7ACB\u5373\u8FFD\u52A0\u6B64\u724C\u3002\u7531\u4F60\u9009\u62E9\u65B9\u5411\uFF0C\u5F3A\u5236\u76EE\u6807\u79FB\u52A8 3 \u683C\u3002"],
+  remoteControl: ["\u9065\u63A7", "\u9020\u6210\u4F24\u5BB3\u540E\u53EF\u7ACB\u5373\u64CD\u63A7\u76EE\u6807\uFF0C\u9010\u6B65\u9009\u62E9\u65B9\u5411\u3002\u6BCF\u683C\u6D88\u8017\u76EE\u6807 1 \u80FD\u91CF\uFF0C\u8017\u5C3D\u5373\u505C\u3002\u649E\u6838\u5FC3\u4F1A\u53D7 2 \u70B9\u5730\u5F62\u4F24\u5BB3\u3001\u6E05\u7A7A\u80FD\u91CF\u5E76\u5F39\u56DE\u3002"],
   recoilThruster: ["\u53CD\u51B2\u63A8\u8FDB\u6A21\u5757", "\u53EF\u4EE5\u5C06\u5C04\u51FB\u5F53\u4F5C\u95EA\u907F\uFF0C\u4E5F\u53EF\u4EE5\u5C06\u95EA\u907F\u5F53\u4F5C\u5C04\u51FB\u3002"],
   supplyCrate: ["\u8865\u7ED9\u7BB1", "\u6478\u4E00\u5F20\u9AD8\u7EA7\u724C\uFF0C\u6216\u6478\u4E09\u5F20\u57FA\u7840\u724C\u3002"],
   tachyonLance: ["\u5FEB\u5B50\u5149\u77DB", "\u653B\u51FB\u8DDD\u79BB\u589E\u52A0 4 \u683C\uFF0C\u5C04\u51FB\u7684\u80FD\u91CF\u6D88\u8017\u589E\u52A0 1 \u70B9\u3002"],
@@ -3339,7 +3435,11 @@ var cards = {
 };
 var cardName = (id2) => cards[id2][0];
 var cardText = (id2) => cards[id2][1];
-var pilotName = (name) => name.replace(/\bPilot (\d+)\b/g, "\u9A7E\u9A76\u5458 $1");
+var legacyPilotName = /^(?:Pilot|驾驶员) 0([1-4])$/;
+function pilotName(name) {
+  const seat = legacyPilotName.exec(name)?.[1];
+  return seat ? defaultPilotNames[Number(seat) - 1] : name;
+}
 var cardNames = new Map(Object.entries(CARD_DEFINITIONS).map(([id2, definition]) => [definition.name, cardName(id2)]));
 var translatedCard = (s) => cardNames.get(s) ?? s;
 var deckName = (s) => s === "standard" ? "\u57FA\u7840" : "\u9AD8\u7EA7";
@@ -3428,8 +3528,8 @@ var messages = {
   "Wait for your turn.": "\u8BF7\u7B49\u5F85\u4F60\u7684\u56DE\u5408\u3002"
 };
 var patterns = [
-  [/^(.+) rolls a ([1-6]) in the Black Hole zone\.$/, (p, roll) => `${p} \u5728\u9ED1\u6D1E\u533A\u63B7\u51FA ${roll} \u70B9${roll === "6" ? "\uFF0C\u89E6\u53D1 2 \u70B9\u5730\u5F62\u4F24\u5BB3" : "\uFF0C\u5B89\u5168\u901A\u8FC7"}\u3002`],
-  [/^(.+) must be rescued to receive the Black Hole reward\.$/, (p) => `${p} \u6B63\u5904\u4E8E\u6FD2\u6B7B\u72B6\u6001\uFF0C\u6062\u590D\u5230\u81F3\u5C11 1 \u70B9\u751F\u547D\u540E\u624D\u80FD\u9886\u53D6\u9ED1\u6D1E\u533A\u7684\u9AD8\u7EA7\u724C\u3002`],
+  [/^(.+) rolls a ([1-6]) in the Black Hole zone\.$/, (p, roll) => `${p} \u5728\u9ED1\u6D1E\u8FB9\u7F18\u683C\u63B7\u51FA ${roll} \u70B9${roll === "6" ? "\uFF0C\u89E6\u53D1 2 \u70B9\u5730\u5F62\u4F24\u5BB3" : "\uFF0C\u5B89\u5168\u901A\u8FC7"}\u3002`],
+  [/^(.+) must be rescued to receive the Black Hole reward\.$/, (p) => `${p} \u6B63\u5904\u4E8E\u6FD2\u6B7B\u72B6\u6001\uFF0C\u6062\u590D\u5230\u81F3\u5C11 1 \u70B9\u751F\u547D\u540E\u624D\u80FD\u9886\u53D6\u9ED1\u6D1E\u8FB9\u7F18\u683C\u7684\u9AD8\u7EA7\u724C\u3002`],
   [/^(.+) cannot draw: both (standard|premium) piles are empty\.$/, (p, d) => `${p} \u65E0\u6CD5\u6478\u724C\uFF0C${deckName(d)}\u724C\u5806\u53CA\u5176\u5F03\u724C\u5806\u5747\u5DF2\u7A7A\u3002`],
   [/^(.+) draws a (standard|premium) card\.$/, (p, d) => `${p} \u6478\u4E86\u4E00\u5F20${deckName(d)}\u724C\u3002`],
   [/^(.+) obtains the Artifact and loses all energy\.$/, (p) => `${p} \u83B7\u5F97\u795E\u5668\uFF0C\u80FD\u91CF\u6E05\u96F6\u3002`],
@@ -3451,7 +3551,7 @@ var patterns = [
   [/^(.+) breaks a magnetic tether and takes 2 damage\.$/, (p) => `${p} \u62C9\u65AD\u4E86\u78C1\u529B\u94FE\uFF0C\u53D7\u5230 2 \u70B9\u4F24\u5BB3\u3002`],
   [/^(.+) breaks a magnetic tether\.$/, (p) => `${p} \u62C9\u65AD\u4E86\u78C1\u529B\u94FE\u3002`],
   [/^(.+)'s respawn countdown becomes (\d+)\.$/, (p, n) => `${p} \u7684\u590D\u6D3B\u5012\u8BA1\u65F6\u964D\u81F3 ${n}\u3002`],
-  [/^(.+) respawns at their starting position\.$/, (p) => `${p} \u5728\u51FA\u751F\u70B9\u590D\u6D3B\u3002`],
+  [/^(.+) respawns at their starting position\.$/, (p) => `${p} \u5728\u51FA\u751F\u70B9\u590D\u6D3B\uFF0C\u751F\u547D\u548C\u80FD\u91CF\u5747\u4E3A 4/4\uFF0C\u624B\u724C\u4E3A\u7A7A\u3002`],
   [/^(.+) begins this turn with 0 energy\.$/, (p) => `${p} \u5728\u672C\u56DE\u5408\u5F00\u59CB\u65F6\u80FD\u91CF\u964D\u4E3A 0\u3002`],
   [/^(.+) skips drawing\.$/, (p) => `${p} \u8DF3\u8FC7\u4E86\u6478\u724C\u9636\u6BB5\u3002`],
   [/^(.+) has no terrain effect to resolve\.$/, (p) => `${p} \u672C\u56DE\u5408\u65E0\u9700\u7ED3\u7B97\u5730\u5F62\u6548\u679C\u3002`],
@@ -3472,9 +3572,12 @@ var patterns = [
   [/^Hack takes effect against (.+) \((\d+)\/(\d+)\)\.$/, (c, n, total) => `\u5BF9\u300C${translatedCard(c)}\u300D\u7684\u9ED1\u5BA2\u653B\u51FB\u751F\u6548\uFF08${n}/${total}\uFF09\u3002`],
   [/^The first Hack against (.+) is countered\.$/, (c) => `\u672C\u8F6E\u9488\u5BF9\u300C${translatedCard(c)}\u300D\u7684\u9ED1\u5BA2\u653B\u51FB\u5DF2\u88AB\u62B5\u6D88\u3002`],
   [/^(.+) is forced into a black hole, returns to the previous hex, and takes 2 damage\.$/, (p) => `${p} \u88AB\u5F3A\u5236\u79FB\u5165\u9ED1\u6D1E\uFF0C\u9000\u56DE\u539F\u5730\u5E76\u53D7\u5230 2 \u70B9\u4F24\u5BB3\u3002`],
+  [/^(.+) collides with the black-hole core and returns to the previous hex\.$/, (p) => `${p} \u649E\u5230\u9ED1\u6D1E\u6838\u5FC3\uFF0C\u5F39\u56DE\u4E0A\u4E00\u6B65\u7684\u683C\u5B50\u3002`],
+  [/^(.+) collides with the black-hole core, loses all energy, and returns to the previous hex\.$/, (p) => `${p} \u649E\u5230\u9ED1\u6D1E\u6838\u5FC3\uFF0C\u80FD\u91CF\u6E05\u96F6\uFF0C\u5F39\u56DE\u8FDB\u5165\u524D\u7684\u683C\u5B50\u3002`],
   [/^Unknown (player|hex) '(.+)'$/, (type, id2) => `\u627E\u4E0D\u5230${type === "player" ? "\u73A9\u5BB6" : "\u5730\u683C"} ${id2}\u3002`],
   [/^No spawn position is configured for (.+)$/, (p) => `${p} \u5C1A\u672A\u8BBE\u7F6E\u51FA\u751F\u70B9\u3002`],
   [/^(?:Select|Choose) exactly (\d+) non-Artifact (?:hand cards|card\(s\)) to discard$/, (n) => `\u8BF7\u9009\u62E9\u6070\u597D ${n} \u5F20\u624B\u724C\u5F03\u7F6E\uFF0C\u795E\u5668\u65E0\u6CD5\u5F03\u7F6E\u3002`],
+  [/^Choose exactly (\d+) installed equipment card\(s\) to discard$/, (n) => `\u8BF7\u9009\u62E9\u6070\u597D ${n} \u4EF6\u5DF2\u5B89\u88C5\u7684\u88C5\u5907\u5F03\u7F6E\u3002`],
   [/^(.+) needs a target$/, (c) => `\u8BF7\u4E3A\u300C${translatedCard(c)}\u300D\u9009\u62E9\u76EE\u6807\u3002`],
   [/^(.+) requires its typed pending-flow implementation$/, (c) => `\u300C${translatedCard(c)}\u300D\u7684\u54CD\u5E94\u6D41\u7A0B\u5C1A\u672A\u5B9E\u73B0\u3002`],
   [/^Response flow '(.+)' has not been resolved by this command$/, (kind) => `\u6B64\u64CD\u4F5C\u65E0\u6CD5\u5B8C\u6210\u5F53\u524D\u54CD\u5E94\uFF08${kind}\uFF09\u3002`]
@@ -3483,9 +3586,12 @@ function msg(text) {
   if (Object.hasOwn(messages, text)) return messages[text];
   for (const [pattern, translate2] of patterns) {
     const match = pattern.exec(text);
-    if (match) return pilotName(translate2(...match.slice(1)));
+    if (match) return translate2(...match.slice(1).map(pilotName));
   }
-  return pilotName(text);
+  return text.replace(
+    /(^|[：、，]|你是| 将 | 为 )((?:Pilot|驾驶员) 0[1-4])(?=$|[\s。、，！？.,'’])/g,
+    (_, prefix, name) => prefix + pilotName(name)
+  );
 }
 
 // src/action-caption.ts
@@ -3493,6 +3599,8 @@ function actionCaption(before, after, command, events) {
   const pilot = before.players[command.playerId];
   const name = pilotName(pilot.name);
   const pending2 = before.pending;
+  const collision = events.find((event2) => event2.type === "blackHoleRepelled");
+  if (collision) return msg(collision.message);
   if (command.type === "EQUIP") return `${name}\u5B89\u88C5\u4E86\u4E00\u4EF6\u88C5\u5907`;
   if (command.type === "PLAY_CARD") {
     const item = pilot.hand.find((c) => c.instanceId === command.cardInstanceId);
@@ -3520,6 +3628,9 @@ function actionCaption(before, after, command, events) {
   if (command.type === "RESPOND" && pending2?.kind === "rescue") {
     const target = before.players[pending2.data.targetId];
     return command.cardInstanceId ? `${name}\u6253\u51FA\u300C\u4FEE\u590D\u300D\u6551\u63F4${pilotName(target.name)}` : `${name}\u653E\u5F03\u6551\u63F4${pilotName(target.name)}`;
+  }
+  if (command.type === "RESPOND" && pending2?.kind === "equipmentOverflow") {
+    return `${name}\u5F03\u7F6E\u4E86 ${command.cardInstanceIds?.length ?? 0} \u4EF6\u5DF2\u5B89\u88C5\u88C5\u5907`;
   }
   const result = events.find((e) => ["skillHacked", "damageReflected", "damagePrevented", "damage", "respawned", "terrainExchangeSkipped", "upgraded"].includes(e.type));
   if (result) return msg(result.message);
@@ -3951,7 +4062,7 @@ function automaticSeat(state2) {
 function localHistory(history2, before, command, events) {
   const name = pilotName(before.players[command.playerId].name);
   let message = "";
-  if (command.type === "MOVE" && command.to) message = `${name} \u79FB\u52A8\u81F3\uFF08${command.to}\uFF09\u3002`;
+  if (command.type === "MOVE" && command.to && !events.some((e) => e.type === "blackHoleRepelled")) message = `${name} \u79FB\u52A8\u81F3\uFF08${command.to}\uFF09\u3002`;
   else if (command.type === "BEGIN_TURN" && !before.players[command.playerId].eliminated) {
     message = `\u7B2C ${before.round} \u8F6E\uFF0C${name} \u5F00\u59CB\u56DE\u5408\u3002`;
   } else if (command.type === "END_TURN" && !events.length) message = `${name} \u7ED3\u675F\u884C\u52A8\u3002`;
@@ -4428,7 +4539,7 @@ function syncRoomMusic(scope, anchor, now = Date.now) {
   roomNow = now;
   if (anchor) {
     alignRoomMusic();
-  } else if (scope === "local" && currentIndex < 0 && enabled) {
+  } else if (scope === "local" && currentIndex < 0) {
     selectScore(0);
   }
 }
@@ -4466,7 +4577,6 @@ function wireMusicControls(root, nextInRoom) {
     savePreference("enabled", String(enabled));
     if (enabled) {
       if (roomAnchor) alignRoomMusic();
-      else if (activeScope === "local" && currentIndex < 0) selectScore(0);
       tryPlay();
     } else track2?.pause();
     updateMusicButton();
@@ -4807,7 +4917,7 @@ function premiumPileInfo(state2) {
   };
 }
 function privateDecisionActor(pending2, viewer) {
-  if (pending2 && pending2.actorId !== viewer && (pending2.kind === "focusedArcFollowup" || pending2.kind === "remoteFollowup")) {
+  if (pending2 && pending2.actorId !== viewer && (pending2.kind === "focusedArcFollowup" || pending2.kind === "remoteFollowup" || pending2.kind === "equipmentOverflow")) {
     return pending2.actorId;
   }
 }
@@ -4836,7 +4946,7 @@ function showRoomLobby(root, room, local) {
       <p>\u6BCF\u4EBA\u53EA\u80FD\u770B\u5230\u81EA\u5DF1\u7684\u624B\u724C\u3002\u5148\u9080\u8BF7\u597D\u53CB\u5165\u5EA7\uFF0C\u623F\u4E3B\u53EF\u4EE5\u7528\u7535\u8111\u8865\u9F50\u5269\u4F59\u7A7A\u4F4D\u3002</p>
       <form>
         <label>\u623F\u95F4\u7801<input name="code" maxlength="12" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="\u8F93\u5165\u597D\u53CB\u5206\u4EAB\u7684\u623F\u95F4\u7801"></label>
-        <label>\u4F60\u7684\u5EA7\u4F4D<select name="seat" ${disabled}>${seats.map((seat2, i) => `<option value="${seat2}" ${lastSeat === seat2 ? "selected" : ""}>\u9A7E\u9A76\u5458 0${i + 1}</option>`).join("")}</select></label>
+        <label>\u4F60\u7684\u5EA7\u4F4D<select name="seat" ${disabled}>${seats.map((seat2, i) => `<option value="${seat2}" ${lastSeat === seat2 ? "selected" : ""}>${defaultPilotNames[i]}</option>`).join("")}</select></label>
         <div class="controls">
           <button type="submit" ${disabled}>\u52A0\u5165\u623F\u95F4</button>
           <button type="button" data-create ${disabled}>\u521B\u5EFA\u623F\u95F4</button>
@@ -4861,7 +4971,7 @@ function showRoomLobby(root, room, local) {
     clearTimeout(lookup);
     for (const [i, option] of Array.from(seat.options).entries()) {
       option.disabled = false;
-      option.textContent = `\u9A7E\u9A76\u5458 0${i + 1}`;
+      option.textContent = defaultPilotNames[i];
     }
     const requested = code.value.trim().toUpperCase();
     const savedSeat = room.savedSeatFor(requested);
@@ -4885,7 +4995,7 @@ function showRoomLobby(root, room, local) {
         for (const [i, option] of Array.from(seat.options).entries()) {
           option.disabled = occupied.includes(option.value);
           const role = botSeats?.includes(option.value) ? "\u7535\u8111" : option.disabled ? "\u771F\u4EBA\u5DF2\u5165\u5EA7" : "\u7A7A\u4F4D";
-          option.textContent = `\u9A7E\u9A76\u5458 0${i + 1} \xB7 ${role}`;
+          option.textContent = `${defaultPilotNames[i]} \xB7 ${role}`;
         }
         if (occupied.includes(seat.value)) {
           seat.value = seats.find((id2) => !occupied.includes(id2)) ?? "";
@@ -5108,7 +5218,7 @@ function recoveryMarker(tile, colors) {
   }
   const pilot = tile.respawn;
   if (pilot) {
-    labels.push(`${pilotName(pilot.name)}\u7684\u590D\u6D3B\u70B9 \xB7 \u5012\u8BA1\u65F6 ${pilot.deathCountdown}`);
+    labels.push(`${pilotName(pilot.name)}\u7684\u590D\u6D3B\u70B9 \xB7 \u5012\u8BA1\u65F6 ${pilot.deathCountdown}\u3002\u590D\u6D3B\u65F6\u751F\u547D\u3001\u80FD\u91CF\u5747\u4E3A 4/4\uFF0C\u7A7A\u624B\u5F00\u59CB\u56DE\u5408\u3002`);
     const seat = Number(pilot.id.slice(1));
     parts.push(`<svg class="spawn-marker" data-respawn-seat="${seat}" viewBox="0 0 68 64" aria-hidden="true" style="--seat:${colors[pilot.id]}">
       <path d="M4 20v-6l9-6h8m26 0h8l9 6v6m0 16v7l-9 6h-8m-26 0h-8l-9-6v-7" fill="none" stroke="#102436" stroke-width="6"/>
@@ -5148,6 +5258,19 @@ function pilotStatuses(state2, id2, terrainNames) {
 }
 
 // src/skill-targets.ts
+function remoteStepOptions(state2) {
+  const options = /* @__PURE__ */ new Map();
+  const pending2 = state2.pending;
+  if (pending2?.kind !== "remoteMove") return options;
+  const target = state2.players[pending2.data.targetId];
+  const origin = target && target.energy > 0 && state2.board.hexes[target.position];
+  if (!origin) return options;
+  for (const id2 of adjacentHexIds(origin)) {
+    const hex = state2.board.hexes[id2];
+    if (hex) options.set(id2, hex.terrain === "blackHoleCore" ? "coreImpact" : "move");
+  }
+  return options;
+}
 function skillTargets(state2) {
   const pending2 = state2.pending;
   if (!pending2 || !["hackWindow", "droneDodge", "beamDodge"].includes(pending2.kind)) return;
@@ -5247,7 +5370,7 @@ var terrainLabels = {
   ruin: "\u8FDC\u53E4\u9057\u8FF9",
   station: "\u7A7A\u95F4\u7AD9",
   orbital: "\u8F68\u9053\u4E2D\u7EE7\u5668",
-  blackHole: "\u9ED1\u6D1E\u533A",
+  blackHole: "\u9ED1\u6D1E\u8FB9\u7F18\u683C",
   blackHoleCore: "\u9ED1\u6D1E\u6838\u5FC3"
 };
 var phaseLabels = {
@@ -5297,7 +5420,7 @@ var orbitalJumpMode = false;
 var recycleMode = false;
 var lastError = "";
 var computerCaption = "";
-var lastEvents = [{ type: "ready", message: "\u7535\u8111\u5BF9\u6218\u5F00\u59CB\u3002\u4F60\u662F\u9A7E\u9A76\u5458 01\u3002" }];
+var lastEvents = [{ type: "ready", message: `\u7535\u8111\u5BF9\u6218\u5F00\u59CB\u3002\u4F60\u662F${pilotName(state.players[humanSeat].name)}\u3002` }];
 var savedLocal;
 var effectCursor;
 var online = new OnlineRoom((changed) => {
@@ -5384,8 +5507,24 @@ function myTurn() {
 function viewerSeat() {
   return online.view?.seat ?? (practice ? humanSeat : void 0);
 }
+function handViewer() {
+  const seat = viewerSeat();
+  if (seat) return seat;
+  const pending2 = state.pending;
+  if (pending2?.kind === "hackWindow") {
+    const order = state.turnOrder;
+    const last = pending2.data.hackChain?.at(-1);
+    const start = last ? order.indexOf(last) + 1 : order.indexOf(pending2.actorId);
+    const passed = pending2.data.passed;
+    for (let step = 0; step < order.length; step++) {
+      const id2 = order[(start + step) % order.length];
+      if (!state.players[id2].eliminated && !passed.includes(id2)) return id2;
+    }
+  }
+  return pending2?.actorId ?? state.activePlayerId;
+}
 function equipmentViewer() {
-  return viewerSeat() ?? state.pending?.actorId ?? state.activePlayerId;
+  return handViewer();
 }
 function visibleEquipment(pilot) {
   return pilot.id === equipmentViewer() ? pilot.equipment : pilot.equipment.filter((item) => item.revealed);
@@ -5434,34 +5573,22 @@ var tetherAnchorPilot = (id2) => id2 !== state.pending?.data.targetId && !state.
 var hasEquipment2 = (p, cardId) => p.equipment.some((instance) => instance.cardId === cardId);
 var specialTargetCards = /* @__PURE__ */ new Set(["shoot", "enhancedShoot", "signalInterference", "voidPhase", "breacherMissile", "plunder", "energyDrain", "magneticTether", "remoteControl", "standoff"]);
 var hexTargetCards = /* @__PURE__ */ new Set(["droneSwarm"]);
-function reachableMoveHexes(startHexId, energy) {
-  const reachable = new Set(passablePathDistances(state.board, startHexId, energy).keys());
-  reachable.delete(startHexId);
-  return reachable;
-}
-function movementPath(startHexId, destinationHexId, energy) {
-  if (startHexId === destinationHexId) return [];
-  const parent = /* @__PURE__ */ new Map([[startHexId, void 0]]);
-  const distance = /* @__PURE__ */ new Map([[startHexId, 0]]);
-  const queue = [startHexId];
-  for (let index = 0; index < queue.length; index++) {
-    const current = queue[index];
-    const cost = distance.get(current);
-    if (cost === energy) continue;
-    for (const nextId of adjacentHexIds(getHex(state.board, current))) {
-      const next = state.board.hexes[nextId];
-      if (!next || next.terrain === "blackHoleCore" || parent.has(nextId)) continue;
-      parent.set(nextId, current);
-      distance.set(nextId, cost + 1);
-      if (nextId === destinationHexId) {
-        const path = [];
-        for (let cursor = nextId; cursor && cursor !== startHexId; cursor = parent.get(cursor)) path.unshift(cursor);
-        return path;
+function movementRoutes(start, energy) {
+  const routes = /* @__PURE__ */ new Map();
+  let frontier = [start];
+  for (let step = 1; step <= energy && frontier.length; step++) {
+    const nextFrontier = [];
+    for (const from of frontier) {
+      for (const to of adjacentHexIds(getHex(state.board, from))) {
+        const hex = state.board.hexes[to];
+        if (!hex || to === start || routes.has(to)) continue;
+        routes.set(to, from);
+        if (hex.terrain !== "blackHoleCore") nextFrontier.push(to);
       }
-      queue.push(nextId);
     }
+    frontier = nextFrontier;
   }
-  return void 0;
+  return routes;
 }
 var lastTargetPaths;
 function targetDistances() {
@@ -5575,10 +5702,14 @@ function pendingPrompt() {
       return `${pilotName(owner.name)}\uFF0C\u9009\u62E9\u8981\u5F03\u7F6E\u7684\u624B\u724C\u3002`;
     case "handLimitDiscard":
       return `${pilotName(owner.name)}\uFF0C\u9009\u62E9\u8D85\u51FA\u624B\u724C\u4E0A\u9650\u7684\u724C\u5E76\u5F03\u7F6E\u3002`;
+    case "equipmentOverflow":
+      return canControl(owner.id) ? `\u53D7\u4F24\u540E\u53EA\u5269 ${equipmentLimit(owner)} \u4E2A\u88C5\u5907\u69FD\u3002\u8BF7\u9009\u62E9\u8981\u5F03\u7F6E\u7684\u5DF2\u5B89\u88C5\u88C5\u5907\u3002` : `\u7B49\u5F85${pilotName(owner.name)}\u5B8C\u6210\u54CD\u5E94\u3002`;
     case "remoteFollowup":
       return `${pilotName(owner.name)}\u53EF\u5BF9\u521A\u521A\u53D7\u4F24\u7684${pilotName(state.players[pending2.data.targetId].name)}\u8FFD\u52A0\u300C\u9065\u63A7\u300D\u3002`;
-    case "remoteMove":
-      return `${pilotName(owner.name)}\uFF0C\u9009\u62E9\u76EE\u6807\u4E0B\u4E00\u6B65\u8981\u79FB\u52A8\u5230\u7684\u76F8\u90BB\u683C\u3002`;
+    case "remoteMove": {
+      const target = state.players[pending2.data.targetId];
+      return `${pilotName(owner.name)}\uFF0C\u9009\u62E9\u76F8\u90BB\u683C\u63A8\u52A8${pilotName(target.name)}\u3002\u76EE\u6807\u5269\u4F59 ${target.energy} \u80FD\u91CF\u3002`;
+    }
     case "tetherAnchor":
       return `${pilotName(owner.name)}\uFF0C\u4E3A\u78C1\u529B\u94FE\u9009\u62E9\u951A\u70B9\u3002`;
     case "harvestPick":
@@ -5686,13 +5817,13 @@ function printedFace(instance, cost, responseLabel = "") {
     ${responseLabel ? `<span class="face-response">${responseLabel}</span>` : ""}
   </span>`;
 }
-function cardButton(instance, owner, pending2 = false) {
+function cardButton(instance, owner, pending2 = false, disabled = false, harvest = false) {
   const definition = card(instance.cardId);
   const isSelected = instance.instanceId === selectedCardId || selectedDiscardIds.has(instance.instanceId);
   const response = state.pending;
   let cost = currentCardCost(instance, owner);
   let responseLabel = "";
-  if (response?.actorId === owner.id) {
+  if (pending2 && response?.actorId === owner.id) {
     if (response.kind === "damageResponse" || response.kind === "droneDodge") {
       cost = 0;
       responseLabel = instance.cardId === "shoot" ? "\u53EF\u5F53\u95EA\u907F" : "";
@@ -5701,7 +5832,7 @@ function cardButton(instance, owner, pending2 = false) {
       responseLabel = instance.cardId === "dodge" ? "\u53EF\u5F53\u5C04\u51FB" : "";
     }
   }
-  return `<button type="button" class="card ${definition.deck} ${isSelected ? "selected" : ""}" data-card="${instance.instanceId}" data-face="${instance.cardId}" data-owner="${owner.id}" aria-pressed="${isSelected}" ${pending2 ? 'data-pending-card="true"' : ""}>
+  return `<button type="button" class="card ${definition.deck} ${isSelected ? "selected" : ""}" ${harvest ? "data-harvest-pick" : "data-card"}="${instance.instanceId}" data-face="${instance.cardId}" data-owner="${owner.id}" aria-pressed="${isSelected}" ${pending2 ? 'data-pending-card="true"' : ""} ${disabled ? "disabled" : ""}>
     ${printedFace(instance, cost, responseLabel)}
   </button>`;
 }
@@ -5765,24 +5896,19 @@ function inspectEquipment(button) {
   dialog2.showModal();
   scheduleComputer();
 }
-function isRemoteStep(hexId) {
-  const pending2 = state.pending;
-  if (pending2?.kind !== "remoteMove" || !canControl(pending2.actorId)) return false;
-  const target = state.players[pending2.data.targetId];
-  return !!target && hexDistance(getHex(state.board, target.position), getHex(state.board, hexId)) === 1;
-}
-function mapCell(hexId, moveRange, targetRange, effectRange, beamRange, skill, recovery) {
+function mapCell(hexId, moveRoutes, targetRange, effectRange, beamRange, skill, recovery, remoteStep) {
   const hex = getHex(state.board, hexId);
   const point = mapHexToImagePoint(hex);
   const occupants = playerAt(hexId);
   const hasMarker = occupants.length > 0;
   const selected = hexId === selectedHexId || hexId === selectedSecondHexId;
-  const canMove = moveRange.has(hexId);
+  const canMove = moveRoutes.has(hexId) || remoteStep === "move";
+  const coreImpact = hex.terrain === "blackHoleCore" && (canMove || remoteStep === "coreImpact");
   const isEffect = effectRange.has(hexId);
   const isBeam = beamRange.has(hexId);
   const anchorRange = inTetherAnchorRange(hexId);
   const canTarget = targetRange.has(hexId) || anchorRange;
-  const isPendingTarget = isRemoteStep(hexId) || anchorRange && (isTetherAnchorTerrain(hex.terrain) || occupants.some(tetherAnchorPilot));
+  const isPendingTarget = !!remoteStep || anchorRange && (isTetherAnchorTerrain(hex.terrain) || occupants.some(tetherAnchorPilot));
   const affected = occupants.filter((id2) => skill?.targetIds.includes(id2));
   const markers = occupants.map((id2) => {
     const seat = Number(id2.slice(1));
@@ -5790,8 +5916,10 @@ function mapCell(hexId, moveRange, targetRange, effectRange, beamRange, skill, r
   }).join("");
   const aimPoint = skill?.centreHex === hexId || skill?.endpoints?.includes(hexId);
   const marker = recoveryMarker(recovery.get(hexId), playerColors);
-  const title = [hexId, terrainLabels[hex.terrain], marker.label, ...occupants.map((id2) => (affected.includes(id2) ? "\u4F5C\u7528\u5BF9\u8C61 " : "") + pilotName(state.players[id2].name) + (id2 === state.artifactCarrierId ? "\uFF08\u643A\u5E26\u795E\u5668\uFF09" : ""))].filter(Boolean).join(" \xB7 ");
-  return `<button class="hex ${hasMarker ? "occupied" : ""} ${selected ? "selected-hex" : ""} ${canMove ? "move-range" : ""} ${canTarget ? "attack-range" : ""} ${isEffect ? "effect-range" : ""} ${isBeam ? "beam-range" : ""} ${isPendingTarget ? "candidate" : ""} ${affected.length ? "skill-target-cell" : ""} ${aimPoint ? "skill-aim" : ""}" data-hex="${hexId}" title="${escaping(title)}" aria-label="${escaping(title)}" style="left:${point.x / MAP_IMAGE.width * 100}%;top:${point.y / MAP_IMAGE.height * 100}%">${marker.art}${markers ? `<span class="fleet fleet-${occupants.length}">${markers}</span>` : ""}</button>`;
+  const coreHint = hex.terrain === "blackHoleCore" ? "\u649E\u51FB\u6838\u5FC3\u4F1A\u7ED3\u7B97 2 \u70B9\u5730\u5F62\u4F24\u5BB3\u3001\u6E05\u7A7A\u80FD\u91CF\uFF0C\u5E76\u5F39\u56DE\u8FDB\u5165\u524D\u7684\u683C\u5B50" : "";
+  const pushHint = remoteStep === "move" ? "\u53EF\u5C06\u76EE\u6807\u63A8\u81F3\u6B64\u683C" : "";
+  const title = [hexId, terrainLabels[hex.terrain], coreHint, pushHint, marker.label, ...occupants.map((id2) => (affected.includes(id2) ? "\u4F5C\u7528\u5BF9\u8C61 " : "") + pilotName(state.players[id2].name) + (id2 === state.artifactCarrierId ? "\uFF08\u643A\u5E26\u795E\u5668\uFF09" : ""))].filter(Boolean).join(" \xB7 ");
+  return `<button class="hex ${hasMarker ? "occupied" : ""} ${selected ? "selected-hex" : ""} ${canMove && !coreImpact ? "move-range" : ""} ${coreImpact ? "core-impact" : ""} ${canTarget ? "attack-range" : ""} ${isEffect ? "effect-range" : ""} ${isBeam ? "beam-range" : ""} ${isPendingTarget ? "candidate" : ""} ${affected.length ? "skill-target-cell" : ""} ${aimPoint ? "skill-aim" : ""}" data-hex="${hexId}" title="${escaping(title)}" aria-label="${escaping(title)}" style="left:${point.x / MAP_IMAGE.width * 100}%;top:${point.y / MAP_IMAGE.height * 100}%">${marker.art}${markers ? `<span class="fleet fleet-${occupants.length}">${markers}</span>` : ""}</button>`;
 }
 function counterPilotName(id2) {
   return escaping(pilotName(state.players[id2].name)) + (id2 === viewerSeat() ? "\uFF08\u4F60\uFF09" : "");
@@ -5806,10 +5934,14 @@ function counterTargetSummary(skill) {
     ${detail ? `<small>${escaping(detail)}</small>` : ""}
   </div>`;
 }
-function pendingCardChoices() {
+function pendingCardChoices(owner) {
   const pending2 = state.pending;
-  if (!pending2 || pending2.kind === "hackWindow") return void 0;
-  const owner = state.players[pending2.actorId];
+  if (!pending2 || waitingForDecision() || !canControl(owner.id)) return void 0;
+  if (pending2.kind === "hackWindow") {
+    if (owner.eliminated || pending2.data.passed.includes(owner.id)) return void 0;
+    return owner.hand.filter((c) => c.cardId === "hack");
+  }
+  if (owner.id !== pending2.actorId) return void 0;
   if (pending2.kind === "remoteFollowup") return owner.hand.filter((c) => c.cardId === "remoteControl");
   if (pending2.kind === "rescue") return owner.hand.filter((c) => c.cardId === "repair");
   const recoilThruster = hasEquipment2(owner, "recoilThruster");
@@ -5818,7 +5950,6 @@ function pendingCardChoices() {
     const enoughDodges = !defendingEnhancedShoot() || owner.hand.filter(asDodge).length >= 2;
     return owner.hand.filter((c) => c.cardId === "enhancedDodge" || enoughDodges && asDodge(c));
   }
-  if (pending2.kind === "harvestPick") return pending2.data.revealed;
   if (pending2.kind === "beamDodge" || pending2.kind === "standoffShoot") {
     return owner.hand.filter((instance) => instance.cardId === "shoot" || instance.cardId === "dodge" && recoilThruster);
   }
@@ -5834,6 +5965,7 @@ function pendingPanel(skill) {
     damageResponse: "\u54CD\u5E94\u5C04\u51FB",
     harvestPick: cardName("harvestDay"),
     tetherAnchor: cardName("magneticTether"),
+    tetherBreaks: "\u78C1\u529B\u94FE\u65AD\u88C2",
     remoteFollowup: "\u8FFD\u52A0\u9065\u63A7",
     remoteMove: cardName("remoteControl"),
     droneDodge: cardName("droneSwarm"),
@@ -5843,7 +5975,8 @@ function pendingPanel(skill) {
     focusedArcFollowup: cardName("focusedArcEmitter"),
     enhancedDodgePenalty: "\u5F3A\u5316\u95EA\u907F \xB7 \u5F03\u724C",
     handLimitDiscard: "\u624B\u724C\u4E0A\u9650",
-    rescue: "\u6FD2\u6B7B\u6551\u63F4"
+    rescue: "\u6FD2\u6B7B\u6551\u63F4",
+    equipmentOverflow: "\u88C5\u5907\u5BB9\u91CF"
   };
   const title = `${pendingLabels[pending2.kind]} \xB7 ${pilotName(owner.name)}`;
   if (pending2.kind === "rescue") {
@@ -5854,8 +5987,27 @@ function pendingPanel(skill) {
       <h3>${escaping(pilotName(target.name))} \xB7 \u751F\u547D ${target.hp}</h3><p>\u8FD8\u9700\u6062\u590D ${1 - target.hp} \u70B9\u751F\u547D\u624D\u80FD\u8131\u79BB\u6FD2\u6B7B\u3002</p>
       <p>${escaping(instruction)}</p>${control ? '<button class="subtle" data-accept-pending>\u653E\u5F03\u6551\u63F4</button>' : ""}</section>`;
   }
+  if (pending2.kind === "harvestPick") {
+    const canPick = canControl(owner.id) && !online.busy;
+    const revealed = pending2.data.revealed;
+    return `<section class="pending"><h3>${escaping(title)}</h3><p>${canPick ? "\u9009\u62E9\u4E00\u5F20\u516C\u5F00\u7684\u57FA\u7840\u724C\u52A0\u5165\u624B\u724C\u3002" : `\u7B49\u5F85${escaping(pilotName(owner.name))}\u9009\u62E9\u8865\u7ED9\u3002`}</p>
+      <fieldset class="hand harvest-offer" aria-label="\u4E30\u6536\u65E5\u516C\u5F00\u8865\u7ED9">${revealed.map((c) => cardButton(c, owner, canPick, !canPick, true)).join("")}</fieldset></section>`;
+  }
   if (pending2.kind !== "hackWindow" && !canControl(owner.id)) {
     return `<section class="pending"><h3>${escaping(title)}</h3><p>\u7B49\u5F85${escaping(pilotName(owner.name))}\u54CD\u5E94\u3002</p></section>`;
+  }
+  if (pending2.kind === "equipmentOverflow") {
+    const required = Number(pending2.data.required);
+    const selected = owner.equipment.filter((item) => selectedDiscardIds.has(item.instanceId)).length;
+    const options = owner.equipment.map((item) => {
+      const checked = selectedDiscardIds.has(item.instanceId);
+      return `<label><input type="checkbox" data-discard-equipment value="${escaping(item.instanceId)}" ${checked ? "checked" : ""} ${!checked && selected >= required ? "disabled" : ""}>
+        <span><strong>${escaping(cardName(item.cardId))}</strong><small>${escaping(cardText(item.cardId))}</small></span></label>`;
+    }).join("");
+    return `<section class="pending discard-window" data-equipment-overflow><h3>${escaping(pilotName(owner.name))} \xB7 \u9009\u62E9\u8981\u5F03\u7F6E\u7684\u88C5\u5907</h3>
+      <fieldset class="overflow-options" ${online.busy ? "disabled" : ""}><legend>\u8239\u4E0A\u6709 ${owner.equipment.length} \u4EF6\u88C5\u5907\uFF0C\u5269\u4F59 ${equipmentLimit(owner)} \u4E2A\u88C5\u5907\u69FD\u3002</legend>${options}</fieldset>
+      <span class="discard-count" aria-live="polite">\u5DF2\u9009 <strong>${selected} / ${required}</strong> \u4EF6</span>
+      <button type="button" data-confirm-equipment-discard ${selected === required && !online.busy ? "" : "disabled"}>\u786E\u8BA4\u5F03\u7F6E</button></section>`;
   }
   if (pending2.kind === "remoteFollowup") {
     return `<section class="pending response-window"><h3>\u8FFD\u52A0\u9065\u63A7</h3><p>${escaping(pendingPrompt())}</p><button class="subtle" data-accept-pending>\u653E\u5F03\u8FFD\u52A0</button></section>`;
@@ -5894,12 +6046,11 @@ function pendingPanel(skill) {
       <p class="hack-footer">${latest ? "\u6240\u6709\u5B58\u6D3B\u73A9\u5BB6\u653E\u5F03\u540E\uFF0C\u4ECE\u6700\u540E\u6253\u51FA\u7684\u9ED1\u5BA2\u653B\u51FB\u5F00\u59CB\u7ED3\u7B97\u3002" : "\u6240\u6709\u5B58\u6D3B\u73A9\u5BB6\u653E\u5F03\u540E\uFF0C\u539F\u6280\u80FD\u751F\u6548\u3002"}</p>
     </section>`;
   }
-  if (pending2.kind === "remoteMove") return `<section class="pending"><h3>${escaping(title)}</h3><p>\u70B9\u51FB\u76EE\u6807\u65C1\u8FB9\u7684\u4E00\u683C\uFF0C\u8BA9\u76EE\u6807\u5411\u8BE5\u683C\u5F3A\u5236\u79FB\u52A8\u4E00\u6B65\u3002</p></section>`;
+  if (pending2.kind === "remoteMove") return `<section class="pending"><h3>${escaping(title)}</h3><p>\u6BCF\u6B65\u6D88\u8017\u76EE\u6807 1 \u80FD\u91CF\uFF0C\u8017\u5C3D\u5373\u7ED3\u675F\u3002\u9ED1\u6D1E\u8FB9\u7F18\u683C\u53EF\u6B63\u5E38\u8FDB\u5165\u3002\u649E\u5230\u6838\u5FC3\u4F1A\u7ED3\u7B97 2 \u70B9\u5730\u5F62\u4F24\u5BB3\u3001\u6E05\u7A7A\u80FD\u91CF\uFF0C\u5E76\u5F39\u56DE\u8FDB\u5165\u524D\u7684\u683C\u5B50\u3002</p></section>`;
   if (pending2.kind === "tetherAnchor") {
     const target = state.players[pending2.data.targetId];
     return `<section class="pending"><h3>\u4E3A${escaping(pilotName(target.name))}\u9009\u62E9\u78C1\u529B\u94FE\u951A\u70B9</h3><p>\u4ECE\u8FD9\u8258\u8239\u5468\u56F4 5 \u683C\u5185\u9009\u62E9\u951A\u70B9\u3002\u70B9\u51FB\u9AD8\u4EAE\u7684\u7EA2\u8272\u6216\u7D2B\u8272\u661F\u7403\u3001\u7EFF\u8272\u7A7A\u95F4\u7AD9\uFF0C\u6216\u70B9\u51FB\u53E6\u4E00\u540D\u9AD8\u4EAE\u9A7E\u9A76\u5458\u7684\u540D\u5B57\u3002</p></section>`;
   }
-  if (pending2.kind === "harvestPick") return `<section class="pending"><h3>${escaping(title)}</h3><p>\u4ECE\u4E0B\u65B9\u4EAE\u51FA\u7684\u57FA\u7840\u724C\u4E2D\u9009\u62E9\u4E00\u5F20\u52A0\u5165\u624B\u724C\u3002</p></section>`;
   if (pending2.kind === "enhancedDodgePenalty") {
     const required = Math.min(2, owner.hand.filter((instance) => instance.cardId !== "artifact").length);
     return `<section class="pending discard-window"><span class="pending-kicker">\u9700\u8981\u5F03\u724C</span><h3>${escaping(title)}</h3><p>\u5F3A\u5316\u95EA\u907F\u5DF2\u62B5\u6D88\u6B64\u6B21\u653B\u51FB\u3002${escaping(pilotName(owner.name))}\u987B\u5F03\u7F6E ${required} \u5F20\u624B\u724C\uFF0C\u795E\u5668\u4E0D\u80FD\u5F03\u7F6E\u3002</p><div class="discard-count">\u5DF2\u9009 <strong>${selectedDiscardIds.size} / ${required}</strong></div><button data-confirm-penalty="true" ${selectedDiscardIds.size === required ? "" : "disabled"}>\u786E\u8BA4\u5F03\u724C</button></section>`;
@@ -5967,7 +6118,7 @@ function actionPanel() {
   const room = online.view;
   const countdown = current.eliminated && state.phase === "draw" ? current.deathCountdown : null;
   const beginLabel = countdown === null ? "\u5F00\u59CB\u56DE\u5408" : countdown === 1 ? "\u590D\u6D3B\u5E76\u5F00\u59CB\u56DE\u5408" : "\u7ED3\u7B97\u590D\u6D3B\u5012\u8BA1\u65F6";
-  const countdownHint = countdown === null ? void 0 : countdown === 1 ? "\u5012\u8BA1\u65F6\u5373\u5C06\u5F52\u96F6\u3002\u9A7E\u9A76\u5458\u5C06\u5728\u51FA\u751F\u70B9\u6062\u590D 4 \u751F\u547D\u548C 4 \u80FD\u91CF\uFF0C\u7136\u540E\u6B63\u5E38\u5F00\u59CB\u56DE\u5408\u3002" : `\u672C\u6B21\u8F6E\u5230${pilotName(current.name)}\u65F6\uFF0C\u590D\u6D3B\u5012\u8BA1\u65F6\u4ECE ${countdown} \u51CF\u81F3 ${countdown - 1}\uFF0C\u968F\u540E\u8F6E\u5230\u4E0B\u4E00\u4F4D\u9A7E\u9A76\u5458\u3002`;
+  const countdownHint = countdown === null ? void 0 : countdown === 1 ? "\u5C06\u5728\u51FA\u751F\u70B9\u4EE5 4/4 \u751F\u547D\u30014/4 \u80FD\u91CF\u548C\u7A7A\u624B\u724C\u590D\u6D3B\uFF0C\u968F\u540E\u6309\u672C\u56DE\u5408\u89C4\u5219\u6478\u724C\u3002" : `\u672C\u6B21\u8F6E\u5230${pilotName(current.name)}\u65F6\uFF0C\u590D\u6D3B\u5012\u8BA1\u65F6\u4ECE ${countdown} \u51CF\u81F3 ${countdown - 1}\uFF0C\u968F\u540E\u8F6E\u5230\u4E0B\u4E00\u4F4D\u9A7E\u9A76\u5458\u3002`;
   const waitingFor = waitingForDecision();
   const phaseLabel = state.pending || waitingFor ? "\u7B49\u5F85\u54CD\u5E94" : countdown !== null ? "\u590D\u6D3B\u5012\u8BA1\u65F6" : phaseLabels[state.phase];
   const turnHeading = `<div class="turn-line"><span class="round-stamp"><b>${String(state.round).padStart(2, "0")}</b>\u8F6E\u6B21</span><div><span class="phase-label">${phaseLabel}</span><strong>${escaping(pilotName(current.name))}</strong></div></div>`;
@@ -6009,7 +6160,7 @@ function actionPanel() {
     } else if (terrain === "station") {
       buttons = '<button data-terrain="heal">\u6062\u590D 1 \u70B9\u751F\u547D</button><button data-terrain="extraDraw">\u6478\u4E00\u5F20\u724C</button>';
     } else if (terrain === "blackHole") {
-      buttons = '<button data-terrain="resolve">\u63B7\u9AB0\u7ED3\u7B97\u9ED1\u6D1E\u533A</button>';
+      buttons = '<button data-terrain="resolve">\u63B7\u9AB0\u7ED3\u7B97\u9ED1\u6D1E\u8FB9\u7F18\u683C</button>';
     }
     terrainControls = `<div class="terrain-actions">${buttons}</div>`;
   }
@@ -6023,15 +6174,15 @@ function actionPanel() {
       ${state.phase === "draw" && !state.pending ? `<button data-command="begin">${beginLabel}</button>` : ""}
       ${state.phase === "action" && !state.pending ? `<button data-command="end">\u7ED3\u675F\u56DE\u5408</button>${canEscape ? '<button data-command="leave">\u643A\u5E26\u795E\u5668\u64A4\u79BB</button>' : ""}${terrain === "orbital" ? `<button data-command="orbital">${orbitalJumpMode ? "\u9009\u62E9\u76EE\u6807\u4E2D\u7EE7\u5668" : "\u8F68\u9053\u8DF3\u8DC3"}</button>` : ""}` : ""}
       ${state.phase === "action" && !state.pending && hasEquipment2(current, "resourceRecycler") && !current.resourceRecyclerUsed && !recycleMode ? '<button data-command="recycle">\u8D44\u6E90\u56DE\u6536\u5668</button>' : ""}
-      ${state.phase === "action" && current.damagePoints >= 4 ? '<button data-upgrade="maxHp">\u6D88\u8017 4 \u4F24\u5BB3\u70B9\uFF1A\u751F\u547D\u4E0A\u9650 +1</button><button data-upgrade="maxEnergy">\u6D88\u8017 4 \u4F24\u5BB3\u70B9\uFF1A\u80FD\u91CF\u4E0A\u9650 +1</button>' : ""}
+      ${state.phase === "action" && !state.pending && current.damagePoints >= 4 ? '<button data-upgrade="maxHp">\u6D88\u8017 4 \u4F24\u5BB3\u70B9\uFF1A\u751F\u547D\u4E0A\u9650 +1</button><button data-upgrade="maxEnergy">\u6D88\u8017 4 \u4F24\u5BB3\u70B9\uFF1A\u80FD\u91CF\u4E0A\u9650 +1</button>' : ""}
     </div>
     ${terrainControls}
     ${recyclerControls}
   </section>`;
 }
-function rangeLegend(selected, skill) {
+function rangeLegend(selected, skill, remoteSteps, moveRoutes) {
   const key = (tone, label) => `<span class="range-key"><i class="key-${tone}"></i>${label}</span>`;
-  if (state.pending?.kind === "remoteMove" && canControl(state.pending.actorId)) return key("move", "\u53EF\u63A8\u52A8\u4E00\u683C");
+  if (remoteSteps.size) return key("move", "\u53EF\u63A8\u52A8\u4E00\u683C") + (remoteSteps.has(BLACK_HOLE_CORE_HEX) ? key("impact", "\u649E\u51FB\u6838\u5FC3") : "");
   if (state.pending?.kind === "tetherAnchor" && canControl(state.pending.actorId)) return key("cast", "\u951A\u70B9\u8303\u56F4 5 \u683C") + key("move", "\u53EF\u9009\u951A\u70B9");
   const id2 = selected?.cardId ?? skill?.cardId;
   if (id2 === "droneSwarm") return (selected ? key("cast", `\u9009\u4E2D\u5FC3 ${targetedCardRange(selected)} \u683C`) : "") + key("area", `\u7206\u533A\u534A\u5F84 ${card(id2).areaRadius} \u683C`);
@@ -6041,7 +6192,8 @@ function rangeLegend(selected, skill) {
   if (selected && hasPlayerCastRange(selected)) return key("cast", `${card(selected.cardId).category === "skill" ? "\u6280\u80FD\u5C04\u7A0B" : "\u653B\u51FB\u5C04\u7A0B"} ${targetedCardRange(selected)} \u683C`);
   if (selected && selectedKind(selected) === "player") return key("cast", "\u53EF\u9009\u76EE\u6807");
   if (selected || state.pending || state.phase !== "action" || !myTurn()) return "";
-  return key("move", "\u79FB\u52A8\u8303\u56F4");
+  if (orbitalJumpMode) return key("move", "\u53EF\u8DC3\u8FC1\u4E2D\u7EE7\u5668");
+  return key("move", "\u79FB\u52A8\u8303\u56F4") + (moveRoutes.has(BLACK_HOLE_CORE_HEX) ? key("impact", "\u649E\u51FB\u6838\u5FC3") : "");
 }
 var copyRecordButton = '<button type="button" class="new-game" data-copy-record>\u590D\u5236\u5BF9\u5C40\u8BB0\u5F55</button>';
 var downloadRecordButton = '<button type="button" class="new-game" data-download-record>\u4E0B\u8F7D JSON</button>';
@@ -6108,26 +6260,31 @@ function render() {
     return;
   }
   const current = actor();
-  const pendingOwner = state.pending && state.pending.kind !== "hackWindow" ? state.players[state.pending.actorId] : void 0;
   const selected = selectedCard();
   const isActionPreview = myTurn() && state.phase === "action" && !state.pending;
   const preview = isActionPreview ? selected : void 0;
   const skill = preview?.cardId === "harvestDay" ? { cardId: preview.cardId, casterId: current.id, targetIds: playerIds.filter((id2) => !state.players[id2].eliminated), areaHexes: [] } : skillTargets(state);
-  const moveRange = isActionPreview && !selected ? reachableMoveHexes(current.position, current.energy) : /* @__PURE__ */ new Set();
+  const moveRoutes = isActionPreview && !selected && current.energy > 0 ? orbitalJumpMode ? new Map((getHex(state.board, current.position).orbitalLinks ?? []).map((id2) => [id2, current.position])) : movementRoutes(current.position, current.energy) : /* @__PURE__ */ new Map();
   const playerTargets = isActionPreview ? legalPlayerTargetIds(selected) : /* @__PURE__ */ new Set();
   const targetRange = isActionPreview && selected && hasPlayerCastRange(selected) ? reachableTargetHexes(targetedCardRange(selected)) : isActionPreview && selectedKind(selected) === "player" ? new Set([...playerTargets].map((id2) => state.players[id2].position)) : isActionPreview ? legalTargetHexes(selected) : /* @__PURE__ */ new Set();
   const effectRange = isActionPreview ? selectedEffectHexes(selected) : new Set(skill?.centreHex ? skill.areaHexes : []);
   const beamRange = isActionPreview ? selectedBeamHexes(selected) : new Set(skill?.endpoints ? skill.areaHexes : []);
   const recovery = recoveryTiles(state);
-  const pendingChoices = pendingCardChoices();
+  const remoteSteps = state.pending && canControl(state.pending.actorId) ? remoteStepOptions(state) : /* @__PURE__ */ new Map();
   const room = online.view;
-  const seat = viewerSeat();
-  const showPendingChoices = pendingOwner !== void 0 && pendingChoices !== void 0 && canControl(pendingOwner.id);
-  const handOwner = seat ? state.players[seat] : showPendingChoices ? pendingOwner : current;
-  const displayedHand = showPendingChoices ? pendingChoices : state.pending && !seat ? [] : handOwner.hand;
-  const waitingHand = seat && (online.busy || !state.pending && (!myTurn() || state.phase === "draw") || state.pending && !showPendingChoices);
-  const handTitle = showPendingChoices && state.pending?.kind === "harvestPick" ? "\u4E30\u6536\u65E5 \xB7 \u53EF\u9009\u8865\u7ED9" : showPendingChoices ? `${escaping(pilotName(handOwner.name))}\u53EF\u7528\u7684\u54CD\u5E94\u724C` : state.pending && !seat ? "\u5F53\u524D\u65E0\u9700\u9009\u62E9\u624B\u724C" : `${escaping(pilotName(handOwner.name))}\u7684\u624B\u724C`;
-  const handView = [room?.code, room?.matchNumber, handOwner.id, showPendingChoices ? state.pending.kind : "hand"].join("/");
+  const handOwner = state.players[handViewer()];
+  const allowed = pendingCardChoices(handOwner);
+  const responseIds = new Set(allowed?.map((c) => c.instanceId));
+  const waitingHand = online.busy || !!waitingForDecision() || (state.pending ? !allowed : !myTurn() || state.phase === "draw");
+  const handView = [room?.code, room?.matchNumber, handOwner.id].join("/");
+  const selectionFull = selectedDiscardIds.size >= selectionLimit(handOwner);
+  const handCards = handOwner.hand.map((instance) => {
+    const atLimit = selectionFull && !selectedDiscardIds.has(instance.instanceId);
+    const singleDefence = defendingEnhancedShoot() && instance.cardId === "enhancedDodge";
+    const response = responseIds.has(instance.instanceId) && (!atLimit || singleDefence);
+    const disabled = waitingHand || (state.pending ? !response : isDiscardContext() && (instance.cardId === "artifact" || atLimit));
+    return cardButton(instance, handOwner, response && !disabled, disabled);
+  }).join("");
   const previousHand = app.querySelector(".hand-options");
   const handScroll = previousHand?.dataset.view === handView ? previousHand.scrollTop : 0;
   const eventLines = [...lastEvents].reverse().map((entry) => `<li>${escaping(msg(entry.message))}</li>`).join("");
@@ -6135,20 +6292,20 @@ function render() {
   const recordControls = room ? copyRecordButton + downloadRecordButton + (room.matchNumber > 1 ? previousRecordButton : "") : practice ? copyRecordButton : "";
   app.innerHTML = `<div class="app-shell">
     <header class="topbar"><div class="brand">${orbitMark}<div class="wordmark"><h1>\u9ED1\u6D1E\u795E\u5668</h1><span lang="en">BLACK HOLE ARTIFACT</span></div></div>
-      <span class="eyebrow">${room ? `\u623F\u95F4 <b data-room-code>${escaping(room.code)}</b> \xB7 <span data-room-match>\u7B2C ${room.matchNumber ?? 1} \u5C40</span> \xB7 ${escaping(pilotName(handOwner.name))} \xB7 ${room.occupied.length}/4` : practice ? "\u672C\u5730\u7535\u8111\u5BF9\u6218 \xB7 \u4F60\u662F\u9A7E\u9A76\u5458 01" : "\u672C\u5730\u540C\u5C4F"}</span><div class="controls">
+      <span class="eyebrow">${room ? `\u623F\u95F4 <b data-room-code>${escaping(room.code)}</b> \xB7 <span data-room-match>\u7B2C ${room.matchNumber ?? 1} \u5C40</span> \xB7 ${escaping(pilotName(handOwner.name))} \xB7 ${room.occupied.length}/4` : practice ? `\u672C\u5730\u7535\u8111\u5BF9\u6218 \xB7 \u4F60\u662F${escaping(pilotName(handOwner.name))}` : "\u672C\u5730\u540C\u5C4F"}</span><div class="controls">
       ${room ? "" : `<button data-switch-mode>${practice ? "\u5207\u6362\u5230\u540C\u5C4F\u5BF9\u6218" : "\u5207\u6362\u5230\u7535\u8111\u5BF9\u6218"}</button>`}
       ${musicControls}
       <button type="button" data-sound-review>\u97F3\u6548\u8BD5\u542C</button>${room ? "<button data-copy-room>\u590D\u5236\u9080\u8BF7\u94FE\u63A5</button>" : ""}${!roomsAvailable ? "" : `<button data-lobby ${online.busy ? "disabled" : ""}>${room ? "\u623F\u95F4\u83DC\u5355" : "\u8054\u673A\u5BF9\u6218"}</button>`}${room ? "" : '<button class="subtle" data-new-game>\u91CD\u65B0\u5F00\u5C40</button>'}</div></header>
     <main class="layout">
       <section class="board-column" aria-label="\u6218\u573A">
-        <div class="board-panel"><div class="board-heading"><h2>${compass}\u6218\u672F\u661F\u56FE</h2>${practice && !room && computerCaption ? `<p class="action-caption" role="status">${escaping(computerCaption)}</p>` : ""}<span class="map-legend">${state.deathDrops.length ? '<span class="wreck-key"><svg viewBox="0 0 96 96" aria-hidden="true"><use href="#wreck-sprite"/></svg>\u6B8B\u9AB8</span>' : ""}${playerIds.some((id2) => state.players[id2].eliminated) ? '<span class="spawn-key">\u2316 \u590D\u6D3B\u70B9</span>' : ""}${rangeLegend(preview, skill)}</span></div>
-          <div class="table"><div class="map-frame"><div class="map" aria-label="\u5BF9\u6218\u5730\u56FE" style="--hex-width:${100 * MAP_IMAGE.columnStep / MAP_IMAGE.width}%;--hex-height:${200 * MAP_IMAGE.hexRadius / MAP_IMAGE.height}%">${tetherOverlay(state)}${Object.keys(state.board.hexes).map((hexId) => mapCell(hexId, moveRange, targetRange, effectRange, beamRange, skill, recovery)).join("")}</div></div>${mapControls}</div>
+        <div class="board-panel"><div class="board-heading"><h2>${compass}\u6218\u672F\u661F\u56FE</h2>${practice && !room && computerCaption ? `<p class="action-caption" role="status">${escaping(computerCaption)}</p>` : ""}<span class="map-legend">${state.deathDrops.length ? '<span class="wreck-key"><svg viewBox="0 0 96 96" aria-hidden="true"><use href="#wreck-sprite"/></svg>\u6B8B\u9AB8</span>' : ""}${playerIds.some((id2) => state.players[id2].eliminated) ? '<span class="spawn-key">\u2316 \u590D\u6D3B\u70B9</span>' : ""}${rangeLegend(preview, skill, remoteSteps, moveRoutes)}</span></div>
+          <div class="table"><div class="map-frame"><div class="map" aria-label="\u5BF9\u6218\u5730\u56FE" style="--hex-width:${100 * MAP_IMAGE.columnStep / MAP_IMAGE.width}%;--hex-height:${200 * MAP_IMAGE.hexRadius / MAP_IMAGE.height}%">${tetherOverlay(state)}${Object.keys(state.board.hexes).map((hexId) => mapCell(hexId, moveRoutes, targetRange, effectRange, beamRange, skill, recovery, remoteSteps.get(hexId))).join("")}</div></div>${mapControls}</div>
         </div>
         <aside class="sidebar pilots"><h2>\u9A7E\u9A76\u5458</h2>${playerIds.map((id2) => playerPanel(id2, skill)).join("")}</aside>
       </section>
       <aside class="control-dock" aria-label="\u5BF9\u5C40\u64CD\u4F5C">
         <div class="decision-dock">${actionPanel()}${pendingPanel(skill)}${selectionTray()}</div>
-        <section class="hand-zone"><div class="hand-heading"><h2>${handTitle}</h2><span><b>${displayedHand.length}</b> \u5F20</span></div><fieldset class="hand hand-options" data-view="${handView}" ${waitingHand ? "disabled" : ""}>${displayedHand.map((instance) => cardButton(instance, handOwner, showPendingChoices)).join("") || `<p class="empty">${state.pending ? "\u5F53\u524D\u6CA1\u6709\u53EF\u9009\u7684\u624B\u724C\u3002" : "\u6682\u65E0\u624B\u724C\u3002"}</p>`}</fieldset></section>
+        <section class="hand-zone"><div class="hand-heading"><h2>${escaping(pilotName(handOwner.name))}\u7684\u624B\u724C</h2><span><b>${handOwner.hand.length}</b> \u5F20</span></div>${allowed?.length === 0 ? '<p class="response-note">\u6CA1\u6709\u53EF\u7528\u4E8E\u672C\u6B21\u54CD\u5E94\u7684\u624B\u724C\u3002</p>' : ""}<fieldset class="hand hand-options" aria-label="${escaping(pilotName(handOwner.name))}\u7684\u624B\u724C" data-view="${handView}" ${waitingHand ? "disabled" : ""}>${handCards || '<p class="empty">\u6682\u65E0\u624B\u724C\u3002</p>'}</fieldset></section>
         <section class="sidebar log"><div class="log-toolbar"><button class="log-toggle" aria-expanded="${logExpanded}" aria-controls="battle-history" data-toggle-log>\u6218\u6597\u65E5\u5FD7 <i aria-hidden="true">${logExpanded ? "\u25BE" : "\u25B4"}</i></button>${recordControls ? `<div class="controls test-controls">${botControls}${recordControls}</div>` : ""}</div>${lastError ? `<p class="error" role="alert">${escaping(msg(lastError))}</p>` : ""}<ol id="battle-history" ${logExpanded ? "" : 'class="latest-only"'}>${eventLines}</ol></section>
       </aside>
     </main>
@@ -6157,7 +6314,7 @@ function render() {
   mapViewport.attach(app.querySelector(".table"));
   refreshArtifactDrainAnchor();
   if (handScroll) app.querySelector(".hand-options").scrollTop = handScroll;
-  wireEvents();
+  wireEvents(remoteSteps, moveRoutes);
 }
 function executeSelected(targetPlayerId, targetHexId, secondTargetHexId) {
   const selected = selectedCard();
@@ -6189,7 +6346,14 @@ function isDiscardContext() {
   if (state.pending) return state.pending.kind === "enhancedDodgePenalty" || state.pending.kind === "handLimitDiscard";
   return recycleMode || state.phase === "terrain" && ["geological", "ruin"].includes(getHex(state.board, actor().position).terrain);
 }
-function wireEvents() {
+function selectionLimit(owner) {
+  if (defendingEnhancedShoot()) return 2;
+  if (state.pending?.kind === "enhancedDodgePenalty") return Math.min(2, owner.hand.filter((c) => c.cardId !== "artifact").length);
+  if (state.pending?.kind === "handLimitDiscard") return Number(state.pending.data.required);
+  if (!state.pending && state.phase === "terrain" && isDiscardContext()) return 3;
+  return Infinity;
+}
+function wireEvents(remoteSteps, moveRoutes) {
   wireRoomInvite(app, online);
   app.querySelector("[data-fill-bots]")?.addEventListener("click", () => void online.fillBots());
   wireMusicControls(app, online.view?.roomMusic && !online.busy ? () => void online.nextMusic() : void 0);
@@ -6256,6 +6420,25 @@ function wireEvents() {
     if (confirm) confirm.disabled = false;
   });
   app.querySelectorAll("[data-inspect-equipment]").forEach((button) => button.onclick = () => inspectEquipment(button));
+  const overflow = app.querySelector("[data-equipment-overflow]");
+  if (overflow && state.pending?.kind === "equipmentOverflow") {
+    const owner = state.players[state.pending.actorId];
+    const required = Number(state.pending.data.required);
+    const options = overflow.querySelectorAll("[data-discard-equipment]");
+    const confirm = overflow.querySelector("[data-confirm-equipment-discard]");
+    const count = overflow.querySelector(".discard-count strong");
+    for (const input of options) input.onchange = () => {
+      if (input.checked) selectedDiscardIds.add(input.value);
+      else selectedDiscardIds.delete(input.value);
+      count.textContent = `${selectedDiscardIds.size} / ${required}`;
+      confirm.disabled = selectedDiscardIds.size !== required;
+      for (const choice of options) choice.disabled = !choice.checked && selectedDiscardIds.size >= required;
+    };
+    confirm.onclick = () => {
+      const ids = owner.equipment.filter((item) => selectedDiscardIds.has(item.instanceId)).map((item) => item.instanceId);
+      if (canControl(owner.id) && !online.busy && ids.length === required) run({ type: "RESPOND", playerId: owner.id, cardInstanceIds: ids });
+    };
+  }
   document.querySelectorAll("[data-select-pilot]").forEach((button) => button.addEventListener("click", () => {
     const id2 = button.dataset.selectPilot;
     const marker = app.querySelector(`.map [data-ship="${id2}"], .map [data-respawn-seat="${id2.slice(1)}"]`);
@@ -6288,7 +6471,7 @@ function wireEvents() {
       return;
     }
     if (state.pending?.kind === "remoteMove") {
-      if (isRemoteStep(hexId)) run({ type: "RESPOND", playerId: state.pending.actorId, targetHexId: hexId });
+      if (!online.busy && remoteSteps.has(hexId)) run({ type: "RESPOND", playerId: state.pending.actorId, targetHexId: hexId });
       return;
     }
     const chosen = selectedCard();
@@ -6324,23 +6507,33 @@ function wireEvents() {
     }
     if (myTurn() && state.phase === "action" && !state.pending) {
       if (orbitalJumpMode) {
-        run({ type: "MOVE", playerId: actor().id, to: hexId, useOrbitalJump: true });
+        if (moveRoutes.has(hexId)) run({ type: "MOVE", playerId: actor().id, to: hexId, useOrbitalJump: true });
         return;
       }
-      const path = movementPath(actor().position, hexId, actor().energy);
-      if (path) runMovementPath(path);
-      else {
+      if (hexId === actor().position) return;
+      if (!moveRoutes.has(hexId)) {
         lastError = "\u5269\u4F59\u80FD\u91CF\u65E0\u6CD5\u62B5\u8FBE\u8FD9\u4E2A\u5730\u683C\u3002";
         render();
+        return;
       }
+      const path = [];
+      for (let hex = hexId; hex !== actor().position; hex = moveRoutes.get(hex)) path.push(hex);
+      runMovementPath(path.reverse());
     }
   }));
-  document.querySelectorAll("[data-card]").forEach((button) => button.addEventListener("click", () => {
+  app.querySelectorAll("[data-harvest-pick]:enabled").forEach((button) => button.onclick = () => {
+    const pending2 = state.pending;
+    const instanceId = button.dataset.harvestPick;
+    if (pending2?.kind !== "harvestPick" || !canControl(pending2.actorId) || online.busy) return;
+    if (pending2.data.revealed.some((c) => c.instanceId === instanceId)) run({ type: "RESPOND", playerId: pending2.actorId, cardInstanceId: instanceId });
+  });
+  document.querySelectorAll("[data-card]:enabled").forEach((button) => button.addEventListener("click", () => {
     const instanceId = button.dataset.card;
     const ownerId = button.dataset.owner;
     const owner = state.players[ownerId];
-    if (viewerSeat() && (!canControl(ownerId) || online.busy || (state.pending ? state.pending.actorId !== ownerId || state.pending.kind === "hackWindow" : !myTurn() || state.phase === "draw"))) return;
-    if (state.pending?.kind === "harvestPick" && ownerId === state.pending.actorId) {
+    if (button.matches(":disabled") || ownerId !== handViewer() || online.busy || waitingForDecision()) return;
+    if (state.pending ? !pendingCardChoices(owner)?.some((c) => c.instanceId === instanceId) : !myTurn() || state.phase === "draw") return;
+    if (state.pending?.kind === "hackWindow") {
       run({ type: "RESPOND", playerId: ownerId, cardInstanceId: instanceId });
       return;
     }
@@ -6358,7 +6551,7 @@ function wireEvents() {
     }
     if (isDiscardContext() && ownerId === (state.pending?.actorId ?? actor().id) && instance.cardId !== "artifact") {
       if (selectedDiscardIds.has(instanceId)) selectedDiscardIds.delete(instanceId);
-      else if (state.phase !== "terrain" || selectedDiscardIds.size < 3) selectedDiscardIds.add(instanceId);
+      else if (selectedDiscardIds.size < selectionLimit(owner)) selectedDiscardIds.add(instanceId);
       render();
       return;
     }

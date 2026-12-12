@@ -186,14 +186,17 @@ body { background: radial-gradient(#a69f902a .85px, transparent .95px) 0 0/5px 5
 @media (max-width:475px) { .topbar { display:grid; grid-template-columns:auto 1fr; gap:0 5px; }.topbar .brand {grid-row:1/3;}.topbar .eyebrow {align-self:end;text-align:right;}.topbar > .controls {align-self:start;margin-top:2px;} }
 @media (prefers-reduced-motion:reduce) { *,*::before,*::after { scroll-behavior:auto !important; }.card {transition:none;} }
 </style>
-    <style>.room-lobby, .match-result {
-  min-height:100%; display:grid; place-items:center; padding:18px;
-  background:
-    linear-gradient(125deg,transparent 0 64%,#de342a 64% 65.4%,transparent 65.4%),
-    repeating-linear-gradient(125deg,#222226 0 5px,#252529 5px 9px);
+    <style>dialog.room-lobby {
+  width:min(440px,calc(100vw - 32px)); max-height:calc(100dvh - 32px);
+  margin:auto; padding:0; border:0; color:var(--sc-text); background:#10233a;
+  box-shadow:0 20px 70px #0009; overscroll-behavior:contain;
 }
+dialog.room-lobby::backdrop {background:rgb(3 12 25 / .56);}
 .room-form {width:min(440px,100%); padding:clamp(20px,4vw,38px); background:var(--white); color:var(--ink); border:3px solid var(--ink); box-shadow:7px 7px 0 var(--red);}
-.room-form h1 {font-size:34px; font-weight:900; padding-bottom:8px; border-bottom:3px solid var(--red);}
+.room-form-heading {display:flex; align-items:center; justify-content:space-between; gap:12px; padding-bottom:8px; border-bottom:1px solid #3b6075;}
+.room-form-heading h2 {margin:0; font-size:clamp(24px,4vw,32px); line-height:1.2;}
+.room-form [hidden],.room-form .room-notice:empty,.room-form .controls:not(:has(> button:not([hidden]))) {display:none;}
+.room-form .room-notice + .controls {margin-top:12px;}
 .room-form p {margin:12px 0; color:#4c4b47; line-height:1.5; font-size:13px;}
 .room-form form,.room-form label {display:grid;gap:7px;}.room-form form {gap:14px;}
 .room-form input,.room-form select {color:var(--ink); background:#f0ede5; border:1px solid #807b70; padding:8px; border-radius:0; width:100%;}
@@ -203,17 +206,50 @@ dialog:has(textarea) {width:min(36rem,90vw); color:var(--ink); background:var(--
 dialog::backdrop {background:#17171ba3;}
 dialog textarea {display:block;width:100%; margin:.7rem 0;}
 </style>
-    <style>.result-panel {width:min(37rem,100%); padding:clamp(24px,4vw,54px); background:var(--white); border:3px solid var(--ink); box-shadow:8px 8px 0 var(--red);}
-.result-label {display:inline-block; padding:4px 14px 4px 8px; color:white; background:var(--red); font-size:13px; font-weight:800; clip-path:polygon(0 0,100% 0,calc(100% - 6px) 100%,0 100%);}
-.result-panel h1 {margin:14px 0 0; color:var(--ink); font-size:clamp(27px,4.2vw,53px); font-weight:950; letter-spacing:-.04em; line-height:1.12; transform:skew(-5deg);}
-.result-panel h1:focus {outline:0;}
-.result-summary {margin:14px 0 24px; font-size:15px;}
-.result-stats {display:grid;grid-template-columns:repeat(2,minmax(0,1fr)); margin:0 0 24px; padding:16px 0;gap:16px; border-block:2px solid var(--ink);}
-.result-stats dt {font-size:12px; color:#5c5853;}.result-stats dd {margin:3px 0 0;font-weight:800;font-size:18px;font-variant-numeric:tabular-nums;}
-.result-panel button + button {margin-inline-start:8px;}
-.result-rematch {margin:0 0 20px; font-variant-numeric:tabular-nums;}
-.result-rematch strong {color:var(--sc-accent);}
-.result-rematch span {display:block; margin-top:4px; color:var(--sc-muted); font-size:13px;}
+    <style>.match-result-dialog {
+  width: min(32rem, calc(100% - 2rem));
+  max-width: none;
+  max-height: calc(100dvh - 2rem);
+  margin: auto;
+  padding: 0;
+  border: 0;
+  color: var(--sc-text);
+  background: var(--sc-panel);
+  box-shadow: 0 12px 48px #01081180;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.match-result-dialog::backdrop { background: rgb(3 12 28 / 55%); }
+.result-panel { padding: clamp(18px, 4vw, 32px); }
+.result-panel .result-label {
+  display: inline-block;
+  margin: 0;
+  color: var(--sc-accent);
+  background: transparent;
+  font-size: 13px;
+  font-weight: 800;
+}
+.result-panel #result-title {
+  margin: 8px 0 0;
+  color: var(--sc-text);
+  font-size: clamp(26px, 4vw, 38px);
+  line-height: 1.2;
+}
+.result-panel #result-title:focus { outline: 0; }
+.result-summary { margin: 12px 0 18px; line-height: 1.5; }
+.result-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 18px;
+  padding: 14px 0;
+  margin: 0 0 18px;
+}
+.result-stats dt, .result-rematch span { font-size: 13px; color: var(--sc-muted); }
+.result-stats dd { margin: 3px 0 0; font-size: 18px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.result-rematch { margin: 0 0 18px; font-variant-numeric: tabular-nums; }
+.result-rematch strong { color: var(--sc-accent); }
+.result-rematch span { display: block; margin-top: 4px; }
+.result-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 </style>
     <style>.pilots.sidebar {
   --roster-paper: #f8f5ed;
@@ -784,7 +820,19 @@ body {
 .hack-progress i { background: #494359; }
 .hack-progress i::after { background: var(--sc-violet); }
 .hack-pilot { background: #202132; border-color: #534961; }
-.hack-pilot > span { color: var(--pilot); }
+.seat-name[data-seat="p1"] { --seat-ink: var(--seat-p1); }
+.seat-name[data-seat="p2"] { --seat-ink: var(--seat-p2); }
+.seat-name[data-seat="p3"] { --seat-ink: var(--seat-p3); }
+.seat-name[data-seat="p4"] { --seat-ink: var(--seat-p4); }
+.seat-name[data-seat] { color: var(--seat-ink); }
+/* These two seat colors lose contrast on the blue turn banner and amber target chips. */
+:is(.command-centre, [data-counter-target]) .seat-name:is([data-seat="p2"], [data-seat="p3"]) {
+  -webkit-text-stroke: .065em #fff;
+  paint-order: stroke fill;
+}
+@media (forced-colors: active) {
+  .seat-name[data-seat] { -webkit-text-stroke-width: 0 !important; }
+}
 .hack-progress strong, .discard-count strong { font-variant-numeric: tabular-nums; }
 
 :is(.controls,.terrain-actions,.recycler-choice,.operation-actions,.pending) button, .new-game {
@@ -825,7 +873,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .log .controls button[aria-pressed=true] { color: var(--sc-warn); border-color: #9b7945; }
 .log ol { background: #0d1d2b; color: #c1d7e3; }
 .log li { border-color: #253b4d; }
-.log [data-log-pilot] { color: var(--pilot); font-weight: 700; }
+.log [data-log-pilot] { font-weight: 700; }
 .error { border-color: var(--sc-danger); background: #3e2634; color: #ffc2c5; }
 .hand-heading { color: var(--sc-text); border-bottom-color: var(--sc-line); }
 .hand-heading h2::before { background: var(--sc-accent); }
@@ -2030,8 +2078,8 @@ function applyCommand(state2, command, rng2) {
     queueDamageUpgrade(next, events);
     if (next.pending?.kind === "damageUpgrade" && state2.pending?.kind !== "damageUpgrade" && command.type !== "CHOOSE_UPGRADE")
       return { ok: true, state: next, events };
-    const result = runCommand(next, command, rng2, events);
-    if (result.ok) {
+    const result2 = runCommand(next, command, rng2, events);
+    if (result2.ok) {
       let eventStart = 0;
       do {
         const movedToLoot = resolveNextTetherBreak(next, events);
@@ -2050,7 +2098,7 @@ function applyCommand(state2, command, rng2) {
         queueDamageUpgrade(next, events);
       } while (next.pending?.kind === "tetherBreaks");
     }
-    return result;
+    return result2;
   } catch (error) {
     return fail(error instanceof Error ? error.message : "Unknown rules error");
   }
@@ -2518,10 +2566,10 @@ function respond(state2, actor2, command, rng2, events) {
         }
       }
       finishPending(state2);
-      const result = resolveCardEffect(state2, player(state2, pending2.data.sourceId), sourceCard, pending2.data.targeting, rng2, events);
-      if (result.ok && state2.pending?.kind === "remoteMove") state2.pending.data.resume = pending2.data.resume;
-      else if (result.ok && sourceCard.cardId === "remoteControl") state2.pending = pending2.data.resume;
-      return result;
+      const result2 = resolveCardEffect(state2, player(state2, pending2.data.sourceId), sourceCard, pending2.data.targeting, rng2, events);
+      if (result2.ok && state2.pending?.kind === "remoteMove") state2.pending.data.resume = pending2.data.resume;
+      else if (result2.ok && sourceCard.cardId === "remoteControl") state2.pending = pending2.data.resume;
+      return result2;
     }
     state2.pending = { ...pending2, data: { ...pending2.data, passed: [...passed] } };
     return { ok: true, state: state2, events };
@@ -2577,25 +2625,40 @@ function respond(state2, actor2, command, rng2, events) {
   }
   if (pending2.kind === "damageResponse") {
     const sourceId = pending2.data.sourceId;
-    const required = pending2.data.attackKind === "enhancedShoot" ? 2 : 1;
+    const shooter = player(state2, sourceId);
+    const attackKind = pending2.data.attackKind === "enhancedShoot" ? "enhancedShoot" : "shoot";
+    const required = attackKind === "enhancedShoot" ? 2 : 1;
     if (command.cardInstanceIds && command.cardInstanceId !== void 0) return fail("Submit one defence selection");
     const ids = command.cardInstanceIds ?? (command.cardInstanceId === void 0 ? [] : [command.cardInstanceId]);
     if (ids.length > required || new Set(ids).size !== ids.length) return fail("Choose distinct defence cards");
-    const responses = ids.map((id2) => findCard(actor2, id2));
-    if (responses.length === 1 && responses[0]?.cardId === "enhancedDodge") {
-      discard(state2, removeFromHand(actor2, responses[0].instanceId));
-      if (player(state2, sourceId).hand.some((c) => c.cardId !== "artifact")) {
-        state2.pending = { kind: "enhancedDodgePenalty", actorId: sourceId, data: {} };
-      } else finishPending(state2);
-      return { ok: true, state: state2, events };
+    const responses = ids.map((id2) => findCard(actor2, id2)).filter((item) => !!item);
+    const enhancedDefence = responses.length === 1 && responses[0].cardId === "enhancedDodge";
+    if (responses.length !== ids.length || !enhancedDefence && responses.some((c) => !isDodgeLike(actor2, c))) {
+      return fail("Choose Dodge cards or one Enhanced Dodge from your hand");
     }
-    if (responses.some((c) => !isDodgeLike(actor2, c))) return fail("Choose Dodge cards or one Enhanced Dodge from your hand");
-    if (responses.some((c) => c?.cardId === "shoot")) revealEquipment(actor2, "recoilThruster", events);
-    for (const id2 of ids) discard(state2, removeFromHand(actor2, id2));
+    if (responses.some((c) => c.cardId === "shoot")) revealEquipment(actor2, "recoilThruster", events);
+    for (const response of responses) discard(state2, removeFromHand(actor2, response.instanceId));
+    const dodged = enhancedDefence || responses.length === required;
+    if (responses.length) {
+      const used = responses.map((c) => c.cardId === "shoot" ? "Shoot as Dodge" : card(c.cardId).name).join(" + ");
+      const attack = `${shooter.name}'s ${card(attackKind).name}`;
+      const message = dodged ? `${actor2.name} uses ${used} to dodge ${attack}.` : `${actor2.name} uses ${used} against ${attack} (1/2 Dodges).`;
+      event(
+        events,
+        dodged ? "attackDodged" : "insufficientDodge",
+        message,
+        actor2.id,
+        { sourceId, targetId: actor2.id, attackKind, responseCards: responses.map((c) => c.cardId) }
+      );
+    }
     finishPending(state2);
-    if (ids.length < required) {
+    if (enhancedDefence) {
+      if (shooter.hand.some((c) => c.cardId !== "artifact")) {
+        state2.pending = { kind: "enhancedDodgePenalty", actorId: sourceId, data: {} };
+      }
+    } else if (!dodged) {
       dealDamage(state2, actor2.id, required, { kind: "attack", pilotId: sourceId, card: pending2.data.sourceCard }, events);
-    } else if (required === 1 && hasEquipment(player(state2, sourceId), "focusedArcEmitter")) {
+    } else if (required === 1 && hasEquipment(shooter, "focusedArcEmitter")) {
       state2.pending = { kind: "focusedArcFollowup", actorId: sourceId, data: { continuation: pending2.data } };
     }
     return { ok: true, state: state2, events };
@@ -2610,7 +2673,15 @@ function respond(state2, actor2, command, rng2, events) {
     if (!sacrificed || sacrificed.cardId === "artifact") return fail("Focused Arc Emitter needs one non-Artifact card to be discarded");
     revealEquipment(actor2, "focusedArcEmitter", events);
     discard(state2, removeFromHand(actor2, sacrificed.instanceId));
-    dealDamage(state2, continuation.targetId, 2, { kind: "attack", pilotId: continuation.sourceId, card: continuation.sourceCard }, events);
+    const target = player(state2, continuation.targetId);
+    event(
+      events,
+      "forcedHit",
+      `${actor2.name} uses Focused Arc Emitter to force the dodged Shoot to hit ${target.name}.`,
+      actor2.id,
+      { sourceId: actor2.id, targetId: target.id }
+    );
+    dealDamage(state2, target.id, 2, { kind: "attack", pilotId: continuation.sourceId, card: continuation.sourceCard }, events);
     finishPending(state2);
     return { ok: true, state: state2, events };
   }
@@ -2721,7 +2792,7 @@ function createMatch(rng2) {
       resourceRecyclerUsed: false
     };
   }
-  const result = beginGame({
+  const result2 = beginGame({
     board,
     players,
     turnOrder,
@@ -2736,8 +2807,8 @@ function createMatch(rng2) {
     tethers: [],
     log: []
   }, rng2);
-  if (!result.ok) throw new Error(result.error);
-  return result.state;
+  if (!result2.ok) throw new Error(result2.error);
+  return result2.state;
 }
 
 // ../game_engine/src/bot-pursuit.ts
@@ -3520,6 +3591,10 @@ function pilotName(name) {
 var cardNames = new Map(Object.entries(CARD_DEFINITIONS).map(([id2, definition]) => [definition.name, cardName(id2)]));
 var translatedCard = (s) => cardNames.get(s) ?? s;
 var deckName = (s) => s === "standard" ? "\u57FA\u7840" : "\u9AD8\u7EA7";
+function dodgeCardsLabel(list) {
+  const cards2 = list.split(" + ").map((name) => name === "Shoot as Dodge" ? "\u300C\u5C04\u51FB\u300D\uFF08\u5F53\u4F5C\u95EA\u907F\uFF09" : `\u300C${translatedCard(name)}\u300D`);
+  return cards2.length === 2 && cards2[0] === cards2[1] ? "\u4E24\u5F20" + cards2[0] : cards2.join("\u548C");
+}
 var messages = {
   "Game started.": "\u5BF9\u5C40\u5F00\u59CB\u3002",
   "Card is not in hand": "\u8FD9\u5F20\u724C\u4E0D\u5728\u4F60\u7684\u624B\u724C\u4E2D\u3002",
@@ -3627,6 +3702,9 @@ var patterns = [
   [/^(.+) reflects (\d+) damage\.$/, (p, n) => `${p} \u53CD\u5F39\u4E86 ${n} \u70B9\u4F24\u5BB3\u3002`],
   [/^(.+) reflects damage\.$/, (p) => `${p} \u53CD\u5F39\u4E86\u8FD9\u6B21\u4F24\u5BB3\u3002`],
   [/^(.+) takes (\d+) damage\.$/, (p, n) => `${p} \u53D7\u5230 ${n} \u70B9\u4F24\u5BB3\u3002`],
+  [/^(.+) uses (.+) to dodge (.+)'s (Shoot|Enhanced Shoot)\.$/, (defender, cards2, shooter, attack) => `${defender} \u6253\u51FA${dodgeCardsLabel(cards2)}\uFF0C\u8EB2\u8FC7\u4E86${shooter}\u7684\u300C${translatedCard(attack)}\u300D\u3002`],
+  [/^(.+) uses (.+) against (.+)'s Enhanced Shoot \(1\/2 Dodges\)\.$/, (defender, cards2, shooter) => `${defender} \u6253\u51FA${dodgeCardsLabel(cards2)}\uFF0C\u53EA\u51D1\u9F50 1/2 \u5F20\u95EA\u907F\uFF0C\u672A\u80FD\u8EB2\u8FC7${shooter}\u7684\u300C\u5F3A\u5316\u5C04\u51FB\u300D\u3002`],
+  [/^(.+) uses Focused Arc Emitter to force the dodged Shoot to hit (.+)\.$/, (shooter, defender) => `${shooter} \u53D1\u52A8\u300C\u805A\u80FD\u7535\u5F27\u53D1\u5C04\u5668\u300D\uFF0C\u8BA9\u521A\u88AB\u95EA\u907F\u7684\u300C\u5C04\u51FB\u300D\u5F3A\u5236\u547D\u4E2D${defender}\u3002`],
   [/^(.+) needs Repair to survive\.$/, (p) => `${p} \u9677\u5165\u6FD2\u6B7B\uFF0C\u7B49\u5F85\u6551\u63F4\u3002`],
   [/^(.+) declines to rescue (.+)\.$/, (p, target) => `${p} \u653E\u5F03\u6551\u63F4${target}\u3002`],
   [/^(.+) may spend 4 damage points for a max-HP or max-energy upgrade\.$/, (p) => `${p} \u53EF\u4EE5\u6D88\u8017 4 \u70B9\u4F24\u5BB3\u70B9\u6570\uFF0C\u63D0\u9AD8\u751F\u547D\u6216\u80FD\u91CF\u4E0A\u9650\u3002`],
@@ -3722,8 +3800,8 @@ function actionCaption(before, after, command, events) {
   if (command.type === "RESPOND" && pending2?.kind === "equipmentOverflow") {
     return `${name}\u5F03\u7F6E\u4E86 ${command.cardInstanceIds?.length ?? 0} \u4EF6\u5DF2\u5B89\u88C5\u88C5\u5907`;
   }
-  const result = events.find((e) => ["skillHacked", "damageReflected", "damagePrevented", "damage", "respawned", "terrainExchangeSkipped", "upgraded"].includes(e.type));
-  if (result) return msg(result.message);
+  const result2 = events.find((e) => ["attackDodged", "insufficientDodge", "forcedHit", "skillHacked", "damageReflected", "damagePrevented", "damage", "respawned", "terrainExchangeSkipped", "upgraded"].includes(e.type));
+  if (result2) return msg(result2.message);
   if (command.type === "RESPOND" && pending2?.kind === "hackWindow") {
     const played = pending2.data.sourceCard;
     if (after.pending?.kind !== "hackWindow") return `\u300C${cardName(played.cardId)}\u300D\u751F\u6548`;
@@ -4186,7 +4264,7 @@ async function copyRecordText(record) {
   try {
     await navigator.clipboard.writeText(record);
   } catch {
-    const dialog2 = document.createElement("dialog");
+    const dialog3 = document.createElement("dialog");
     const field = document.createElement("textarea");
     field.setAttribute("aria-label", "\u5BF9\u5C40\u8BB0\u5F55");
     field.value = record;
@@ -4194,11 +4272,11 @@ async function copyRecordText(record) {
     field.rows = 10;
     const close = document.createElement("button");
     close.textContent = "\u5173\u95ED";
-    close.onclick = () => dialog2.close();
-    dialog2.addEventListener("close", () => dialog2.remove(), { once: true });
-    dialog2.append("\u8BF7\u590D\u5236\u4EE5\u4E0B\u5BF9\u5C40\u8BB0\u5F55", field, close);
-    document.body.append(dialog2);
-    dialog2.showModal();
+    close.onclick = () => dialog3.close();
+    dialog3.addEventListener("close", () => dialog3.remove(), { once: true });
+    dialog3.append("\u8BF7\u590D\u5236\u4EE5\u4E0B\u5BF9\u5C40\u8BB0\u5F55", field, close);
+    document.body.append(dialog3);
+    dialog3.showModal();
     field.select();
     return false;
   }
@@ -4287,18 +4365,18 @@ async function request(path, body, token2) {
   if (token2) headers.set("Authorization", "Bearer " + token2);
   if (body !== void 0) headers.set("Content-Type", "application/json");
   const base = document.querySelector('meta[name="room-api"]')?.content || "/api/rooms";
-  const result = await fetch(base.replace(/\/$/, "") + path, {
+  const result2 = await fetch(base.replace(/\/$/, "") + path, {
     method: body === void 0 ? "GET" : "POST",
     headers,
     body: body === void 0 ? null : JSON.stringify(body),
     cache: "no-store",
     signal: AbortSignal.timeout(1e4)
   });
-  if (result.status === 204) return;
-  const data = await result.json().catch(() => ({}));
-  if (!result.ok) {
-    const fallback = result.status === 404 ? "\u627E\u4E0D\u5230\u6B64\u623F\u95F4\uFF0C\u8BF7\u68C0\u67E5\u623F\u95F4\u7801\u53CA\u670D\u52A1\u5730\u5740\u3002" : "\u6682\u65F6\u65E0\u6CD5\u8FDE\u63A5\u623F\u95F4\u670D\u52A1\u3002";
-    throw new RoomError(data.error ? msg(data.error) : fallback, result.status);
+  if (result2.status === 204) return;
+  const data = await result2.json().catch(() => ({}));
+  if (!result2.ok) {
+    const fallback = result2.status === 404 ? "\u627E\u4E0D\u5230\u6B64\u623F\u95F4\uFF0C\u8BF7\u68C0\u67E5\u623F\u95F4\u7801\u53CA\u670D\u52A1\u5730\u5740\u3002" : "\u6682\u65F6\u65E0\u6CD5\u8FDE\u63A5\u623F\u95F4\u670D\u52A1\u3002";
+    throw new RoomError(data.error ? msg(data.error) : fallback, result2.status);
   }
   return data;
 }
@@ -4376,17 +4454,36 @@ var OnlineRoom = class {
     if (this.session) void this.resume();
   }
   showLobby() {
+    if (this.view) this.lobbyCode = this.view.code;
     this.lobby = true;
     this.notice = "";
     this.update(false);
   }
-  exit() {
+  closeLobby() {
+    if (this.busy) return;
+    if (!this.view) this.rememberLocalMode();
+    this.lobby = false;
+    this.notice = "";
+    this.update(false);
+  }
+  rememberLocalMode() {
+    const url = new URL(location.href);
+    url.searchParams.delete("room");
+    history.replaceState(history.state, "", url);
+    try {
+      sessionStorage.removeItem(storageKey);
+    } catch {
+    }
+  }
+  returnToLocal() {
     ++this.generation;
     clearTimeout(this.timer);
     this.view = void 0;
-    this.busy = false;
+    this.busy = this.lobby = false;
     this.offline = false;
-    this.showLobby();
+    this.notice = "";
+    this.rememberLocalMode();
+    this.update(false);
   }
   saveSession(session) {
     const previous = this.session;
@@ -4405,53 +4502,60 @@ var OnlineRoom = class {
   async enter(load) {
     if (this.busy) return;
     const generation = ++this.generation;
+    clearTimeout(this.timer);
     this.lobby = this.busy = true;
     this.notice = "";
     this.update(false);
     try {
-      const view = await load();
+      const { room: view, session } = await load();
       if (generation !== this.generation) return;
+      this.saveSession(session);
       this.lobby = false;
+      this.offline = false;
       this.view = view;
       this.lobbyCode = view.code;
       history.replaceState(history.state, "", roomInviteUrl(view.code));
-      this.schedule();
     } catch (error) {
-      this.notice = this.message(error);
+      if (generation === this.generation) this.notice = this.message(error);
     } finally {
       if (generation === this.generation) {
         this.busy = false;
-        this.update(true);
+        this.update(!this.lobby);
+        this.schedule();
       }
     }
   }
   join(seat, code) {
+    if (code && code === this.view?.code) return this.closeLobby();
     const saved = code && this.savedRoom(code);
-    if (saved) {
-      this.saveSession(saved);
-      return this.resume();
-    }
+    if (saved) return this.resume(saved);
     return this.enter(async () => {
       const data = await this.requestSnapshot(
         code ? "/" + encodeURIComponent(code) + "/join" : "",
         { seat }
       );
       if (!data) throw new Error("\u623F\u95F4\u670D\u52A1\u6CA1\u6709\u8FD4\u56DE\u72B6\u6001\u3002");
-      this.saveSession({ code: data.room.code, token: data.token, seat: data.room.seat });
-      return data.room;
+      return { room: data.room, session: { code: data.room.code, token: data.token, seat: data.room.seat } };
     });
   }
-  resume() {
-    const session = this.session;
+  resume(session = this.session) {
     if (!session) return;
+    if (this.view?.code === session.code) return this.closeLobby();
     return this.enter(async () => {
       try {
         const view = await this.requestSnapshot("/" + session.code, void 0, session.token);
         if (!view) throw new Error("\u623F\u95F4\u670D\u52A1\u6CA1\u6709\u8FD4\u56DE\u72B6\u6001\u3002");
-        if (session.seat !== view.seat) this.saveSession({ ...session, seat: view.seat });
-        return view;
+        return { room: view, session: { ...session, seat: view.seat } };
       } catch (error) {
-        if (error instanceof RoomError && [401, 403, 404].includes(error.status)) this.saveSession();
+        if (error instanceof RoomError && [401, 403, 404].includes(error.status)) {
+          if (session.code === this.resumable) this.saveSession();
+          else {
+            try {
+              localStorage.removeItem(storageKey + "." + session.code);
+            } catch {
+            }
+          }
+        }
         throw error;
       }
     });
@@ -4488,7 +4592,9 @@ var OnlineRoom = class {
       if (generation !== this.generation || this.busy) return;
       if (error instanceof RoomError && [401, 403, 404].includes(error.status)) {
         this.saveSession();
-        this.exit();
+        this.view = void 0;
+        this.offline = false;
+        this.lobby = true;
         this.notice = "\u6B64\u623F\u95F4\u6216\u5EA7\u4F4D\u5DF2\u5931\u6548\u3002";
         this.update(false);
         return;
@@ -4551,16 +4657,19 @@ var OnlineRoom = class {
   async send(commands2) {
     const view = this.view;
     if (!view || !commands2.length || commands2.some((command) => command.playerId !== view.seat)) return;
+    let accepted;
     await this.submit(async (post) => {
       for (const command of commands2) {
         const next = await post("commands", { command });
         if (!next) return;
+        accepted = next;
         if (command.type === "MOVE") {
           const mover = next.state.players[command.playerId];
           if (next.state.pending || next.waitingFor || next.state.activePlayerId !== mover.id || mover.eliminated || mover.energy === 0 || hasWreckChoice(next.state, mover.position)) break;
         }
       }
     });
+    return accepted;
   }
 };
 
@@ -5083,44 +5192,51 @@ function wireRoomInvite(root, room) {
     }
   });
 }
-function showRoomLobby(root, room, local) {
-  const disabled = room.busy ? "disabled" : "";
-  root.innerHTML = `<main class="room-lobby">
-    <section class="room-form command-centre">
-      <h1>\u8054\u673A\u623F\u95F4</h1>
+function openRoomLobby(room) {
+  const opener = document.activeElement instanceof HTMLButtonElement ? document.activeElement : void 0;
+  const dialog3 = document.createElement("dialog");
+  dialog3.className = "room-lobby";
+  dialog3.setAttribute("aria-labelledby", "room-lobby-title");
+  dialog3.innerHTML = `<section class="room-form">
+      <header class="room-form-heading">
+        <h2 id="room-lobby-title">\u8054\u673A\u623F\u95F4</h2>
+        <button type="button" data-close-room aria-label="\u5173\u95ED\u623F\u95F4\u83DC\u5355">\u5173\u95ED</button>
+      </header>
       <p>\u6BCF\u4EBA\u53EA\u80FD\u770B\u5230\u81EA\u5DF1\u7684\u624B\u724C\u3002\u5148\u9080\u8BF7\u597D\u53CB\u5165\u5EA7\uFF0C\u623F\u4E3B\u53EF\u4EE5\u7528\u7535\u8111\u8865\u9F50\u5269\u4F59\u7A7A\u4F4D\u3002</p>
       <form>
         <label>\u623F\u95F4\u7801<input name="code" maxlength="12" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="\u8F93\u5165\u597D\u53CB\u5206\u4EAB\u7684\u623F\u95F4\u7801"></label>
-        <label>\u4F60\u7684\u5EA7\u4F4D<select name="seat" ${disabled}>${seats.map((seat2, i) => `<option value="${seat2}" ${lastSeat === seat2 ? "selected" : ""}>${defaultPilotNames[i]}</option>`).join("")}</select></label>
+        <label>\u4F60\u7684\u5EA7\u4F4D<select name="seat">${seats.map((seat2, i) => `<option value="${seat2}" ${lastSeat === seat2 ? "selected" : ""}>${defaultPilotNames[i]}</option>`).join("")}</select></label>
         <div class="controls">
-          <button type="submit" ${disabled}>\u52A0\u5165\u623F\u95F4</button>
-          <button type="button" data-create ${disabled}>\u521B\u5EFA\u623F\u95F4</button>
+          <button type="submit">\u52A0\u5165\u623F\u95F4</button>
+          <button type="button" data-create>\u521B\u5EFA\u623F\u95F4</button>
         </div>
       </form>
       <p class="room-notice" aria-live="polite"></p>
-      <div class="controls">${room.resumable ? `<button type="button" data-resume ${disabled}>\u8FD4\u56DE\u623F\u95F4 ${room.resumable} \u7684\u5EA7\u4F4D</button>` : ""}
-        <button class="subtle" data-local ${disabled}>\u8FD4\u56DE\u672C\u5730\u5BF9\u5C40</button></div>
-    </section>
-  </main>`;
-  const form = root.querySelector("form");
+      <div class="controls"><button type="button" data-resume hidden></button>
+        <button type="button" class="subtle" data-local hidden>\u8FD4\u56DE\u672C\u5730\u5BF9\u5C40</button></div>
+    </section>`;
+  const form = dialog3.querySelector("form");
   const code = form.elements.namedItem("code");
   const seat = form.elements.namedItem("seat");
-  const notice2 = root.querySelector(".room-notice");
+  const notice2 = dialog3.querySelector(".room-notice");
   code.value = room.lobbyCode;
-  code.disabled = room.busy;
   const join = form.querySelector('button[type="submit"]');
-  const resume = root.querySelector("[data-resume]");
-  notice2.textContent = room.busy ? "\u6B63\u5728\u8FDE\u63A5\u2026" : room.notice;
+  const resume = dialog3.querySelector("[data-resume]");
+  const create = dialog3.querySelector("[data-create]");
+  const local = dialog3.querySelector("[data-local]");
+  const dismiss = dialog3.querySelector("[data-close-room]");
   let lookup;
+  let lookupVersion = 0;
   function refreshSeats() {
     clearTimeout(lookup);
+    const version = ++lookupVersion;
     for (const [i, option] of Array.from(seat.options).entries()) {
       option.disabled = false;
       option.textContent = defaultPilotNames[i];
     }
     const requested = code.value.trim().toUpperCase();
     const savedSeat = room.savedSeatFor(requested);
-    if (resume) resume.hidden = requested === room.resumable;
+    resume.hidden = !room.resumable || requested === room.resumable;
     if (requested === room.resumable || savedSeat) {
       join.textContent = "\u56DE\u5230\u6211\u7684\u5EA7\u4F4D";
       join.disabled = room.busy;
@@ -5136,7 +5252,7 @@ function showRoomLobby(root, room, local) {
     lookup = window.setTimeout(async () => {
       try {
         const { occupied, botSeats } = await room.seats(requested);
-        if (!form.isConnected || code.value.trim().toUpperCase() !== requested) return;
+        if (!dialog3.open || version !== lookupVersion) return;
         for (const [i, option] of Array.from(seat.options).entries()) {
           option.disabled = occupied.includes(option.value);
           const role = botSeats?.includes(option.value) ? "\u7535\u8111" : option.disabled ? "\u771F\u4EBA\u5DF2\u5165\u5EA7" : "\u7A7A\u4F4D";
@@ -5149,7 +5265,7 @@ function showRoomLobby(root, room, local) {
         join.disabled = occupied.length === seats.length;
         if (join.disabled) notice2.textContent = "\u56DB\u4E2A\u5EA7\u4F4D\u5DF2\u6EE1\u3002";
       } catch {
-        if (form.isConnected && code.value.trim().toUpperCase() === requested) join.disabled = false;
+        if (dialog3.open && version === lookupVersion) join.disabled = false;
       }
     }, 250);
   }
@@ -5158,7 +5274,22 @@ function showRoomLobby(root, room, local) {
     notice2.textContent = "";
     refreshSeats();
   });
-  refreshSeats();
+  let priorBusy;
+  let priorSession;
+  let priorNotice;
+  function update() {
+    if (room.notice !== priorNotice || room.busy !== priorBusy) {
+      notice2.textContent = room.busy ? "\u6B63\u5728\u8FDE\u63A5\u2026" : room.notice;
+      priorNotice = room.notice;
+    }
+    if (room.busy === priorBusy && room.resumable === priorSession) return;
+    priorBusy = room.busy;
+    priorSession = room.resumable;
+    code.disabled = create.disabled = resume.disabled = local.disabled = dismiss.disabled = room.busy;
+    local.hidden = !room.view;
+    resume.textContent = room.resumable ? `\u8FD4\u56DE\u623F\u95F4 ${room.resumable} \u7684\u5EA7\u4F4D` : "";
+    refreshSeats();
+  }
   seat.addEventListener("change", () => {
     lastSeat = seat.value;
   });
@@ -5172,14 +5303,52 @@ function showRoomLobby(root, room, local) {
     }
     void room.join(seat.value, value);
   };
-  root.querySelector("[data-create]").addEventListener("click", () => void room.join(seat.value || "p1"));
-  resume?.addEventListener("click", () => void room.resume());
-  root.querySelector("[data-local]").addEventListener("click", () => {
-    const url = new URL(location.href);
-    url.searchParams.delete("room");
-    history.replaceState(history.state, "", url);
-    local();
+  create.addEventListener("click", () => void room.join(seat.value || "p1"));
+  resume.addEventListener("click", () => void room.resume());
+  local.addEventListener("click", () => room.returnToLocal());
+  dismiss.addEventListener("click", () => room.closeLobby());
+  dialog3.addEventListener("cancel", (event2) => {
+    event2.preventDefault();
+    room.closeLobby();
   });
+  let beganOnBackdrop = false;
+  function outside(event2) {
+    const rect = dialog3.getBoundingClientRect();
+    return event2.target === dialog3 && (event2.clientX < rect.left || event2.clientX >= rect.right || event2.clientY < rect.top || event2.clientY >= rect.bottom);
+  }
+  dialog3.onpointerdown = (event2) => {
+    beganOnBackdrop = outside(event2);
+  };
+  dialog3.onclick = (event2) => {
+    if (beganOnBackdrop && outside(event2)) room.closeLobby();
+  };
+  document.body.append(dialog3);
+  update();
+  dialog3.showModal();
+  if (!room.busy) (room.view ? dismiss : code.value ? seat : code).focus({ preventScroll: true });
+  return {
+    update,
+    close() {
+      clearTimeout(lookup);
+      dialog3.close();
+      dialog3.remove();
+      if (!document.querySelector("dialog:modal")) {
+        const target = opener?.isConnected ? opener : document.querySelector("[data-lobby]");
+        target?.focus({ preventScroll: true });
+      }
+    }
+  };
+}
+var lobbyDialog;
+function syncRoomLobby(room) {
+  if (!room.lobby) {
+    lobbyDialog?.close();
+    lobbyDialog = void 0;
+  } else if (lobbyDialog) {
+    lobbyDialog.update();
+  } else {
+    lobbyDialog = openRoomLobby(room);
+  }
 }
 
 // src/map-viewport.ts
@@ -5266,15 +5435,15 @@ var MapViewport = class {
     this.x = this.y = 0;
     this.paint();
   }
-  focusOn(marker) {
+  focusOn(marker, zoom = "maximum") {
     const map = this.frame()?.querySelector(".map")?.getBoundingClientRect();
     if (!map?.width || !map.height) return;
     const box = marker.getBoundingClientRect();
     this.release();
-    this.scale = maximum;
-    this.x = (0.5 - (box.left + box.width / 2 - map.left) / map.width) * maximum;
-    this.y = (0.5 - (box.top + box.height / 2 - map.top) / map.height) * maximum;
-    this.focusOffset = { x: this.x, y: this.y };
+    if (zoom === "maximum") this.scale = maximum;
+    this.x = (0.5 - (box.left + box.width / 2 - map.left) / map.width) * this.scale;
+    this.y = (0.5 - (box.top + box.height / 2 - map.top) / map.height) * this.scale;
+    this.focusOffset = { x: this.x, y: this.y, scale: this.scale };
     this.paint();
     this.viewport?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }
@@ -5298,6 +5467,11 @@ var MapViewport = class {
     const rect = this.frame()?.getBoundingClientRect();
     if (!rect?.width || !rect.height) return;
     const next = clamp(value, 1, maximum);
+    if (next === this.scale) return;
+    if (next === 1) {
+      this.reset();
+      return;
+    }
     const ratio = next / this.scale;
     const anchorX = clientX === void 0 ? 0 : (clientX - rect.left) / rect.width - 0.5;
     const anchorY = clientY === void 0 ? 0 : (clientY - rect.top) / rect.height - 0.5;
@@ -5315,19 +5489,19 @@ var MapViewport = class {
     if (!rect.width || !rect.height) return;
     const maxX = Math.max(0, (this.scale - view.clientWidth / rect.width) / 2);
     const maxY = Math.max(0, (this.scale - view.clientHeight / rect.height) / 2);
-    const fraction = (this.scale - 1) / (maximum - 1);
+    const focusedScale = this.focusOffset?.scale ?? 1;
+    const fraction = this.scale >= focusedScale ? this.scale / focusedScale : (this.scale - 1) / (focusedScale - 1);
     const focusX = (this.focusOffset?.x ?? 0) * fraction;
     const focusY = (this.focusOffset?.y ?? 0) * fraction;
     this.x = clamp(this.x, Math.min(-maxX, focusX), Math.max(maxX, focusX));
     this.y = clamp(this.y, Math.min(-maxY, focusY), Math.max(maxY, focusY));
-    if (this.scale === 1) this.focusOffset = void 0;
     map.style.transform = `translate(${this.x * rect.width}px,${this.y * rect.height}px) scale(${this.scale})`;
     view.classList.toggle("is-zoomed", this.scale > 1);
     view.classList.toggle("is-panning", !!this.pointer?.dragging);
     const controls = view.querySelector(".map-camera");
     controls.querySelector('[data-map-zoom="in"]').disabled = this.scale >= maximum;
     controls.querySelector('[data-map-zoom="out"]').disabled = this.scale <= 1;
-    controls.querySelector('[data-map-zoom="reset"]').disabled = this.scale <= 1;
+    controls.querySelector('[data-map-zoom="reset"]').disabled = this.scale === 1 && this.x === 0 && this.y === 0;
     controls.querySelector('[data-map-zoom="reset"] span').textContent = Math.round(this.scale * 100) + "%";
   }
 };
@@ -5382,75 +5556,129 @@ function skillTargets(state2) {
   if (!id2 || typeof casterId !== "string" || !state2.players[casterId]) return;
   const declared = pending2.data.targeting ?? {};
   const alive2 = state2.turnOrder.filter((id3) => !state2.players[id3].eliminated);
-  const result = { cardId: id2, casterId, targetIds: [], areaHexes: [] };
+  const result2 = { cardId: id2, casterId, targetIds: [], areaHexes: [] };
   const emitters = beamResponse ? pending2.data.emitterHexes : void 0;
   const start = swarmResponse ? pending2.data.targetHexId : emitters?.[0] ?? declared.targetHexId;
   const end = emitters?.[1] ?? declared.secondTargetHexId;
   if (id2 === "droneSwarm" && start && state2.board.hexes[start]) {
-    result.centreHex = start;
+    result2.centreHex = start;
     const centre = state2.board.hexes[start];
     const radius = card(id2).areaRadius ?? 0;
-    result.areaHexes = Object.keys(state2.board.hexes).filter((id3) => hexDistance(centre, state2.board.hexes[id3]) <= radius);
+    result2.areaHexes = Object.keys(state2.board.hexes).filter((id3) => hexDistance(centre, state2.board.hexes[id3]) <= radius);
   } else if (id2 === "ancientDefenseBeam" && start && end && state2.board.hexes[start] && state2.board.hexes[end]) {
-    result.endpoints = [start, end];
-    result.areaHexes = beamHexes(state2.board, start, end);
+    result2.endpoints = [start, end];
+    result2.areaHexes = beamHexes(state2.board, start, end);
   } else if (id2 === "harvestDay") {
     const first = alive2.indexOf(casterId);
-    result.targetIds = [...alive2.slice(first), ...alive2.slice(0, first)];
+    result2.targetIds = [...alive2.slice(first), ...alive2.slice(0, first)];
   } else if (declared.targetPlayerId && alive2.includes(declared.targetPlayerId)) {
-    result.targetIds = [declared.targetPlayerId];
+    result2.targetIds = [declared.targetPlayerId];
   }
-  if (result.areaHexes.length) {
-    result.targetIds = alive2.filter((id3) => result.areaHexes.includes(state2.players[id3].position));
+  if (result2.areaHexes.length) {
+    result2.targetIds = alive2.filter((id3) => result2.areaHexes.includes(state2.players[id3].position));
   }
-  return result;
+  return result2;
 }
 
 // src/match-result.ts
-function updateCountdown(label, nextMatchNumber, deadline) {
-  function tick() {
-    if (!label.isConnected) return;
-    const remaining = deadline - Date.now();
-    const seconds = Math.ceil(remaining / 1e3);
-    label.textContent = seconds > 0 ? `\u7B2C ${nextMatchNumber} \u5C40\u5C06\u5728 ${seconds} \u79D2\u540E\u81EA\u52A8\u5F00\u59CB` : `\u6B63\u5728\u8FDB\u5165\u7B2C ${nextMatchNumber} \u5C40\u2026`;
-    if (seconds > 0) window.setTimeout(tick, remaining - (seconds - 1) * 1e3);
-  }
-  tick();
+var result;
+var dialog2;
+var pendingReveal = false;
+var countdownTimer;
+function updateRoomInfo() {
+  window.clearTimeout(countdownTimer);
+  if (!dialog2?.open || !result?.room) return;
+  const { matchNumber, nextMatchAt, notice: notice2, now = Date.now } = result.room;
+  const noticeElement = dialog2.querySelector("[data-room-notice]");
+  noticeElement.textContent = notice2;
+  noticeElement.hidden = !notice2;
+  const rematch = dialog2.querySelector(".result-rematch");
+  rematch.hidden = nextMatchAt === void 0;
+  if (nextMatchAt === void 0) return;
+  const label = rematch.querySelector("[data-rematch-countdown]");
+  const remaining = nextMatchAt - now();
+  const seconds = Math.ceil(remaining / 1e3);
+  label.textContent = seconds > 0 ? `\u7B2C ${matchNumber + 1} \u5C40\u5C06\u5728 ${seconds} \u79D2\u540E\u81EA\u52A8\u5F00\u59CB` : `\u6B63\u5728\u8FDB\u5165\u7B2C ${matchNumber + 1} \u5C40\u2026`;
+  if (seconds > 0) countdownTimer = window.setTimeout(updateRoomInfo, remaining - (seconds - 1) * 1e3);
 }
-function showMatchResult(container, winner, round, reason, onContinue, room) {
-  container.innerHTML = `<main class="match-result" aria-labelledby="result-title">
-    <section class="result-panel">
-      <p class="result-label">\u9ED1\u6D1E\u795E\u5668</p>
-      <h1 id="result-title" tabindex="-1"></h1>
-      <p class="result-summary">${reason === "lastSurvivor" ? "\u5176\u4F59\u4E09\u540D\u73A9\u5BB6\u5747\u5DF2\u9635\u4EA1\uFF0C\u6700\u540E\u4E00\u8258\u98DE\u8239\u8D62\u5F97\u4E86\u8FD9\u573A\u5BF9\u5C40\u3002" : "\u5DF2\u643A\u5E26\u795E\u5668\u7A7F\u8FC7\u5730\u56FE\u8FB9\u7F18\uFF0C\u6210\u529F\u64A4\u79BB\u3002"}</p>
-      <dl class="result-stats">
-        <div><dt>\u6700\u7EC8\u8F6E\u6B21</dt><dd data-result-round></dd></div>
-        <div><dt>${reason === "lastSurvivor" ? "\u5E78\u5B58\u8005\u5750\u6807" : "\u64A4\u79BB\u683C\u5750\u6807"}</dt><dd data-result-hex></dd></div>
-        <div><dt>\u751F\u547D</dt><dd data-result-hp></dd></div>
-        <div><dt>\u80FD\u91CF</dt><dd data-result-energy></dd></div>
-      </dl>
-      ${room ? '<p class="result-rematch"><strong data-rematch-countdown role="timer"></strong><span>\u6CBF\u7528\u672C\u5C40\u5EA7\u4F4D</span></p><p class="error" data-room-notice role="status" hidden></p>' : ""}
-      <button type="button" class="new-game result-continue"></button>
-    </section>
-  </main>`;
-  const title = container.querySelector("#result-title");
-  title.textContent = `${pilotName(winner.name)} \u83B7\u80DC`;
-  container.querySelector("[data-result-round]").textContent = String(round);
-  container.querySelector("[data-result-hex]").textContent = winner.position;
-  container.querySelector("[data-result-hp]").textContent = `${winner.hp} / ${winner.maxHp}`;
-  container.querySelector("[data-result-energy]").textContent = `${winner.energy} / ${winner.maxEnergy}`;
-  const button = container.querySelector(".result-continue");
-  button.textContent = room ? "\u8FD4\u56DE\u5927\u5385" : "\u518D\u6765\u4E00\u5C40";
-  if (room) {
-    const label = container.querySelector("[data-rematch-countdown]");
-    if (room.nextMatchAt !== void 0) updateCountdown(label, room.matchNumber + 1, room.nextMatchAt);
-    else label.parentElement.hidden = true;
-    const notice2 = container.querySelector("[data-room-notice]");
-    notice2.textContent = room.notice;
-    notice2.hidden = !room.notice;
+function closeResult() {
+  if (!dialog2?.open) return;
+  dialog2.close();
+  window.clearTimeout(countdownTimer);
+}
+function viewBoard() {
+  closeResult();
+  document.querySelector("[data-show-result]")?.focus({ preventScroll: true });
+}
+function createResult(options) {
+  const { winner, round, room, reason } = options;
+  const survivor = reason === "lastSurvivor";
+  const panel = document.createElement("dialog");
+  panel.className = "match-result-dialog";
+  panel.setAttribute("aria-labelledby", "result-title");
+  panel.setAttribute("aria-describedby", "result-summary");
+  panel.innerHTML = `<section class="result-panel">
+    <p class="result-label">\u5BF9\u5C40\u7ED3\u7B97</p>
+    <h2 id="result-title" tabindex="-1" autofocus><span class="seat-name"></span> \u83B7\u80DC</h2>
+    <p class="result-summary" id="result-summary">${survivor ? "\u5176\u4F59\u4E09\u540D\u73A9\u5BB6\u5747\u5DF2\u9635\u4EA1\uFF0C\u6700\u540E\u4E00\u8258\u98DE\u8239\u8D62\u5F97\u4E86\u8FD9\u573A\u5BF9\u5C40\u3002" : "\u5DF2\u643A\u5E26\u795E\u5668\u7A7F\u8FC7\u5730\u56FE\u8FB9\u7F18\uFF0C\u6210\u529F\u64A4\u79BB\u3002"}</p>
+    <dl class="result-stats">
+      <div><dt>\u6700\u7EC8\u8F6E\u6B21</dt><dd data-result-round></dd></div>
+      <div><dt>${survivor ? "\u5E78\u5B58\u8005\u5750\u6807" : "\u64A4\u79BB\u683C\u5750\u6807"}</dt><dd data-result-hex></dd></div>
+      <div><dt>\u751F\u547D</dt><dd data-result-hp></dd></div>
+      <div><dt>\u80FD\u91CF</dt><dd data-result-energy></dd></div>
+    </dl>
+    ${room ? '<p class="result-rematch"><strong data-rematch-countdown role="timer"></strong><span>\u6CBF\u7528\u672C\u5C40\u5EA7\u4F4D</span></p><p class="error" data-room-notice role="status" hidden></p>' : ""}
+    <div class="result-actions">
+      <button type="button" class="new-game" data-view-final-board>\u67E5\u770B\u68CB\u76D8</button>
+      <button type="button" class="new-game result-continue">${room ? "\u8FD4\u56DE\u5927\u5385" : "\u518D\u6765\u4E00\u5C40"}</button>
+      ${options.recordControls ?? ""}
+    </div>
+  </section>`;
+  const name = panel.querySelector(".seat-name");
+  name.dataset.seat = winner.id;
+  name.textContent = pilotName(winner.name);
+  panel.querySelector("[data-result-round]").textContent = String(round);
+  panel.querySelector("[data-result-hex]").textContent = winner.position;
+  panel.querySelector("[data-result-hp]").textContent = `${winner.hp} / ${winner.maxHp}`;
+  panel.querySelector("[data-result-energy]").textContent = `${winner.energy} / ${winner.maxEnergy}`;
+  panel.querySelector("[data-view-final-board]").addEventListener("click", viewBoard);
+  panel.querySelector(".result-continue").addEventListener("click", () => {
+    closeResult();
+    result?.onContinue();
+  });
+  panel.oncancel = (event2) => {
+    event2.preventDefault();
+    viewBoard();
+  };
+  panel.onclick = (event2) => {
+    if (event2.target === panel) viewBoard();
+  };
+  options.wireRecordExport?.(panel);
+  document.body.append(panel);
+  return panel;
+}
+function reopenMatchResult() {
+  if (!dialog2 || dialog2.open || result?.blocked) return;
+  pendingReveal = false;
+  dialog2.showModal();
+  updateRoomInfo();
+}
+function syncMatchResult(options) {
+  if (!options || options.key !== result?.key) {
+    closeResult();
+    dialog2?.remove();
+    dialog2 = options && createResult(options);
+    pendingReveal = !!options;
   }
-  button.addEventListener("click", onContinue, { once: true });
-  title.focus({ preventScroll: true });
+  result = options;
+  if (options?.blocked && dialog2?.open) {
+    closeResult();
+    pendingReveal = true;
+  } else if (pendingReveal) {
+    reopenMatchResult();
+  } else {
+    updateRoomInfo();
+  }
 }
 
 // src/main.ts
@@ -5465,6 +5693,7 @@ var playerColors = {
   p3: "#ff6d7e",
   p4: "#ffc84a"
 };
+for (const id2 of playerIds) document.documentElement.style.setProperty("--seat-" + id2, playerColors[id2]);
 var terrainLabels = {
   space: "\u6DF1\u7A7A",
   geological: "\u5730\u8D28\u884C\u661F",
@@ -5560,13 +5789,7 @@ var online = new OnlineRoom((changed) => {
       if (sameMatch) openWreckPickerOnArrival(previousState);
     }
   }
-  if (online.lobby) {
-    effectCursor = void 0;
-    clearGameSounds();
-    clearEffects();
-    clearTerrainDie();
-    clearArtifactDrain();
-  }
+  if (!online.view && savedLocal) restoreLocalBoard();
   lastError = online.notice;
   render();
 });
@@ -5590,21 +5813,18 @@ function resetLocalMatch() {
   lastEvents = [{ type: "newGame", message: "\u672C\u5730\u5BF9\u5C40\u5DF2\u91CD\u65B0\u5F00\u59CB\u3002" }];
   render();
 }
-function returnToLocal() {
+function restoreLocalBoard() {
+  if (!savedLocal) return;
   clearGameSounds();
   clearEffects();
   clearTerrainDie();
   clearArtifactDrain();
   effectCursor = void 0;
-  online.lobby = false;
-  if (savedLocal) {
-    state = savedLocal.state;
-    lastEvents = savedLocal.events;
-    savedLocal = void 0;
-  }
+  mapViewport.reset();
+  state = savedLocal.state;
+  lastEvents = savedLocal.events;
+  savedLocal = void 0;
   clearSelection();
-  lastError = "";
-  render();
 }
 function myTurn() {
   const room = online.view;
@@ -5855,55 +6075,71 @@ function run(command) {
   applyLocal(command);
   render();
 }
-function presentOutcome(result, drain) {
+async function beginTurnFromButton() {
+  if (!myTurn() || state.phase !== "draw" || state.pending) return;
+  const playerId = state.activePlayerId;
+  const command = { type: "BEGIN_TURN", playerId };
+  if (online.view) {
+    const accepted = await online.send([command]);
+    if (!accepted || online.view !== accepted) return;
+  } else {
+    const accepted = applyLocal(command);
+    render();
+    if (!accepted) return;
+  }
+  if (state.winnerId || state.activePlayerId !== playerId) return;
+  const ship = app.querySelector(`.map [data-ship="${playerId}"]`);
+  if (ship) mapViewport.focusOn(ship, "current");
+}
+function presentOutcome(result2, drain) {
   if (document.hidden) return 0;
   const reveal = drain && (() => {
     if (online.view || !viewerSeat() || drain.playerId === viewerSeat()) soundAction(["artifact"]);
     return showArtifactDrain(drain, pilotName(state.players[drain.playerId].name));
   });
-  if (!result) return reveal?.() ?? 0;
+  if (!result2) return reveal?.() ?? 0;
   soundAction(["dice"]);
-  const damage = result.damage ? `\u53D7\u5230 ${result.damage} \u70B9\u4F24\u5BB3` : result.roll === 6 ? "\u4F24\u5BB3\u5DF2\u62B5\u6D88" : "\u5B89\u5168\u901A\u8FC7";
-  const reward = { drawn: "\u6478\u5230 1 \u5F20\u9AD8\u7EA7\u724C", awaitingRepair: "\u6062\u590D\u81F3 1 \u70B9\u751F\u547D\u540E\u9886\u724C", eliminated: "\u9A7E\u9A76\u5458\u9635\u4EA1\uFF0C\u65E0\u6CD5\u9886\u53D6\u9AD8\u7EA7\u724C", empty: "\u9AD8\u7EA7\u724C\u5806\u548C\u5F03\u724C\u5806\u5747\u5DF2\u7A7A" }[result.reward];
+  const damage = result2.damage ? `\u53D7\u5230 ${result2.damage} \u70B9\u4F24\u5BB3` : result2.roll === 6 ? "\u4F24\u5BB3\u5DF2\u62B5\u6D88" : "\u5B89\u5168\u901A\u8FC7";
+  const reward = { drawn: "\u6478\u5230 1 \u5F20\u9AD8\u7EA7\u724C", awaitingRepair: "\u6062\u590D\u81F3 1 \u70B9\u751F\u547D\u540E\u9886\u724C", eliminated: "\u9A7E\u9A76\u5458\u9635\u4EA1\uFF0C\u65E0\u6CD5\u9886\u53D6\u9AD8\u7EA7\u724C", empty: "\u9AD8\u7EA7\u724C\u5806\u548C\u5F03\u724C\u5806\u5747\u5DF2\u7A7A" }[result2.reward];
   if (drain) {
     clearTerrainDie();
     prepareArtifactDrain(drain);
   }
   return showTerrainDie(
-    result.roll,
-    pilotName(state.players[result.playerId].name),
+    result2.roll,
+    pilotName(state.players[result2.playerId].name),
     `${damage} \xB7 ${reward}`,
     reveal,
     drain ? clearArtifactDrain : void 0
   );
 }
 function applyLocal(command, automatic = false) {
-  const result = applyCommand(state, command, rng);
-  if (!result.ok) {
+  const result2 = applyCommand(state, command, rng);
+  if (!result2.ok) {
     if (automatic) paused = true;
     failedCommand = command;
-    lastError = result.error;
+    lastError = result2.error;
     return false;
   }
   if (automatic) {
-    const caption = actionCaption(state, result.state, command, result.events);
+    const caption = actionCaption(state, result2.state, command, result2.events);
     if (caption) computerCaption = caption;
   } else computerCaption = "";
   commands.push(command);
   failedCommand = void 0;
   const scale = practice ? pace[botSpeed] : 1;
-  const cues = effectCues(state, result.state, command, result.events);
-  const outcomeDuration = presentOutcome(terrainRollFromEvents(result.events), artifactDrainFromEvents(result.events));
-  soundAction(soundsForFrame({ cues, sounds: publicSoundEvents(state, result.state, result.events) }));
+  const cues = effectCues(state, result2.state, command, result2.events);
+  const outcomeDuration = presentOutcome(terrainRollFromEvents(result2.events), artifactDrainFromEvents(result2.events));
+  soundAction(soundsForFrame({ cues, sounds: publicSoundEvents(state, result2.state, result2.events) }));
   const duration = Math.max(outcomeDuration, playEffects(cues, scale));
   actionShownAt = performance.now();
   const playedCard = command.type === "PLAY_CARD" || command.type === "EQUIP";
   const silentPass = state.pending?.kind === "hackWindow" && command.type === "RESPOND" && !command.cardInstanceId;
   readingTime = playedCard ? 2200 : duration ? duration / scale + 180 : silentPass ? 340 : 850;
   if (duration) effectsUntil = Math.max(effectsUntil, actionShownAt + duration + 75);
-  lastEvents = localHistory(lastEvents, state, command, result.events);
+  lastEvents = localHistory(lastEvents, state, command, result2.events);
   const previousState = state;
-  state = result.state;
+  state = result2.state;
   lastError = "";
   clearSelection();
   if (!automatic) openWreckPickerOnArrival(previousState);
@@ -5994,27 +6230,27 @@ function inspectEquipment(button) {
   const owner = ownerId ? state.players[ownerId] : void 0;
   const item = owner && visibleEquipment(owner).find((instance) => instance.instanceId === button.dataset.inspectEquipment);
   if (!item || !owner) return;
-  const dialog2 = document.createElement("dialog");
-  dialog2.className = "equipment-detail";
-  dialog2.setAttribute("aria-labelledby", "equipment-name");
-  dialog2.innerHTML = `<div class="equipment-art">${printedFace(item, card(item.cardId).cost)}</div>
-    <div class="equipment-copy"><p class="equipment-owner">${escaping(pilotName(owner.name))} \xB7 ${item.deck === "premium" ? "\u9AD8\u7EA7\u88C5\u5907" : "\u57FA\u7840\u88C5\u5907"}</p>
+  const dialog3 = document.createElement("dialog");
+  dialog3.className = "equipment-detail";
+  dialog3.setAttribute("aria-labelledby", "equipment-name");
+  dialog3.innerHTML = `<div class="equipment-art">${printedFace(item, card(item.cardId).cost)}</div>
+    <div class="equipment-copy"><p class="equipment-owner">${seatName(owner)} \xB7 ${item.deck === "premium" ? "\u9AD8\u7EA7\u88C5\u5907" : "\u57FA\u7840\u88C5\u5907"}</p>
       <h2 id="equipment-name">${escaping(cardName(item.cardId))}</h2><p>${escaping(cardText(item.cardId))}</p>
       <button type="button" data-close-equipment autofocus>\u5173\u95ED</button></div>`;
-  dialog2.querySelector("button").onclick = () => dialog2.close();
-  dialog2.onclick = (event2) => {
-    if (event2.target !== dialog2) return;
-    const rect = dialog2.getBoundingClientRect();
-    if (event2.clientX < rect.left || event2.clientX > rect.right || event2.clientY < rect.top || event2.clientY > rect.bottom) dialog2.close();
+  dialog3.querySelector("button").onclick = () => dialog3.close();
+  dialog3.onclick = (event2) => {
+    if (event2.target !== dialog3) return;
+    const rect = dialog3.getBoundingClientRect();
+    if (event2.clientX < rect.left || event2.clientX > rect.right || event2.clientY < rect.top || event2.clientY > rect.bottom) dialog3.close();
   };
-  dialog2.onclose = () => {
-    dialog2.remove();
+  dialog3.onclose = () => {
+    dialog3.remove();
     const trigger = app.querySelector(`[data-inspect-equipment="${CSS.escape(item.instanceId)}"]`);
     trigger?.focus({ preventScroll: true });
     scheduleLocalAction();
   };
-  document.body.append(dialog2);
-  dialog2.showModal();
+  document.body.append(dialog3);
+  dialog3.showModal();
   scheduleLocalAction();
 }
 function mapCell(hexId, moveRoutes, targetRange, effectRange, beamRange, skill, recovery, remoteStep) {
@@ -6043,7 +6279,7 @@ function mapCell(hexId, moveRoutes, targetRange, effectRange, beamRange, skill, 
   return `<button class="hex ${hasMarker ? "occupied" : ""} ${selected ? "selected-hex" : ""} ${canMove && !coreImpact ? "move-range" : ""} ${coreImpact ? "core-impact" : ""} ${canTarget ? "attack-range" : ""} ${isEffect ? "effect-range" : ""} ${isBeam ? "beam-range" : ""} ${isPendingTarget ? "candidate" : ""} ${affected.length ? "skill-target-cell" : ""} ${aimPoint ? "skill-aim" : ""}" data-hex="${hexId}" title="${escaping(title)}" aria-label="${escaping(title)}" style="left:${point.x / MAP_IMAGE.width * 100}%;top:${point.y / MAP_IMAGE.height * 100}%">${marker.art}${markers ? `<span class="fleet fleet-${occupants.length}">${markers}</span>` : ""}</button>`;
 }
 function counterPilotName(id2) {
-  return escaping(pilotName(state.players[id2].name)) + (id2 === viewerSeat() ? "\uFF08\u4F60\uFF09" : "");
+  return seatName(state.players[id2]) + (id2 === viewerSeat() ? "\uFF08\u4F60\uFF09" : "");
 }
 function counterTargetSummary(skill) {
   const { cardId, casterId, targetIds, centreHex, endpoints } = skill;
@@ -6100,29 +6336,29 @@ function pendingPanel(skill) {
     equipmentOverflow: "\u88C5\u5907\u5BB9\u91CF",
     damageUpgrade: "\u4F24\u5BB3\u70B9\u5347\u7EA7"
   };
-  const title = `${pendingLabels[pending2.kind]} \xB7 ${pilotName(owner.name)}`;
+  const title = `${escaping(pendingLabels[pending2.kind])} \xB7 ${seatName(owner)}`;
   if (pending2.kind === "damageUpgrade") {
     if (!canControl(owner.id)) return "";
     const hp = owner.maxHp < 8 ? `<button type="button" data-upgrade="maxHp">\u751F\u547D\u4E0A\u9650 ${owner.maxHp} \u2192 ${owner.maxHp + 1}</button>` : "";
     const energy = owner.maxEnergy < 8 ? `<button type="button" data-upgrade="maxEnergy">\u80FD\u91CF\u4E0A\u9650 ${owner.maxEnergy} \u2192 ${owner.maxEnergy + 1}</button>` : "";
-    return `<section class="pending response-window" data-damage-upgrade="${escaping(owner.id)}"><h3>${escaping(title)}</h3><p>\u6D88\u8017 4 \u70B9\u4F24\u5BB3\u70B9\uFF0C\u63D0\u9AD8\u4E00\u9879\u4E0A\u9650\u3002</p><fieldset class="operation-actions upgrade-options" aria-label="\u9009\u62E9\u5347\u7EA7" ${online.busy ? "disabled" : ""}>${hp}${energy}</fieldset></section>`;
+    return `<section class="pending response-window" data-damage-upgrade="${escaping(owner.id)}"><h3>${title}</h3><p>\u6D88\u8017 4 \u70B9\u4F24\u5BB3\u70B9\uFF0C\u63D0\u9AD8\u4E00\u9879\u4E0A\u9650\u3002</p><fieldset class="operation-actions upgrade-options" aria-label="\u9009\u62E9\u5347\u7EA7" ${online.busy ? "disabled" : ""}>${hp}${energy}</fieldset></section>`;
   }
   if (pending2.kind === "rescue") {
     const target = state.players[pending2.data.targetId];
     const control = canControl(owner.id);
     const instruction = control ? "\u70B9\u51FB\u4E0B\u65B9\u7684\u300C\u4FEE\u590D\u300D\u6062\u590D 1 \u70B9\u751F\u547D\u3002\u53EF\u8FDE\u7EED\u51FA\u724C\uFF0C\u4E5F\u53EF\u653E\u5F03\u6551\u63F4\u3002" : `\u7B49\u5F85${pilotName(owner.name)}\u51B3\u5B9A\u662F\u5426\u6253\u51FA\u300C\u4FEE\u590D\u300D\u3002`;
     return `<section class="pending response-window" data-rescue-target="${escaping(target.id)}"><span class="pending-kicker">\u6FD2\u6B7B\u6551\u63F4</span>
-      <h3>${escaping(pilotName(target.name))} \xB7 \u751F\u547D ${target.hp}</h3><p>\u8FD8\u9700\u6062\u590D ${1 - target.hp} \u70B9\u751F\u547D\u624D\u80FD\u8131\u79BB\u6FD2\u6B7B\u3002</p>
-      <p>${escaping(instruction)}</p>${control ? '<button class="subtle" data-accept-pending>\u653E\u5F03\u6551\u63F4</button>' : ""}</section>`;
+      <h3>${seatName(target)} \xB7 \u751F\u547D ${target.hp}</h3><p>\u8FD8\u9700\u6062\u590D ${1 - target.hp} \u70B9\u751F\u547D\u624D\u80FD\u8131\u79BB\u6FD2\u6B7B\u3002</p>
+      <p>${formatPilotMentions(instruction)}</p>${control ? '<button class="subtle" data-accept-pending>\u653E\u5F03\u6551\u63F4</button>' : ""}</section>`;
   }
   if (pending2.kind === "harvestPick") {
     const canPick = canControl(owner.id) && !online.busy;
     const revealed = pending2.data.revealed;
-    return `<section class="pending"><h3>${escaping(title)}</h3><p>${canPick ? "\u9009\u62E9\u4E00\u5F20\u516C\u5F00\u7684\u57FA\u7840\u724C\u52A0\u5165\u624B\u724C\u3002" : `\u7B49\u5F85${escaping(pilotName(owner.name))}\u9009\u62E9\u8865\u7ED9\u3002`}</p>
+    return `<section class="pending"><h3>${title}</h3><p>${canPick ? "\u9009\u62E9\u4E00\u5F20\u516C\u5F00\u7684\u57FA\u7840\u724C\u52A0\u5165\u624B\u724C\u3002" : `\u7B49\u5F85${seatName(owner)}\u9009\u62E9\u8865\u7ED9\u3002`}</p>
       <fieldset class="hand harvest-offer" aria-label="\u4E30\u6536\u65E5\u516C\u5F00\u8865\u7ED9">${revealed.map((c) => cardButton(c, owner, canPick, !canPick, true)).join("")}</fieldset></section>`;
   }
   if (pending2.kind !== "hackWindow" && !canControl(owner.id)) {
-    return `<section class="pending"><h3>${escaping(title)}</h3><p>\u7B49\u5F85${escaping(pilotName(owner.name))}\u54CD\u5E94\u3002</p></section>`;
+    return `<section class="pending"><h3>${title}</h3><p>\u7B49\u5F85${seatName(owner)}\u54CD\u5E94\u3002</p></section>`;
   }
   if (pending2.kind === "equipmentOverflow") {
     const required = Number(pending2.data.required);
@@ -6132,17 +6368,17 @@ function pendingPanel(skill) {
       return `<label><input type="checkbox" data-discard-equipment value="${escaping(item.instanceId)}" ${checked ? "checked" : ""} ${!checked && selected >= required ? "disabled" : ""}>
         <span><strong>${escaping(cardName(item.cardId))}</strong><small>${escaping(cardText(item.cardId))}</small></span></label>`;
     }).join("");
-    return `<section class="pending discard-window" data-equipment-overflow><h3>${escaping(pilotName(owner.name))} \xB7 \u9009\u62E9\u8981\u5F03\u7F6E\u7684\u88C5\u5907</h3>
+    return `<section class="pending discard-window" data-equipment-overflow><h3>${seatName(owner)} \xB7 \u9009\u62E9\u8981\u5F03\u7F6E\u7684\u88C5\u5907</h3>
       <fieldset class="overflow-options" ${online.busy ? "disabled" : ""}><legend>\u8239\u4E0A\u6709 ${owner.equipment.length} \u4EF6\u88C5\u5907\uFF0C\u5269\u4F59 ${equipmentLimit(owner)} \u4E2A\u88C5\u5907\u69FD\u3002</legend>${options}</fieldset>
       <span class="discard-count" aria-live="polite">\u5DF2\u9009 <strong>${selected} / ${required}</strong> \u4EF6</span>
       <button type="button" data-confirm-equipment-discard ${selected === required && !online.busy ? "" : "disabled"}>\u786E\u8BA4\u5F03\u7F6E</button></section>`;
   }
   if (pending2.kind === "remoteFollowup") {
-    return `<section class="pending response-window"><h3>\u8FFD\u52A0\u9065\u63A7</h3><p>${escaping(pendingPrompt())}</p><button class="subtle" data-accept-pending>\u653E\u5F03\u8FFD\u52A0</button></section>`;
+    return `<section class="pending response-window"><h3>\u8FFD\u52A0\u9065\u63A7</h3><p>${formatPilotMentions(pendingPrompt())}</p><button class="subtle" data-accept-pending>\u653E\u5F03\u8FFD\u52A0</button></section>`;
   }
   if (defendingEnhancedShoot()) {
-    return `<section class="pending response-window"><h3>\u5F3A\u5316\u5C04\u51FB \xB7 ${escaping(pilotName(owner.name))}</h3>
-      <p>${escaping(pendingPrompt())}</p><p>\u5DF2\u9009\u95EA\u907F ${selectedDiscardIds.size} / 2</p>
+    return `<section class="pending response-window"><h3>\u5F3A\u5316\u5C04\u51FB \xB7 ${seatName(owner)}</h3>
+      <p>${formatPilotMentions(pendingPrompt())}</p><p>\u5DF2\u9009\u95EA\u907F ${selectedDiscardIds.size} / 2</p>
       <button data-confirm-dodges ${selectedDiscardIds.size === 2 ? "" : "disabled"}>\u6253\u51FA\u4E24\u5F20\u95EA\u907F</button>
       <button class="danger" data-accept-pending>\u627F\u53D7 2 \u70B9\u4F24\u5BB3</button></section>`;
   }
@@ -6167,31 +6403,31 @@ function pendingPanel(skill) {
       const didPass = passed.has(id2);
       const autoPass = practice && !online.view && !hack;
       if (!canControl(id2)) {
-        return `<div class="hack-pilot"><span style="--pilot:${playerColors[id2]}">${escaping(pilotName(pilot.name))}</span><em>${didPass ? "\u5DF2\u653E\u5F03" : "\u7B49\u5F85\u54CD\u5E94"}</em></div>`;
+        return `<div class="hack-pilot">${seatName(pilot)}<em>${didPass ? "\u5DF2\u653E\u5F03" : "\u7B49\u5F85\u54CD\u5E94"}</em></div>`;
       }
-      return `<div class="hack-pilot ${didPass ? "passed" : ""}"><span style="--pilot:${playerColors[id2]}">${escaping(pilotName(pilot.name))}</span><em>${didPass ? "\u5DF2\u653E\u5F03" : hack ? "\u6301\u6709\u9ED1\u5BA2\u653B\u51FB" : "\u6CA1\u6709\u9ED1\u5BA2\u653B\u51FB"}</em>${!didPass && hack ? `<button data-hack="${hack.instanceId}" data-hack-owner="${id2}">\u6253\u51FA\u9ED1\u5BA2\u653B\u51FB</button>` : ""}${!didPass && !autoPass ? `<button class="subtle" data-pass="${id2}">\u653E\u5F03\u53CD\u5236</button>` : ""}</div>`;
+      return `<div class="hack-pilot ${didPass ? "passed" : ""}">${seatName(pilot)}<em>${didPass ? "\u5DF2\u653E\u5F03" : hack ? "\u6301\u6709\u9ED1\u5BA2\u653B\u51FB" : "\u6CA1\u6709\u9ED1\u5BA2\u653B\u51FB"}</em>${!didPass && hack ? `<button data-hack="${hack.instanceId}" data-hack-owner="${id2}">\u6253\u51FA\u9ED1\u5BA2\u653B\u51FB</button>` : ""}${!didPass && !autoPass ? `<button class="subtle" data-pass="${id2}">\u653E\u5F03\u53CD\u5236</button>` : ""}</div>`;
     }).join("")}</div>
       <p class="hack-footer">${latest ? "\u6240\u6709\u5B58\u6D3B\u73A9\u5BB6\u653E\u5F03\u540E\uFF0C\u4ECE\u6700\u540E\u6253\u51FA\u7684\u9ED1\u5BA2\u653B\u51FB\u5F00\u59CB\u7ED3\u7B97\u3002" : "\u6240\u6709\u5B58\u6D3B\u73A9\u5BB6\u653E\u5F03\u540E\uFF0C\u539F\u6280\u80FD\u751F\u6548\u3002"}</p>
     </section>`;
   }
-  if (pending2.kind === "remoteMove") return `<section class="pending"><h3>${escaping(title)}</h3><p>\u6BCF\u6B65\u6D88\u8017\u76EE\u6807 1 \u80FD\u91CF\uFF0C\u8017\u5C3D\u5373\u7ED3\u675F\u3002\u9ED1\u6D1E\u8FB9\u7F18\u683C\u53EF\u6B63\u5E38\u8FDB\u5165\u3002\u649E\u5230\u6838\u5FC3\u4F1A\u7ED3\u7B97 2 \u70B9\u5730\u5F62\u4F24\u5BB3\u3001\u6E05\u7A7A\u80FD\u91CF\uFF0C\u5E76\u5F39\u56DE\u8FDB\u5165\u524D\u7684\u683C\u5B50\u3002</p></section>`;
+  if (pending2.kind === "remoteMove") return `<section class="pending"><h3>${title}</h3><p>\u6BCF\u6B65\u6D88\u8017\u76EE\u6807 1 \u80FD\u91CF\uFF0C\u8017\u5C3D\u5373\u7ED3\u675F\u3002\u9ED1\u6D1E\u8FB9\u7F18\u683C\u53EF\u6B63\u5E38\u8FDB\u5165\u3002\u649E\u5230\u6838\u5FC3\u4F1A\u7ED3\u7B97 2 \u70B9\u5730\u5F62\u4F24\u5BB3\u3001\u6E05\u7A7A\u80FD\u91CF\uFF0C\u5E76\u5F39\u56DE\u8FDB\u5165\u524D\u7684\u683C\u5B50\u3002</p></section>`;
   if (pending2.kind === "tetherAnchor") {
     const target = state.players[pending2.data.targetId];
-    return `<section class="pending"><h3>\u4E3A${escaping(pilotName(target.name))}\u9009\u62E9\u78C1\u529B\u94FE\u951A\u70B9</h3><p>\u4ECE\u8FD9\u8258\u8239\u5468\u56F4 5 \u683C\u5185\u9009\u62E9\u951A\u70B9\u3002\u70B9\u51FB\u9AD8\u4EAE\u7684\u7EA2\u8272\u6216\u7D2B\u8272\u661F\u7403\u3001\u7EFF\u8272\u7A7A\u95F4\u7AD9\uFF0C\u6216\u70B9\u51FB\u53E6\u4E00\u540D\u9AD8\u4EAE\u9A7E\u9A76\u5458\u7684\u540D\u5B57\u3002</p></section>`;
+    return `<section class="pending"><h3>\u4E3A${seatName(target)}\u9009\u62E9\u78C1\u529B\u94FE\u951A\u70B9</h3><p>\u4ECE\u8FD9\u8258\u8239\u5468\u56F4 5 \u683C\u5185\u9009\u62E9\u951A\u70B9\u3002\u70B9\u51FB\u9AD8\u4EAE\u7684\u7EA2\u8272\u6216\u7D2B\u8272\u661F\u7403\u3001\u7EFF\u8272\u7A7A\u95F4\u7AD9\uFF0C\u6216\u70B9\u51FB\u53E6\u4E00\u540D\u9AD8\u4EAE\u9A7E\u9A76\u5458\u7684\u540D\u5B57\u3002</p></section>`;
   }
   if (pending2.kind === "enhancedDodgePenalty") {
     const required = Math.min(2, owner.hand.filter((instance) => instance.cardId !== "artifact").length);
-    return `<section class="pending discard-window"><span class="pending-kicker">\u9700\u8981\u5F03\u724C</span><h3>${escaping(title)}</h3><p>\u5F3A\u5316\u95EA\u907F\u5DF2\u62B5\u6D88\u6B64\u6B21\u653B\u51FB\u3002${escaping(pilotName(owner.name))}\u987B\u5F03\u7F6E ${required} \u5F20\u624B\u724C\uFF0C\u795E\u5668\u4E0D\u80FD\u5F03\u7F6E\u3002</p><div class="discard-count">\u5DF2\u9009 <strong>${selectedDiscardIds.size} / ${required}</strong></div><button data-confirm-penalty="true" ${selectedDiscardIds.size === required ? "" : "disabled"}>\u786E\u8BA4\u5F03\u724C</button></section>`;
+    return `<section class="pending discard-window"><span class="pending-kicker">\u9700\u8981\u5F03\u724C</span><h3>${title}</h3><p>\u5F3A\u5316\u95EA\u907F\u5DF2\u62B5\u6D88\u6B64\u6B21\u653B\u51FB\u3002${seatName(owner)}\u987B\u5F03\u7F6E ${required} \u5F20\u624B\u724C\uFF0C\u795E\u5668\u4E0D\u80FD\u5F03\u7F6E\u3002</p><div class="discard-count">\u5DF2\u9009 <strong>${selectedDiscardIds.size} / ${required}</strong></div><button data-confirm-penalty="true" ${selectedDiscardIds.size === required ? "" : "disabled"}>\u786E\u8BA4\u5F03\u724C</button></section>`;
   }
   if (pending2.kind === "handLimitDiscard") {
     const required = pending2.data.required;
-    return `<section class="pending discard-window"><span class="pending-kicker">\u624B\u724C\u4E0A\u9650</span><h3>${escaping(pilotName(owner.name))}\u6700\u591A\u4FDD\u7559 ${owner.maxHp} \u5F20\u624B\u724C</h3><p>\u8BF7\u9009\u62E9 ${required} \u5F20\u624B\u724C\u5F03\u7F6E\uFF0C\u795E\u5668\u4E0D\u80FD\u5F03\u7F6E\u3002</p><div class="discard-count">\u5DF2\u9009 <strong>${selectedDiscardIds.size} / ${required}</strong></div><button data-confirm-hand-limit="true" ${selectedDiscardIds.size === required ? "" : "disabled"}>\u5F03\u724C\u5E76\u7ED3\u675F\u56DE\u5408</button></section>`;
+    return `<section class="pending discard-window"><span class="pending-kicker">\u624B\u724C\u4E0A\u9650</span><h3>${seatName(owner)}\u6700\u591A\u4FDD\u7559 ${owner.maxHp} \u5F20\u624B\u724C</h3><p>\u8BF7\u9009\u62E9 ${required} \u5F20\u624B\u724C\u5F03\u7F6E\uFF0C\u795E\u5668\u4E0D\u80FD\u5F03\u7F6E\u3002</p><div class="discard-count">\u5DF2\u9009 <strong>${selectedDiscardIds.size} / ${required}</strong></div><button data-confirm-hand-limit="true" ${selectedDiscardIds.size === required ? "" : "disabled"}>\u5F03\u724C\u5E76\u7ED3\u675F\u56DE\u5408</button></section>`;
   }
   if (pending2.kind === "focusedArcFollowup") {
-    return `<section class="pending"><h3>${escaping(title)}</h3><p>\u53D1\u52A8\u805A\u80FD\u7535\u5F27\u53D1\u5C04\u5668\uFF0C\u53EF\u5F3A\u5236\u5C04\u51FB\u547D\u4E2D\u5E76\u9020\u6210 2 \u70B9\u4F24\u5BB3\u3002</p><button data-arc-decline="true">\u653E\u5F03\u8FFD\u51FB</button><p>\u70B9\u51FB\u624B\u724C\u5373\u5F03\u7F6E\u8BE5\u724C\u5E76\u53D1\u52A8\u6548\u679C\u3002\u795E\u5668\u4E0D\u80FD\u5F03\u7F6E\u3002</p></section>`;
+    return `<section class="pending"><h3>${title}</h3><p>\u53D1\u52A8\u805A\u80FD\u7535\u5F27\u53D1\u5C04\u5668\uFF0C\u53EF\u5F3A\u5236\u5C04\u51FB\u547D\u4E2D\u5E76\u9020\u6210 2 \u70B9\u4F24\u5BB3\u3002</p><button data-arc-decline="true">\u653E\u5F03\u8FFD\u51FB</button><p>\u70B9\u51FB\u624B\u724C\u5373\u5F03\u7F6E\u8BE5\u724C\u5E76\u53D1\u52A8\u6548\u679C\u3002\u795E\u5668\u4E0D\u80FD\u5F03\u7F6E\u3002</p></section>`;
   }
   const noResponse = pending2.kind === "damageResponse" ? "\u627F\u53D7 1 \u70B9\u4F24\u5BB3" : pending2.kind === "droneDodge" ? "\u627F\u53D7 2 \u70B9\u4F24\u5BB3" : pending2.kind === "beamDodge" ? "\u4E0D\u5F03\u5C04\u51FB\uFF0C\u7ED3\u7B97\u5149\u7EBF" : "\u653E\u5F03\u5C04\u51FB\uFF0C\u627F\u53D7 1 \u70B9\u4F24\u5BB3";
-  return `<section class="pending response-window"><span class="pending-kicker">\u7B49\u5F85\u54CD\u5E94</span><h3>${escaping(title)}</h3><p>${escaping(pendingPrompt() ?? "\u8BF7\u9009\u62E9\u5982\u4F55\u54CD\u5E94\u3002")}</p><button class="danger" data-accept-pending="true">${noResponse}</button></section>`;
+  return `<section class="pending response-window"><span class="pending-kicker">\u7B49\u5F85\u54CD\u5E94</span><h3>${title}</h3><p>${formatPilotMentions(pendingPrompt() ?? "\u8BF7\u9009\u62E9\u5982\u4F55\u54CD\u5E94\u3002")}</p><button class="danger" data-accept-pending="true">${noResponse}</button></section>`;
 }
 function selectionTray() {
   const selected = selectedCard();
@@ -6239,7 +6475,7 @@ function selectionTray() {
     instruction = "\u5BF9\u81EA\u5DF1\u4F7F\u7528\u6B64\u724C\u3002";
     confirmLabel = `\u4F7F\u7528\u300C${name}\u300D`;
   }
-  return `<section class="operation-tray"><span class="operation-kicker">\u5DF2\u9009\u724C \xB7 ${cost} \u80FD\u91CF</span><strong>${escaping(name)}</strong><p>${escaping(noEnergy ? `\u9700\u8981 ${cost} \u70B9\u80FD\u91CF\uFF0C\u5F53\u524D\u5269\u4F59 ${actor().energy} \u70B9\u3002` : instruction)}</p><div class="operation-actions"><button data-confirm-selected="true" ${ready ? "" : "disabled"}>${escaping(confirmLabel)}</button><button class="subtle" data-clear="true">\u53D6\u6D88</button></div></section>`;
+  return `<section class="operation-tray"><span class="operation-kicker">\u5DF2\u9009\u724C \xB7 ${cost} \u80FD\u91CF</span><strong>${escaping(name)}</strong><p>${formatPilotMentions(noEnergy ? `\u9700\u8981 ${cost} \u70B9\u80FD\u91CF\uFF0C\u5F53\u524D\u5269\u4F59 ${actor().energy} \u70B9\u3002` : instruction)}</p><div class="operation-actions"><button data-confirm-selected="true" ${ready ? "" : "disabled"}>${escaping(confirmLabel)}</button><button class="subtle" data-clear="true">\u53D6\u6D88</button></div></section>`;
 }
 function wreckSelectionTray(indices) {
   if (!wreckPicker) return "";
@@ -6249,29 +6485,32 @@ function wreckSelectionTray(indices) {
     const ownerId = state.deathDrops[index].playerId;
     const known = ownerId && state.players[ownerId];
     if (known && (known.id !== wreckPicker?.ownerId || owned.length < 2)) return "";
-    const label = `${known ? escaping(pilotName(known.name)) : "\u672A\u77E5\u9A7E\u9A76\u5458"} \xB7 \u6B8B\u9AB8 ${order + 1}`;
+    const label = `${known ? seatName(known) : "\u672A\u77E5\u9A7E\u9A76\u5458"} \xB7 \u6B8B\u9AB8 ${order + 1}`;
     return `<button type="button" data-wreck-index="${index}" aria-pressed="${wreckPicker?.index === index}">${label}</button>`;
   }).join("");
   const selected = wreckPicker.index;
   const chosen = selected !== void 0 && indices.includes(selected);
-  const hint = chosen ? `\u5DF2\u9009\u62E9${owner ? escaping(pilotName(owner.name)) + "\u7684" : "\u672A\u77E5\u9A7E\u9A76\u5458\u7684"}\u6B8B\u9AB8 ${indices.indexOf(selected) + 1}\u3002` : owned.length > 1 ? "\u8FD9\u540D\u9A7E\u9A76\u5458\u5728\u6B64\u5904\u6709\u591A\u5904\u6B8B\u9AB8\uFF0C\u8BF7\u9009\u62E9\u5176\u4E2D\u4E00\u5904\u3002" : indices.some((index) => state.players[state.deathDrops[index].playerId ?? ""]) ? "\u70B9\u51FB\u661F\u56FE\u4E0B\u65B9\u9AD8\u4EAE\u7684\u9A7E\u9A76\u5458\u9762\u677F\uFF0C\u9009\u62E9\u8981\u62FE\u53D6\u7684\u6B8B\u9AB8\u3002" : "\u8BF7\u9009\u62E9\u8981\u62FE\u53D6\u7684\u6B8B\u9AB8\u3002";
+  const hint = chosen ? `\u5DF2\u9009\u62E9${owner ? seatName(owner) + "\u7684" : "\u672A\u77E5\u9A7E\u9A76\u5458\u7684"}\u6B8B\u9AB8 ${indices.indexOf(selected) + 1}\u3002` : owned.length > 1 ? "\u8FD9\u540D\u9A7E\u9A76\u5458\u5728\u6B64\u5904\u6709\u591A\u5904\u6B8B\u9AB8\uFF0C\u8BF7\u9009\u62E9\u5176\u4E2D\u4E00\u5904\u3002" : indices.some((index) => state.players[state.deathDrops[index].playerId ?? ""]) ? "\u70B9\u51FB\u661F\u56FE\u4E0B\u65B9\u9AD8\u4EAE\u7684\u9A7E\u9A76\u5458\u9762\u677F\uFF0C\u9009\u62E9\u8981\u62FE\u53D6\u7684\u6B8B\u9AB8\u3002" : "\u8BF7\u9009\u62E9\u8981\u62FE\u53D6\u7684\u6B8B\u9AB8\u3002";
   return `<section class="operation-tray" data-wreck-picker><strong>\u9009\u62E9\u6B8B\u9AB8</strong><p>${hint}</p><div class="operation-actions">${options}<button data-confirm-wreck ${chosen ? "" : "disabled"}>\u786E\u8BA4\u62FE\u53D6</button><button class="subtle" data-cancel-wreck>\u53D6\u6D88</button></div></section>`;
 }
 function actionPanel(lootIndices) {
   const current = actor();
   const room = online.view;
+  if (state.phase === "finished" && state.winnerId) {
+    return `<section class="command-centre"><div class="turn-line"><span class="round-stamp"><b>${String(state.round).padStart(2, "0")}</b>\u8F6E\u6B21</span><div><span class="phase-label">\u5BF9\u5C40\u7ED3\u675F</span><strong>${seatName(state.players[state.winnerId])} \u83B7\u80DC</strong></div></div><div class="controls"><button type="button" data-show-result>\u67E5\u770B\u7ED3\u7B97</button></div></section>`;
+  }
   const countdown = current.eliminated && state.phase === "draw" ? current.deathCountdown : null;
   const waitingFor = waitingForDecision();
   const phaseLabel = state.pending?.kind === "damageUpgrade" ? "\u4F24\u5BB3\u70B9\u5347\u7EA7" : state.pending || waitingFor ? "\u7B49\u5F85\u54CD\u5E94" : countdown !== null ? "\u590D\u6D3B\u5012\u8BA1\u65F6" : phaseLabels[state.phase];
   const headingPilot = state.pending?.kind === "damageUpgrade" ? state.players[state.pending.actorId] : current;
-  const turnHeading = `<div class="turn-line"><span class="round-stamp"><b>${String(state.round).padStart(2, "0")}</b>\u8F6E\u6B21</span><div><span class="phase-label">${phaseLabel}</span><strong>${escaping(pilotName(headingPilot.name))}</strong></div></div>`;
+  const turnHeading = `<div class="turn-line"><span class="round-stamp"><b>${String(state.round).padStart(2, "0")}</b>\u8F6E\u6B21</span><div><span class="phase-label">${phaseLabel}</span><strong>${seatName(headingPilot)}</strong></div></div>`;
   const pile = room ? room.premiumPile : premiumPileInfo(state);
   let pileMeter = "";
   if (pile) {
     const odds = pile.artifactInPile && pile.remaining > 0 ? `\u4E0B\u5F20\u4E3A\u795E\u5668 <b>${Number((100 / pile.remaining).toFixed(1))}%</b>` : "\u795E\u5668\u5DF2\u51FA\u73B0";
     pileMeter = `<span class="premium-pile"><span>\u9AD8\u7EA7\u724C\u5806\u5269\u4F59 <b>${pile.remaining}</b> \u5F20</span><span>${odds}</span></span>`;
   }
-  const phasePrompt = (hint2) => `<div class="phase-prompt"><p>${escaping(hint2)}</p>${pileMeter}</div>`;
+  const phasePrompt = (hint2) => `<div class="phase-prompt"><p>${formatPilotMentions(hint2)}</p>${pileMeter}</div>`;
   if (room && room.occupied.length < 4) {
     const isHost = room.hostSeat === room.seat;
     const hint2 = !room.hostSeat ? "\u56DB\u4EBA\u5230\u9F50\u540E\u5F00\u5C40\u3002" : isHost ? `\u53EF\u4EE5\u7EE7\u7EED\u9080\u8BF7\u597D\u53CB\uFF0C\u4E5F\u53EF\u4EE5\u8BA9\u7535\u8111\u63A5\u7BA1\u5269\u4F59 ${4 - room.occupied.length} \u4E2A\u7A7A\u4F4D\u3002` : "\u7B49\u5F85\u5176\u4ED6\u597D\u53CB\u52A0\u5165\uFF0C\u6216\u7531\u623F\u4E3B\u7528\u7535\u8111\u8865\u9F50\u7A7A\u4F4D\u3002";
@@ -6347,9 +6586,9 @@ function rangeLegend(selected, skill, remoteSteps, moveRoutes) {
 var copyRecordButton = '<button type="button" class="new-game" data-copy-record>\u590D\u5236\u5BF9\u5C40\u8BB0\u5F55</button>';
 var downloadRecordButton = '<button type="button" class="new-game" data-download-record>\u4E0B\u8F7D JSON</button>';
 var previousRecordButton = '<button type="button" class="new-game" data-download-previous>\u4E0B\u8F7D\u4E0A\u4E00\u5C40</button>';
-function wireRecordExport() {
+function wireRecordExport(scope = app) {
   const room = online.view;
-  for (const button of app.querySelectorAll("[data-copy-record], [data-download-record], [data-download-previous]")) {
+  for (const button of scope.querySelectorAll("[data-copy-record], [data-download-record], [data-download-previous]")) {
     const previous = button.hasAttribute("data-download-previous");
     const matchNumber = (room?.matchNumber ?? 1) - (previous ? 1 : 0);
     button.onclick = async () => {
@@ -6381,7 +6620,11 @@ function wireRecordExport() {
     };
   }
 }
-function battleLogLines() {
+function seatName(player2) {
+  return `<span class="seat-name" data-seat="${escaping(player2.id)}">${escaping(pilotName(player2.name))}</span>`;
+}
+var formatPilotMentions;
+function pilotMentionFormatter() {
   const seats2 = /* @__PURE__ */ new Map();
   for (const [index, id2] of playerIds.entries()) {
     seats2.set(defaultPilotNames[index], id2);
@@ -6390,44 +6633,57 @@ function battleLogLines() {
   }
   const names = [...seats2.keys()].sort((a, b) => b.length - a.length).map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
   const mention = new RegExp(`(?<!\\w)(${names.join("|")})(?!\\w)`, "g");
+  return (message, log = false) => message.split(mention).map((part, index) => {
+    const text = escaping(part);
+    if (index % 2 === 0) return text;
+    const id2 = seats2.get(part);
+    return `<span class="seat-name" data-seat="${id2}"${log ? ` data-log-pilot="${id2}"` : ""}>${text}</span>`;
+  }).join("");
+}
+function battleLogLines() {
   return [...lastEvents].reverse().map((entry) => {
-    const line = msg(entry.message).split(mention).map((part, index) => {
-      const text = escaping(part);
-      if (index % 2 === 0) return text;
-      const id2 = seats2.get(part);
-      return `<span data-log-pilot="${id2}" style="--pilot:${playerColors[id2]}">${text}</span>`;
-    }).join("");
+    const line = formatPilotMentions(msg(entry.message), true);
     return `<li${entry.type === "voidPhaseEnded" ? ' class="phase-ended"' : ""}>${line}</li>`;
   }).join("");
 }
+function syncDialogs() {
+  syncRoomLobby(online);
+  const room = online.view;
+  const winner = state.phase === "finished" && state.winnerId && state.players[state.winnerId];
+  if (!winner) {
+    syncMatchResult();
+    return;
+  }
+  syncMatchResult({
+    key: room ? `${room.code}/${room.matchNumber ?? 1}` : `local/${seed}`,
+    winner,
+    round: state.round,
+    reason: state.winReason,
+    onContinue: room ? () => online.showLobby() : resetLocalMatch,
+    room: room && { matchNumber: room.matchNumber ?? 1, ...room.nextMatchAt !== void 0 && { nextMatchAt: room.nextMatchAt }, notice: online.notice, now: online.serverNow },
+    blocked: online.lobby || !document.querySelector(".match-result-dialog[open]") && !!document.querySelector("dialog:modal"),
+    recordControls: room ? copyRecordButton + downloadRecordButton : practice ? copyRecordButton : "",
+    wireRecordExport
+  });
+}
+var lastBoardState;
+var lobbyWasOpen = false;
 function render() {
   const attentionRoom = online.view;
   const readyForInput = !online.lobby && !waitingForDecision() && (!attentionRoom || attentionRoom.occupied.length === 4);
   const attentionMatch = attentionRoom ? `${attentionRoom.code}/${attentionRoom.matchNumber ?? 1}/${attentionRoom.seat}` : `local/${seed}/${practice}`;
   syncAttention(readyForInput ? attentionFor(state, viewerSeat(), attentionMatch, attentionRoom?.revision ?? commands.length, practice && !attentionRoom) : void 0);
-  const musicScope = online.lobby ? void 0 : attentionRoom ? "room:" + attentionRoom.code : state.phase === "finished" ? void 0 : "local";
+  const musicScope = attentionRoom ? "room:" + attentionRoom.code : state.phase === "finished" ? void 0 : "local";
   syncRoomMusic(musicScope, musicScope && attentionRoom ? attentionRoom.roomMusic : void 0, online.serverNow);
   scheduleLocalAction();
-  if (online.lobby) {
-    showRoomLobby(app, online, returnToLocal);
+  const onlyMenu = (online.lobby || lobbyWasOpen) && lastBoardState === state;
+  lobbyWasOpen = online.lobby;
+  if (onlyMenu) {
+    syncDialogs();
     return;
   }
-  if (state.phase === "finished" && state.winnerId) {
-    const room2 = online.view;
-    showMatchResult(
-      app,
-      state.players[state.winnerId],
-      state.round,
-      state.winReason,
-      room2 ? () => online.exit() : resetLocalMatch,
-      room2 && { matchNumber: room2.matchNumber ?? 1, ...room2.nextMatchAt !== void 0 && { nextMatchAt: room2.nextMatchAt }, notice: online.notice }
-    );
-    if (practice || room2) {
-      app.querySelector(".result-panel")?.insertAdjacentHTML("beforeend", copyRecordButton + (room2 ? downloadRecordButton : ""));
-      wireRecordExport();
-    }
-    return;
-  }
+  lastBoardState = state;
+  formatPilotMentions = pilotMentionFormatter();
   const current = actor();
   const selected = selectedCard();
   const isActionPreview = myTurn() && state.phase === "action" && !state.pending;
@@ -6445,7 +6701,7 @@ function render() {
   const handOwner = state.players[handViewer()];
   const allowed = pendingCardChoices(handOwner);
   const responseIds = new Set(allowed?.map((c) => c.instanceId));
-  const waitingHand = online.busy || !!waitingForDecision() || (state.pending ? !allowed : !myTurn() || state.phase === "draw");
+  const waitingHand = state.phase === "finished" || online.busy || !!waitingForDecision() || (state.pending ? !allowed : !myTurn() || state.phase === "draw");
   const handView = [room?.code, room?.matchNumber, handOwner.id].join("/");
   const selectionFull = selectedDiscardIds.size >= selectionLimit(handOwner);
   const handCards = handOwner.hand.map((instance) => {
@@ -6462,20 +6718,20 @@ function render() {
   const recordControls = room ? copyRecordButton + downloadRecordButton + (room.matchNumber > 1 ? previousRecordButton : "") : practice ? copyRecordButton : "";
   app.innerHTML = `<div class="app-shell">
     <header class="topbar"><div class="brand">${orbitMark}<div class="wordmark"><h1>\u9ED1\u6D1E\u795E\u5668</h1><span lang="en">BLACK HOLE ARTIFACT</span></div></div>
-      <span class="eyebrow">${room ? `\u623F\u95F4 <b data-room-code>${escaping(room.code)}</b> \xB7 <span data-room-match>\u7B2C ${room.matchNumber ?? 1} \u5C40</span> \xB7 ${escaping(pilotName(handOwner.name))} \xB7 ${room.occupied.length}/4` : practice ? `\u672C\u5730\u7535\u8111\u5BF9\u6218 \xB7 \u4F60\u662F${escaping(pilotName(handOwner.name))}` : "\u672C\u5730\u540C\u5C4F"}</span><div class="controls">
+      <span class="eyebrow">${room ? `\u623F\u95F4 <b data-room-code>${escaping(room.code)}</b> \xB7 <span data-room-match>\u7B2C ${room.matchNumber ?? 1} \u5C40</span> \xB7 ${seatName(handOwner)} \xB7 ${room.occupied.length}/4` : practice ? `\u672C\u5730\u7535\u8111\u5BF9\u6218 \xB7 \u4F60\u662F${seatName(handOwner)}` : "\u672C\u5730\u540C\u5C4F"}</span><div class="controls">
       ${room ? "" : `<button data-switch-mode>${practice ? "\u5207\u6362\u5230\u540C\u5C4F\u5BF9\u6218" : "\u5207\u6362\u5230\u7535\u8111\u5BF9\u6218"}</button>`}
       ${musicControls}
       <button type="button" data-sound-review>\u97F3\u6548\u8BD5\u542C</button>${room ? "<button data-copy-room>\u590D\u5236\u9080\u8BF7\u94FE\u63A5</button>" : ""}${!roomsAvailable ? "" : `<button data-lobby ${online.busy ? "disabled" : ""}>${room ? "\u623F\u95F4\u83DC\u5355" : "\u8054\u673A\u5BF9\u6218"}</button>`}${room ? "" : '<button class="subtle" data-new-game>\u91CD\u65B0\u5F00\u5C40</button>'}</div></header>
     <main class="layout">
       <section class="board-column" aria-label="\u6218\u573A">
-        <div class="board-panel"><div class="board-heading"><h2>${compass}\u6218\u672F\u661F\u56FE</h2>${practice && !room && computerCaption ? `<p class="action-caption" role="status">${escaping(computerCaption)}</p>` : ""}<span class="map-legend">${state.deathDrops.length ? '<span class="wreck-key"><svg viewBox="0 0 96 96" aria-hidden="true"><use href="#wreck-sprite"/></svg>\u6B8B\u9AB8</span>' : ""}${playerIds.some((id2) => state.players[id2].eliminated) ? '<span class="spawn-key">\u2316 \u590D\u6D3B\u70B9</span>' : ""}${rangeLegend(preview, skill, remoteSteps, moveRoutes)}</span></div>
+        <div class="board-panel"><div class="board-heading"><h2>${compass}\u6218\u672F\u661F\u56FE</h2>${practice && !room && computerCaption ? `<p class="action-caption" role="status">${formatPilotMentions(computerCaption)}</p>` : ""}<span class="map-legend">${state.deathDrops.length ? '<span class="wreck-key"><svg viewBox="0 0 96 96" aria-hidden="true"><use href="#wreck-sprite"/></svg>\u6B8B\u9AB8</span>' : ""}${playerIds.some((id2) => state.players[id2].eliminated) ? '<span class="spawn-key">\u2316 \u590D\u6D3B\u70B9</span>' : ""}${rangeLegend(preview, skill, remoteSteps, moveRoutes)}</span></div>
           <div class="table"><div class="map-frame"><div class="map" aria-label="\u5BF9\u6218\u5730\u56FE" style="--hex-width:${100 * MAP_IMAGE.columnStep / MAP_IMAGE.width}%;--hex-height:${200 * MAP_IMAGE.hexRadius / MAP_IMAGE.height}%">${tetherOverlay(state)}${Object.keys(state.board.hexes).map((hexId) => mapCell(hexId, moveRoutes, targetRange, effectRange, beamRange, skill, recovery, remoteSteps.get(hexId))).join("")}</div></div>${mapControls}</div>
         </div>
         <aside class="sidebar pilots"><h2>\u9A7E\u9A76\u5458</h2>${playerIds.map((id2) => playerPanel(id2, skill, lootIndices)).join("")}</aside>
       </section>
       <aside class="control-dock" aria-label="\u5BF9\u5C40\u64CD\u4F5C">
         <div class="decision-dock">${actionPanel(lootIndices)}${pendingPanel(skill)}${selectionTray()}</div>
-        <section class="hand-zone"><div class="hand-heading"><h2>${escaping(pilotName(handOwner.name))}\u7684\u624B\u724C</h2><span><b>${handOwner.hand.length}</b> \u5F20</span></div>${allowed?.length === 0 ? '<p class="response-note">\u6CA1\u6709\u53EF\u7528\u4E8E\u672C\u6B21\u54CD\u5E94\u7684\u624B\u724C\u3002</p>' : ""}<fieldset class="hand hand-options" aria-label="${escaping(pilotName(handOwner.name))}\u7684\u624B\u724C" data-view="${handView}" ${waitingHand ? "disabled" : ""}>${handCards || '<p class="empty">\u6682\u65E0\u624B\u724C\u3002</p>'}</fieldset></section>
+        <section class="hand-zone"><div class="hand-heading"><h2>${seatName(handOwner)}\u7684\u624B\u724C</h2><span><b>${handOwner.hand.length}</b> \u5F20</span></div>${allowed?.length === 0 ? '<p class="response-note">\u6CA1\u6709\u53EF\u7528\u4E8E\u672C\u6B21\u54CD\u5E94\u7684\u624B\u724C\u3002</p>' : ""}<fieldset class="hand hand-options" aria-label="${escaping(pilotName(handOwner.name))}\u7684\u624B\u724C" data-view="${handView}" ${waitingHand ? "disabled" : ""}>${handCards || '<p class="empty">\u6682\u65E0\u624B\u724C\u3002</p>'}</fieldset></section>
         <section class="sidebar log"><div class="log-toolbar"><button class="log-toggle" aria-expanded="${logExpanded}" aria-controls="battle-history" data-toggle-log>\u6218\u6597\u65E5\u5FD7 <i aria-hidden="true">${logExpanded ? "\u25BE" : "\u25B4"}</i></button>${recordControls ? `<div class="controls test-controls">${botControls}${recordControls}</div>` : ""}</div>${lastError ? `<p class="error" role="alert">${escaping(msg(lastError))}</p>` : ""}<ol id="battle-history" ${logExpanded ? "" : 'class="latest-only"'}>${eventLines}</ol></section>
       </aside>
     </main>
@@ -6485,6 +6741,7 @@ function render() {
   refreshArtifactDrainAnchor();
   if (handScroll) app.querySelector(".hand-options").scrollTop = handScroll;
   wireEvents(remoteSteps, moveRoutes, lootIndices);
+  syncDialogs();
 }
 function executeSelected(targetPlayerId, targetHexId, secondTargetHexId) {
   const selected = selectedCard();
@@ -6524,6 +6781,7 @@ function selectionLimit(owner) {
   return Infinity;
 }
 function wireEvents(remoteSteps, moveRoutes, lootIndices) {
+  app.querySelector("[data-show-result]")?.addEventListener("click", reopenMatchResult);
   wireRoomInvite(app, online);
   app.querySelector("[data-fill-bots]")?.addEventListener("click", () => void online.fillBots());
   wireMusicControls(app, online.view?.roomMusic && !online.busy ? () => void online.nextMusic() : void 0);
@@ -6556,9 +6814,9 @@ function wireEvents(remoteSteps, moveRoutes, lootIndices) {
     render();
   });
   wireRecordExport();
-  document.querySelector("[data-lobby]")?.addEventListener("click", () => online.view ? online.exit() : online.showLobby());
+  document.querySelector("[data-lobby]")?.addEventListener("click", () => online.showLobby());
   document.querySelector("[data-new-game]")?.addEventListener("click", resetLocalMatch);
-  document.querySelector('[data-command="begin"]')?.addEventListener("click", () => run({ type: "BEGIN_TURN", playerId: actor().id }));
+  app.querySelector('[data-command="begin"]')?.addEventListener("click", beginTurnFromButton);
   app.querySelector('[data-command="loot-wreck"]')?.addEventListener("click", () => {
     if (lootIndices.length === 1) {
       run({ type: "LOOT_WRECK", playerId: actor().id });
@@ -6812,8 +7070,11 @@ function wireEvents(remoteSteps, moveRoutes, lootIndices) {
   });
   document.querySelector("[data-arc-decline]")?.addEventListener("click", () => run({ type: "RESPOND", playerId: state.pending.actorId, accept: false }));
 }
+document.addEventListener("close", (event2) => {
+  if (state.phase === "finished" && event2.target instanceof HTMLDialogElement && !event2.target.matches(".match-result-dialog, .room-lobby")) syncDialogs();
+}, true);
 if (roomsAvailable) online.restore();
-if (!online.resumable) render();
+if (!lastBoardState) render();
 
 </script>
   </body>

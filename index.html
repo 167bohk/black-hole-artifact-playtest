@@ -2645,7 +2645,7 @@ dialog.equipment-detail[open] { display:grid; grid-template-columns:minmax(0, 42
     <div class="controls">
       ${c.phase==="draw"&&!c.pending&&!t.eliminated?'<button data-command="begin">\u5F00\u59CB\u56DE\u5408</button>':""}
       ${p&&!G?'<button data-command="loot-wreck" title="\u539F\u5730\u62FE\u53D6\uFF0C\u4E0D\u6D88\u8017\u80FD\u91CF">\u62FE\u53D6\u6B8B\u9AB8</button>':""}
-      ${c.phase==="action"&&!c.pending?`<button data-command="end">\u7ED3\u675F\u56DE\u5408</button>${h?'<button data-command="leave">\u643A\u5E26\u795E\u5668\u64A4\u79BB</button>':""}${i==="orbital"?`<button data-command="orbital">${we?"\u9009\u62E9\u76EE\u6807\u4E2D\u7EE7\u5668":"\u8F68\u9053\u8DF3\u8DC3"}</button>`:""}`:""}
+      ${c.phase==="action"&&!c.pending?`<button data-command="end">\u7ED3\u675F\u56DE\u5408</button>${h?'<button data-command="leave">\u643A\u5E26\u795E\u5668\u64A4\u79BB</button>':""}${i==="orbital"?`<button data-command="orbital">${we?"\u53D6\u6D88\u9009\u62E9\u8F68\u9053\u4E2D\u7EE7\u5668":"\u8F68\u9053\u8DF3\u8DC3"}</button>`:""}`:""}
       ${c.phase==="action"&&!c.pending&&ci(t,"resourceRecycler")&&!t.resourceRecyclerUsed&&!$e?'<button data-command="recycle">\u8D44\u6E90\u56DE\u6536\u5668</button>':""}
     </div>
     ${P}

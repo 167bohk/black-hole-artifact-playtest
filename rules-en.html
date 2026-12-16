@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rulebook · Black Hole Artifact</title>
+<style>
+  :root { color-scheme:dark; --bg:#091425; --line:#30475f; --ink:#d5e5f1; --aqua:#72e5df; --gold:#ffd087; --lilac:#dabaff; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:radial-gradient(ellipse 75% 420px at 10% 0,#163b55,transparent),var(--bg); color:var(--ink); font:1rem/1.62 system-ui,sans-serif; }
+  .page { width:min(1080px,92%); margin:auto; }
+  header { padding:clamp(2rem,5vw,4rem) 0 1.75rem; border-bottom:1px solid var(--line); }
+  h1,h2,h3,strong,b { color:#f1f9ff; }
+  h1,h2,h3 { margin:0; line-height:1.2; text-wrap:balance; }
+  h1 { font-size:clamp(2.1rem,6vw,4.2rem); letter-spacing:-.045em; }
+  h2 { font-size:clamp(1.55rem,4vw,2rem); letter-spacing:-.025em; margin-bottom:1rem; }
+  h3 { font-size:1.18rem; margin:1.6rem 0 .6rem; }
+  .kicker,h2 span { font:bold .83rem/1.5 ui-monospace,monospace; letter-spacing:.11em; color:var(--aqua); text-transform:uppercase; }
+  h2 span { margin-right:.9rem; vertical-align:middle; }
+  p,ol,ul,dl { margin:.65rem 0; }
+  li+li { margin-top:.55rem; }
+  ol,ul { padding-left:1.4rem; }
+  li::marker { color:var(--aqua); font-weight:bold; }
+  a { color:var(--aqua); text-underline-offset:.22em; }
+  a:hover,a:focus-visible { color:white; }
+  .layout { display:grid; grid-template-columns:13rem minmax(0,1fr); gap:4vw; align-items:start; }
+  nav { position:sticky; top:1rem; padding-top:1rem; max-height:calc(100dvh - 2rem); overflow:auto; }
+  nav a { display:block; padding:.33rem 0; text-decoration:none; }
+  main { min-width:0; }
+  section { padding:2.25rem 0; border-bottom:1px solid var(--line); }
+  section:target h2,h3:target { color:var(--aqua); }
+  dt { color:var(--gold); font-weight:700; margin-top:.9rem; }
+  dd { margin:0; }
+  aside { padding:1rem 1.25rem; background:#132b41; border-left:3px solid var(--gold); margin:1.25rem 0 0; }
+  aside b { color:var(--gold); }
+  table { width:100%; border-collapse:collapse; font-size:.95rem; line-height:1.5; }
+  th,td { text-align:left; padding:.7rem .4rem; vertical-align:top; border-bottom:1px solid var(--line); }
+  th { color:var(--aqua); }
+  thead th { color:#aec4da; font-size:.8rem; text-transform:uppercase; letter-spacing:.07em; }
+  .cards th { width:31%; }
+  .cards small { display:block; color:#b2cce1; font-size:.83rem; font-weight:500; }
+  .premium th,#premium { color:var(--lilac); }
+  kbd { font:inherit; font-size:.9em; border:1px solid #53728a; border-radius:4px; padding:.05em .32em; white-space:nowrap; }
+  footer { padding:2rem 0 4rem; }
+  @media (max-width:800px) {
+    .layout { display:block; }
+    nav { position:static; max-height:none; display:flex; flex-wrap:wrap; gap:0 1rem; border-bottom:1px solid var(--line); padding:1rem 0; }
+    nav .kicker { width:100%; margin:0; }
+  }
+  @media (max-width:530px) {
+    .cards :is(tbody,tr,th,td) { display:block; width:auto; }
+    .cards th { border:0; padding-bottom:0; }
+    .cards small { display:inline-block; margin-left:.6rem; }
+    .cards td { padding-top:.25rem; }
+    th,td { font-size:.9rem; padding-inline:.22rem; }
+  }
+</style>
+</head>
+<body>
+<div class="page" id="top">
+  <header>
+    <p class="kicker">Rulebook &nbsp; / &nbsp; Four pilots</p>
+    <h1>Black Hole Artifact</h1>
+    <p>One Artifact. Four ships. Escape with it or be the last pilot alive.</p>
+  </header>
+  <div class="layout">
+    <nav aria-label="Contents">
+      <p class="kicker">Contents</p>
+      <a href="#start">01 &nbsp; Get started</a>
+      <a href="#turn">02 &nbsp; Your turn</a>
+      <a href="#terrain">03 &nbsp; Map &amp; terrain</a>
+      <a href="#responses">04 &nbsp; Responses &amp; Hack</a>
+      <a href="#damage">05 &nbsp; Damage &amp; rescue</a>
+      <a href="#cards">06 &nbsp; Card index</a>
+      <a href="#standard">↳ Standard cards</a>
+      <a href="#premium">↳ Premium cards</a>
+      <a href="#controls">07 &nbsp; Controls &amp; rooms</a>
+    </nav>
+    <main>
+      <section id="start">
+        <h2><span>01</span>Get started</h2>
+        <p>Choose a seat and select <strong>Create Room</strong>. Share the invite link or Room Code. Friends choose an open seat and select <strong>Join Room</strong>. The host can use <strong>Fill with Bots</strong> for the remaining seats, including all three for solo play. The match starts when all four seats are full.</p>
+        <p>Blue 01 goes first, followed by Purple 02, Red 03 and Yellow 04. One trip around the table is a round. Each pilot starts with <strong>4 Standard cards, 4 HP, 4 energy, attack range 3 and 2 equipment slots.</strong></p>
+        <h3>Two ways to win</h3>
+        <dl>
+          <dt>Escape with the Artifact</dt>
+          <dd>Find the unique Artifact in the Premium deck, steal it with Plunder or recover it from a wreck. During your action phase, reach any hex on the map’s outer edge and spend <strong>1 more energy</strong> to leave. From two hexes away, budget three energy.</dd>
+          <dt>Be the last survivor</dt>
+          <dd>You win as soon as the other three ships are destroyed at the same time, even if a rival will soon respawn.</dd>
+        </dl>
+        <aside><b>Plan for pickup.</b> Whenever you get the Artifact your energy drops to zero and everyone sees who has it. Keep a Fuel Tank for the trip home. The Artifact occupies a hand slot and cannot be played or discarded.</aside>
+      </section>
+      <section id="turn">
+        <h2><span>02</span>Your turn</h2>
+        <ol>
+          <li><strong>Draw.</strong> Start your turn to draw 2 Standard cards. Signal Interference skips this draw. Energy Drain sets your energy to zero at the start of your next turn.</li>
+          <li><strong>Resolve terrain.</strong> Use the hex where you <em>started</em> this turn. Arriving on a planet gives you a chance to use it next turn if you stay there.</li>
+          <li><strong>Act.</strong> Move and play cards in any order. Flying one hex costs 1 energy. You can still play free cards, install equipment and recover wrecks with no energy left.</li>
+          <li><strong>End your turn.</strong> Choose any excess cards to discard and confirm. Your energy refills to its maximum, then the next pilot takes their turn.</li>
+        </ol>
+        <aside><b>Hand limit = maximum HP × 2.</b> At 2/5 HP you may keep 10 cards. Check this only at the end of your own turn. Installed equipment is separate.</aside>
+        <h3>Equipment uses current HP</h3>
+        <p>At 1–3 HP you have 1 slot, at 4–5 you have 2, at 6–7 you have 3, and at 8 you have 4. Installation is free. Choose an old item to discard if you need space. If damage costs you slots, discard surplus equipment after any rescue.</p>
+        <p>Other pilots see your hand size and equipment count. Equipment stays hidden until its effect is revealed. A rival’s known attack range may change when hidden gear activates. Bots also play from public information and their own hands.</p>
+      </section>
+      <section id="terrain">
+        <h2><span>03</span>Map &amp; terrain</h2>
+        <p>Ships can share a hex and fly through each other. For attacks and skills, count the shortest path around the Black Hole Core. Ships and planets never block range. A ship in your hex is at distance zero.</p>
+        <dl>
+          <dt>Geological Planet · red planet</dt>
+          <dd>Discard 3 cards to increase maximum HP or maximum energy by 1, up to 8 each. You can skip the exchange.</dd>
+          <dt>Ancient Ruins · purple planet</dt>
+          <dd>Discard 3 cards to draw 1 Premium card, or skip. Both planets accept any mix of Standard and Premium cards except the Artifact.</dd>
+          <dt>Space Station · green station</dt>
+          <dd>Recover 1 HP or draw 1 extra Standard card.</dd>
+          <dt>Deep Space &amp; Orbital Relay · empty hex or ring</dt>
+          <dd>No start-of-turn effect. During your action phase you can jump from any relay to any other for 1 energy. Only the landing hex counts for salvage. Relays never shorten attack or skill range.</dd>
+          <dt>Black Hole Rim · red hexes</dt>
+          <dd>Start here to roll a six-sided die. On a 6, lose 2 HP. Survive the roll, even if you need a rescue, to draw 1 Premium card. Crossing these hexes is safe.</dd>
+          <dt>Black Hole Core · center</dt>
+          <dd>Entering the core immediately costs 2 HP, sends you back one step and drains all energy. The Artifact prevents HP loss from both core and rim. It still leaves you stranded after a collision.</dd>
+        </dl>
+        <aside><b>A first route for Blue 01.</b> Move three hexes to the upper-left relay and jump to the upper-right one. Next turn, fly three hexes southwest to the ruins. On turn three, draw and trade. If you played no cards and collected nothing, your hand goes from 10 cards to 8.</aside>
+      </section>
+      <section id="responses">
+        <h2><span>04</span>Responses &amp; Hack</h2>
+        <p>Watch the action panel even on another pilot’s turn. Highlighted cards are legal responses. If the timer runs out, you pass. Required choices such as discards and upgrades wait for you.</p>
+        <table>
+          <thead><tr><th>Threat</th><th>Respond for free</th><th>If you pass</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Shoot</th><td>1 Dodge or 1 Enhanced Dodge</td><td>1 attack damage</td></tr>
+            <tr><th scope="row">Enhanced Shoot</th><td>2 Dodges together or 1 Enhanced Dodge</td><td>2 attack damage</td></tr>
+            <tr><th scope="row">Drone Swarm</th><td>1 Dodge or 1 Enhanced Dodge</td><td>2 skill damage</td></tr>
+            <tr><th scope="row">Standoff</th><td>Play Shoot or Enhanced Shoot, alternating from the target</td><td>1 skill damage</td></tr>
+            <tr><th scope="row">Ancient Defense Beam</th><td>Discard Shoot or Enhanced Shoot</td><td>1 terrain damage</td></tr>
+          </tbody>
+        </table>
+        <p><strong>Recoil Thruster Module</strong> lets you swap Shoot and Dodge within a tier. Against Beam or in Standoff, either Dodge also counts as one free Shoot. Enhanced cards used as a response there cause no extra damage or discard.</p>
+        <h3>Countering skills</h3>
+        <p>Any living pilot can play Hack against a skill or the latest Hack. Neither kind of Shoot can be hacked. Everyone sees the countdown, even pilots without a Hack. Passes are private. Each new Hack restarts the timer and lets everyone respond again.</p>
+        <p>One successful counter cancels a normal skill. A Hack against that counter restores the skill. A canceled skill still costs its card and energy. For Drone Swarm and Ancient Defense Beam, resolve Hacks first, then each affected pilot responds in seat order with a fresh timer.</p>
+        <aside><b>Wait for 1/2.</b> Energy Drain and Remote Control each need two successful counters. If you play Hack immediately after a friend’s Hack, you counter your friend. Wait until the panel shows 1/2 to add the second counter.</aside>
+      </section>
+      <section id="damage">
+        <h2><span>05</span>Damage &amp; rescue</h2>
+        <p>Resolve evasion first, then Void Phase, Reinforced Plating, Energy Dampening Field and Particle Deflector. Stop when damage reaches zero. Terrain damage cannot be reflected.</p>
+        <dl>
+          <dt>Upgrades</dt>
+          <dd>Earn 1 damage point per HP of damage you deal after defenses, even from your own swarm hitting you. Every 4 points, immediately raise maximum HP or maximum energy by 1. Extra points carry over. Both caps stop at 8. Raising a cap does not refill it.</dd>
+          <dt>Rescue</dt>
+          <dd>At 0 HP or below, the dying pilot can play Repair first, followed by others in seat order at any distance. Each Repair adds 1 HP. You must reach 1 HP to survive, so −1 HP needs two Repairs. Enhanced Repair cannot rescue.</dd>
+          <dt>Destruction</dt>
+          <dd>If rescue fails, all hand cards and installed equipment fall into a wreck. A surviving pilot who destroyed a rival heals half that rival’s maximum HP, rounded down. Health and energy never exceed their caps.</dd>
+          <dt>Salvage</dt>
+          <dd>Flying through a wreck collects its contents after tether checks. If several wrecks share a hex, choose which to take. On your own hex you can collect for free during your action phase. Recovered equipment goes into your hand and must be installed again.</dd>
+          <dt>Respawn</dt>
+          <dd>Skip your next three turns. On the fourth, return at the marked point with 4/4 HP, 4/4 energy, no upgrades, no damage points and an empty hand. Take the normal draw unless Signal Interference prevents it.</dd>
+        </dl>
+      </section>
+      <section id="cards">
+        <h2><span>06</span>Card index</h2>
+        <p>Each entry lists copies and base energy cost (EN). When a deck runs out, shuffle its own discard pile. If that pile is also empty, draw only what is available. Cards in hands, equipment slots and wrecks stay where they are.</p>
+        <h3 id="standard">Standard · 86 cards</h3>
+        <table class="cards standard" aria-label="Standard cards">
+          <tbody>
+            <tr id="card-shoot">
+              <th scope="row">Shoot<small>×26 &nbsp; 1 EN</small></th>
+              <td><strong>Attack.</strong> Deal 1 damage to another pilot within your attack range, even in your hex.</td>
+            </tr>
+            <tr id="card-dodge">
+              <th scope="row">Dodge<small>×12 &nbsp; 0 EN</small></th>
+              <td><strong>Response.</strong> Evade Shoot or Drone Swarm. Play two together to evade Enhanced Shoot.</td>
+            </tr>
+            <tr id="card-repair">
+              <th scope="row">Repair<small>×7 &nbsp; 0 EN</small></th>
+              <td><strong>Repair.</strong> Heal yourself for 1 HP during your action phase or heal any dying pilot for 1 HP during rescue.</td>
+            </tr>
+            <tr id="card-signalInterference">
+              <th scope="row">Signal Interference<small>×2 &nbsp; 1 EN</small></th>
+              <td><strong>Skill · range 2.</strong> Skip the target’s next regular draw. Terrain still applies. Multiple marks skip just one draw.</td>
+            </tr>
+            <tr id="card-voidPhase">
+              <th scope="row">Void Phase<small>×2 &nbsp; 1 EN</small></th>
+              <td><strong>Skill · range 3.</strong> Prevent the next instance of damage to yourself or a chosen pilot. Only one charge can be active.</td>
+            </tr>
+            <tr id="card-breacherMissile">
+              <th scope="row">Breacher Missile<small>×6 &nbsp; 1 EN</small></th>
+              <td><strong>Skill · range 3.</strong> Discard a random eligible hand card from the target. The Artifact is safe.</td>
+            </tr>
+            <tr id="card-hack">
+              <th scope="row">Hack<small>×7 &nbsp; 0 EN</small></th>
+              <td><strong>Response.</strong> Counter a skill or the latest Hack. See <a href="#responses">counter timing</a>.</td>
+            </tr>
+            <tr id="card-plunder">
+              <th scope="row">Plunder<small>×5 &nbsp; 2 EN</small></th>
+              <td><strong>Skill · range 1.</strong> Steal one random hand card, then 1 energy. Either can succeed alone. Taking the Artifact drains your energy before you steal the extra point.</td>
+            </tr>
+            <tr id="card-magneticTether">
+              <th scope="row">Magnetic Tether<small>×2 &nbsp; 1 EN</small></th>
+              <td><strong>Skill · range 5.</strong> Bind a rival to a planet, station or another ship within 5 hexes of that rival. Your ship can be the anchor. Beyond 5 direct hexes, the mover takes 2 terrain damage per broken tether. The pilot who placed it earns the points.</td>
+            </tr>
+            <tr id="card-droneSwarm">
+              <th scope="row">Drone Swarm<small>×3 &nbsp; 2 EN</small></th>
+              <td><strong>Skill · range 4.</strong> Choose a center. Every ship within 2 hexes of it, including yours, must evade or take 2 skill damage. The damage originates at distance zero.</td>
+            </tr>
+            <tr id="card-standoff">
+              <th scope="row">Standoff<small>×3 &nbsp; 1 EN</small></th>
+              <td><strong>Skill · range 5.</strong> Challenge another pilot. They play first. Alternate free Shoot responses until one pilot passes and takes 1 skill damage.</td>
+            </tr>
+            <tr id="card-ancientDefenseBeam">
+              <th scope="row">Ancient Defense Beam<small>×3 &nbsp; 1 EN</small></th>
+              <td><strong>Skill.</strong> Connect two different stations. Every touched hex counts, including both stations and both sides of a shared edge. Each pilot hit discards a Shoot response or takes 1 terrain damage from the nearer station.</td>
+            </tr>
+            <tr id="card-harvestDay">
+              <th scope="row">Harvest Day<small>×2 &nbsp; 0 EN</small></th>
+              <td><strong>Skill.</strong> Reveal one Standard card per living pilot. Starting with you, each living pilot picks one in seat order while supplies last.</td>
+            </tr>
+            <tr id="card-armorPiercingRounds">
+              <th scope="row">Armor-Piercing Rounds<small>×1 &nbsp; 0 EN</small></th>
+              <td><strong>Equipment.</strong> +1 attack range. Shoot bypasses target equipment. Dodge and Void Phase still work.</td>
+            </tr>
+            <tr id="card-swarmMissiles">
+              <th scope="row">Swarm Missiles<small>×1 &nbsp; 0 EN</small></th>
+              <td><strong>Equipment.</strong> −1 attack range. Shoot costs 1 less energy.</td>
+            </tr>
+            <tr id="card-fuelTank">
+              <th scope="row">Fuel Tank<small>×2 &nbsp; 0 EN</small></th>
+              <td><strong>Utility.</strong> Gain 2 energy, up to your maximum.</td>
+            </tr>
+            <tr id="card-reinforcedPlating">
+              <th scope="row">Reinforced Plating<small>×1 &nbsp; 0 EN</small></th>
+              <td><strong>Equipment.</strong> Reduce each instance of skill damage by 1.</td>
+            </tr>
+            <tr id="card-particleDeflector">
+              <th scope="row">Particle Deflector<small>×1 &nbsp; 0 EN</small></th>
+              <td><strong>Equipment.</strong> Discard automatically to prevent and reflect remaining non-terrain damage. A swarm reflects only to a caster inside its area. Your own swarm hitting you never triggers this item.</td>
+            </tr>
+          </tbody>
+        </table>
+        <h3 id="premium">Premium · 17 cards</h3>
+        <table class="cards premium" aria-label="Premium cards">
+          <tbody>
+            <tr id="card-enhancedShoot">
+              <th scope="row">Enhanced Shoot<small>×2 &nbsp; 1 EN</small></th>
+              <td><strong>Attack.</strong> Deal 2 damage to another pilot at any range. Always costs 1 energy when attacking.</td>
+            </tr>
+            <tr id="card-enhancedDodge">
+              <th scope="row">Enhanced Dodge<small>×2 &nbsp; 0 EN</small></th>
+              <td><strong>Response.</strong> Evade Shoot, Enhanced Shoot or Drone Swarm. The attacker chooses 2 cards to discard, or as many as possible. The Artifact stays safe.</td>
+            </tr>
+            <tr id="card-enhancedRepair">
+              <th scope="row">Enhanced Repair<small>×2 &nbsp; 0 EN</small></th>
+              <td><strong>Repair.</strong> Restore 2 HP and 1 energy to yourself during your action phase.</td>
+            </tr>
+            <tr id="card-energyDrain">
+              <th scope="row">Energy Drain<small>×1 &nbsp; 2 EN</small></th>
+              <td><strong>Advanced skill · range 2.</strong> Set the target’s energy to zero at the start of their next turn.</td>
+            </tr>
+            <tr id="card-remoteControl">
+              <th scope="row">Remote Control<small>×1 &nbsp; 0 EN</small></th>
+              <td><strong>Advanced skill.</strong> Immediately after you damage a pilot, move them one hex at a time using their remaining energy. You choose every step until their energy runs out. Forced movement skips salvage. A core collision ends control.</td>
+            </tr>
+            <tr id="card-recoilThruster">
+              <th scope="row">Recoil Thruster Module<small>×1 &nbsp; 0 EN</small></th>
+              <td><strong>Equipment.</strong> Play Dodge as Shoot or Enhanced Dodge as Enhanced Shoot. In defense, convert either Shoot to the matching Dodge for free, including the Enhanced Dodge discard effect. See <a href="#responses">Beam and Standoff exceptions</a>.</td>
+            </tr>
+            <tr id="card-supplyCrate">
+              <th scope="row">Supply Crate<small>×1 &nbsp; 0 EN</small></th>
+              <td><strong>Utility.</strong> Draw 1 Premium card or 3 Standard cards.</td>
+            </tr>
+            <tr id="card-tachyonLance">
+              <th scope="row">Tachyon Lance<small>×1 &nbsp; 0 EN</small></th>
+              <td><strong>Equipment.</strong> +4 attack range. Shoot costs 1 more energy. Equipment modifiers stack.</td>
+            </tr>
+            <tr id="card-focusedArcEmitter">
+              <th scope="row">Focused Arc Emitter<small>×1 &nbsp; 0 EN</small></th>
+              <td><strong>Equipment.</strong> +2 attack range. After a normal Dodge stops a normal Shoot, discard 1 hand card to force a hit for 2 attack damage. No second Dodge is allowed.</td>
+            </tr>
+            <tr id="card-reverseEngineering">
+              <th scope="row">Reverse Engineering Module<small>×1 &nbsp; 0 EN</small></th>
+              <td><strong>Equipment.</strong> After losing HP, recover the exact non-equipment card that caused the loss if it remains in its discard pile. This includes your own reflected card.</td>
+            </tr>
+            <tr id="card-energyDampeningField">
+              <th scope="row">Energy Dampening Field<small>×1 &nbsp; 0 EN</small></th>
+              <td><strong>Equipment.</strong> Reduce damage by 1 if it originates at least 2 direct hexes away. Measure without detouring around the core. Tether breaks and swarm hits count as distance zero.</td>
+            </tr>
+            <tr id="card-resourceRecycler">
+              <th scope="row">Resource Recycler<small>×1 &nbsp; 0 EN</small></th>
+              <td><strong>Equipment.</strong> Once during your action phase, discard one or more hand cards. Draw one Standard card for each card discarded. Premium cards are eligible except the Artifact.</td>
+            </tr>
+            <tr id="card-quantumTeleporter">
+              <th scope="row">Quantum Teleporter<small>×1 &nbsp; 0 EN</small></th>
+              <td><strong>Equipment.</strong> +2 skill targeting range. Swarm radius and tether length stay the same.</td>
+            </tr>
+            <tr id="card-artifact">
+              <th scope="row">Artifact<small>×1 &nbsp; Passive</small></th>
+              <td>Lose all energy when acquired. Ignore black hole damage. Spend 1 energy at the map edge during your action phase to escape and win.</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+      <section id="controls">
+        <h2><span>07</span>Controls &amp; rooms</h2>
+        <dl>
+          <dt>Look around</dt>
+          <dd>Scroll to zoom. Drag the map or use <kbd>WASD</kbd> to pan. Click a pilot panel to locate their ship when you have no active selection. Middle-click a hex to ping it for everyone for about six seconds.</dd>
+          <dt>Move</dt>
+          <dd>Click a cyan hex to preview the route and energy cost, then confirm. Double-click a destination to move directly.</dd>
+          <dt>Play a card</dt>
+          <dd>Hover to inspect. Click a card, choose targets and confirm, or drag directly to a hex or pilot panel. Drop equipment and supplies in the center. A red border indicates insufficient energy. Drag back to your hand or press <kbd>Esc</kbd> to cancel.</dd>
+          <dt>End your turn</dt>
+          <dd>Press <kbd>Space</kbd> during your action phase after finishing or canceling any selection. Click excess hand cards or drag them to the center, then confirm the discard.</dd>
+          <dt>Room settings</dt>
+          <dd>The host can open Room Menu to change the response limit from 7 seconds to any whole number from 3 to 60. Card display time defaults to 3.5 seconds. Switching languages and adjusting volume affect only your browser. Skipping a music track affects everyone.</dd>
+          <dt>Return to your seat</dt>
+          <dd>Open the invite link in the same browser on the same device. Seats stay reserved during a disconnect. Players cannot replace bots mid-match. The game and response timers continue while this guide is open.</dd>
+          <dt>After a win</dt>
+          <dd>Use View Board or <kbd>Esc</kbd> to inspect the final position. The next match starts automatically after 15 seconds with the same seats and settings. You can save the match record from the battle log.</dd>
+        </dl>
+      </section>
+      <footer>
+        <a href="#top">↑ Back to top</a> &nbsp; · &nbsp;
+        <a href="https://github.com/167bohk/black-hole-artifact-playtest#readme">Illustrated rulebook in Chinese</a>
+      </footer>
+    </main>
+  </div>
+</div>
+</body>
+</html>

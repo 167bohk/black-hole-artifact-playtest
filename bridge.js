@@ -93,6 +93,7 @@
     '<p>用滚轮缩放、拖动星图或按 WASD 平移。点击席位名定位舰船，点击种族名查看技能。把手牌拖到目标格或角色面板，按 Esc 取消选牌。</p>'+
     '<h3>装备栏</h3><p id="slotRule"></p><h3>响应设置</h3><div id="guardOptions"></div>');
   guide.querySelector('button').onclick=()=>guide.close();
+  window.gearBook?.guide($('slotRule'));
   $('goalCopy').append($('objectives'));
   $('guardOptions').append(watch);
   guide.append($('notice'),$('shieldNote'));
@@ -289,16 +290,20 @@
   pilots.addEventListener('click',e=>{
     const fleet=e.target.closest('[data-fleet]');
     if(fleet)return showFleet(+fleet.dataset.fleet);
+    inspectEquipment(e);
+  });
+  $('gear').addEventListener('click',inspectEquipment);
+  function inspectEquipment(e){
     const item=e.target.closest('[data-inspect-equipment]');
     if(item){
       const [id,i]=item.dataset.inspectEquipment.split('-').map(Number);
       const q=ship(state,id),name=q.gear[i];
       const dlg=details('equipment-detail','<div class="equipment-art"></div><div class="equipment-copy">'+
         '<p class="equipment-owner">'+who(q)+' 舰 · 装备 '+q.gearCount+'/'+q.capacity+'</p><h2>'+esc(name)+'</h2>'+
-        name.split(' · ').map(n=>'<p>'+esc(notes[n]||n)+'</p>').join('')+'<button data-close>关闭</button></div>');
-      dlg.querySelector('.equipment-art').append(window.legacyFace('eq:'+name));
+        (window.gearBook?.rackInfo(q,i) ?? '<p>'+esc(notes[name]||name)+'</p>')+'<button data-close>关闭</button></div>');
+      dlg.querySelector('.equipment-art').append(window.legacyFace((i>=q.labels.length?'adv:':'eq:')+name.split(' · ')[0]));
     }
-  });
+  }
   pilots.addEventListener('click', e => {
     const node = e.target.closest('[data-locate]');
     if (!node) return;

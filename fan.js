@@ -43,9 +43,9 @@
     ancientDefenseBeam: '连接两座空间站。沿线舰船须弃一张射击，否则受到 1 点地形伤害。',
     harvestDay: '从本席开始，每个仍有舰船的席位各摸 1 张基础牌。',
     foresight: '查看基础牌堆顶至多 3 张牌或高级牌堆顶 1 张牌。',
-    fuelTank: '获得 2 点能量。每个燃料增效器额外提供 2 点。',
-    jump: '掷骰决定跃迁方向与距离。装备跃迁校准器可调整落点。',
-    clone: '标记一件已安装的基础装备，之后可弃两张基础牌启动复制。',
+    fuelTank: '获得 2 点能量。',
+    jump: '掷两枚六面骰，分别决定跃迁方向和距离。',
+    clone: '使本舰已安装的 1 件基础装备获得自复制。',
     energyDrain: '令目标下回合开始时能量归零。受到连续压制时会保留 1 点。',
     remoteControl: '射伤敌舰后，可用对方剩余的能量与移动额度逐格操纵它。',
     supplyCrate: '选择摸 3 张基础牌或 1 张高级牌。'
@@ -76,7 +76,7 @@
     const cost = shot ? direct?.cost ?? Number(!free && !shots.length)
                       : p.zero ? 0 : costs[key] || 0;
     const info = {
-      raw, key, cost, shots, name:window.legacyLabel(key),
+      raw, key, cost, shots, equipment, tags:p.handTraits?.[i] || [], name:window.legacyLabel(key),
       text:equipment ? notes[key] || '安装到本舰的装备栏。' : tips[type] || '',
       deck:equipment ? (clean.startsWith('adv:') ? '高级装备' : '基础装备')
                      : premium.has(type) ? '高级牌' : '基础牌'
@@ -88,6 +88,7 @@
     if (shots.some(o => o.control)) info.text += '火控目标优先用免牌次数。';
     if (shots.some(o => !o.hp)) info.text += '也可弃射击免费清雷。';
     if (raw.startsWith('~')) info.deck += ' · 亚稳态';
+    if (info.tags.length) info.deck += ' · '+info.tags.join(' · ');
     const answer = window.handResponse?.(f, p, type);
     if (answer) {
       info.command = answer.key;
@@ -171,7 +172,7 @@
       button.dataset.handTitle = info.name;
       button.classList.toggle('premium', info.deck.startsWith('高级'));
       button.classList.toggle('ready-response', !!info.response);
-      button.setAttribute('aria-label', [info.name, info.cost + ' 能量', info.text, info.hint].join('。'));
+      button.setAttribute('aria-label', [info.name, info.deck, info.cost + ' 能量', info.text, info.hint].join('。'));
       if (info.command) {
         button.dataset.command = info.command;
         if (info.command.startsWith('select:')) button.dataset.artPlay = info.key;
@@ -217,6 +218,7 @@
     if (info.pass) note.append(make('small', '', '拖到另一侧手牌区可转交'));
     if (touch && (info.command || info.shots.length)) note.append(make('small', '', '再点一次手牌确认'));
     preview.replaceChildren(face(info), note);
+    window.gearBook?.handInfo(info,note);
     if (popover) {
       button.append(preview);
       preview.showPopover();

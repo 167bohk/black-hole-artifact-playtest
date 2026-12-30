@@ -1,0 +1,55 @@
+/* Keep the choices fixed in place as the reference changes. */
+body #offers.with-rules[open] {
+  width:min(840px,94vw);max-width:none;padding:0;display:grid;grid-template-columns:1.14fr 1fr;
+  grid-template-rows:auto auto 1fr;max-height:91vh;overflow:auto;
+}
+#offers.with-rules h2 {grid-column:1;padding:22px 22px 0}
+#offers.with-rules p.small {grid-column:1;padding:0 22px;color:#b7cede;font-size:13px}
+#offers.with-rules #offerList {grid-column:1;padding:2px 20px 14px}
+#offers .choice small {line-height:1.55}
+#offers .choice[data-reading] {
+  background:linear-gradient(100deg,#173d52,#122c42);border-color:#61d7ec;box-shadow:inset 3px 0 #61d7ec;
+}
+#offers .choice:focus-visible {outline:2px solid #c9f6ff;outline-offset:1px}
+#offers .choice.permanent b{color:#ffafa5}
+#offers .offer-reference:not([hidden]) {
+  grid-column:2;grid-row:1/4;min-height:0;contain:size;overflow-y:auto;scrollbar-width:thin;
+  border-left:1px solid #305068;background:#09192bd9;padding:22px;
+}
+#offers .rule-heading {font-size:12px;color:#7adcef;letter-spacing:.13em}
+#offers .offer-reference h3 {font-size:18px;color:#fff;margin:8px 0 15px}
+.rule-empty {font-size:13px;color:#a8bfd2}
+.rule-term {font-style:normal;color:#86e5f8;border-bottom:1px dotted #58adc4}
+.rule-defs {display:block;padding:0;margin:12px 0 0;text-align:left;white-space:normal;font:14px/1.55 "Microsoft YaHei UI",sans-serif}
+.rule-defs > div {display:block;padding:10px 0;border-top:1px solid #2c455e}
+.rule-defs dt {display:inline;color:#80e5f6;font-weight:700;margin-right:10px}
+.rule-defs dd {display:inline;margin:0;color:#c0d5e8}
+.rule-more,.rule-index {margin:8px 0 0;color:#c7d9e8;font:13px/1.6 "Microsoft YaHei UI",sans-serif}
+.rule-more summary,.rule-index summary {cursor:pointer;color:#93d3e8;font-size:13px}
+.rule-more div {padding:6px 0}
+.rule-index summary {font-weight:bold;font-size:15px;color:#75e4f6}
+.rule-index .rule-defs {margin-top:5px}
+.rule-index .rule-defs>div {padding:8px 0}
+.battle-screen #gear button.tech {padding:3px 7px;border:1px solid #47566a;font-weight:normal}
+.battle-screen #gear button.tech:is(:hover,:focus-visible) {color:#f8edcc;border-color:#ecc580;background:#2c3342}
+body dialog.equipment-detail {width:min(650px,90vw);max-width:none}
+body dialog.equipment-detail[open] {grid-template-columns:31% 1fr;gap:22px;padding:22px}
+.equipment-detail .equipment-copy .rule-defs {font-size:13px}
+.equipment-detail .rack-tags {display:flex;gap:5px;margin:6px 0}
+.rack-tags span {background:#11364b;border:1px solid #286479;padding:1px 6px;color:#a1eff6;font-size:12px}
+#cellChoices .rule-defs {font-size:13px}
+.battle-screen #hand .fan-preview .hand-rules {
+  display:block;font:13px/1.5 "Microsoft YaHei UI",sans-serif;
+  text-align:left;padding:4px 8px;border-top:1px solid #35586d;color:#c6def0;white-space:normal;
+}
+.hand-rules>span {display:block;margin-block:4px}
+.hand-rules b {color:#8ce8f7;margin-right:7px}
+@media(min-width:1050px){
+  .battle-screen #hand .fan-preview:has(.hand-rules) {
+    width:min(505px,50vw);display:grid;grid-template-columns:44% 1fr;
+    grid-template-rows:auto auto;align-items:center;column-gap:6px;
+  }
+  .battle-screen #hand .fan-preview:has(.hand-rules) .print-face {grid-column:1;grid-row:1/3}
+  .fan-preview:has(.hand-rules) .fan-note {align-self:end;text-align:left}
+  .fan-preview .hand-rules {align-self:start;grid-column:2}
+}

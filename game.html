@@ -266,7 +266,7 @@ aside{padding:16px}.heading{margin:0 0 9px}
  #station{font-size:11px}
 }
 </style>
-<link rel="stylesheet" href="./beta-ui.css"><link rel="stylesheet" href="./board.css"><link rel="stylesheet" href="./starview.css"><link rel="stylesheet" href="./report.css"><link rel="stylesheet" href="./fan.css"><link rel="stylesheet" href="./bridge.css"><link rel="stylesheet" href="./motion.css"><link rel="stylesheet" href="./responses.css"><link rel="stylesheet" href="./encounters.css"><style>
+<link rel="stylesheet" href="./beta-ui.css"><link rel="stylesheet" href="./board.css"><link rel="stylesheet" href="./starview.css"><link rel="stylesheet" href="./report.css"><link rel="stylesheet" href="./equipment.css"><link rel="stylesheet" href="./fan.css"><link rel="stylesheet" href="./bridge.css"><link rel="stylesheet" href="./motion.css"><link rel="stylesheet" href="./responses.css"><link rel="stylesheet" href="./encounters.css"><style>
 #loadingGame{position:fixed;inset:0;z-index:99999;display:grid;place-items:center;text-align:center;background:linear-gradient(#0514265e,#030a19ef),url('./assets/accretion-field.webp') center/cover}
 #loadingGame b{font-size:34px;letter-spacing:.14em}#loadingGame p{color:#d4eafa;margin:18px 0 32px}
 #loadingGame a{color:#ffc782}#loadingGame a:hover{color:white}
@@ -438,27 +438,12 @@ function card(c){
  return (c.startsWith('~')?'亚稳态 · ':'')+(cards[short]||short);
 }
 
-const notes={
-'动能回收炮':'本回合移动第 3 和第 6 格分别获得临时免费射击和强化射击。','星系锚定装置':'全局唯一。永久固定本舰，不能主动拆卸。本席抽高级牌时跳过神器，其他高级牌照常抽取。不能拾取或掠夺神器。首次普通射击预警，下个己方回合开始时开火，该回合冷却，再下回合可重新预警。','忒修斯协议':'改造基础装备。每回合首次更换时，旧装备回手。','量子纠缠接口':'改造基础装备并向对手赠送副本。对方装备副本时，常规摸牌额外摸一张。',
-'穿甲弹':'普通射程 +1，射击穿透对方装备防御。','虫群导弹模块':'获得 1 次免费普通射击额度，仍需射击牌。','自动供弹机':'行动开始时获得 1 张亚稳态普通射击。若本舰手中没有普通射击，改为每台补 1 张。','猎杀链火控系统':'击毁野怪获得免费临时射击。每击毁一个召唤物，即使装有多件也只获得 1 次。','重型攻城炮':'未移动时普通射击野怪伤害 +1。对中央守护者每回合只有首发加成。','弹道预测器':'普通射击被闪避时摸一张基础牌。','动能贯穿弹':'射击穿透目标后方一格。','蓄能炮闩':'本回合未射击，结束时摸一张基础牌。',
-'惯性巡航器':'首次连续直行两格，获得一次推进。','反冲矢量喷口':'首次普通射击后获得一次推进。','引力回收涡轮':'发动引力弹弓时恢复 1 能量。','跃迁校准器':'每件可将跃迁落点偏移 1 格。设施跃迁仍只花费 1 能量，跃迁复现实验自动校准。','物质喷射引擎':'每回合可弃一张基础牌换两次推进。','突击推进器':'首次进入敌舰格获得一次火力支援。','航迹测绘仪':'移动满四格，摸一张基础牌。','逆向推进阵列':'减少一格强制位移。',
-'并联电容组':'能量上限 +1。','应急电池':'每回合首次耗尽能量，恢复 1 能量。','超导储能环':'回合末储存 1 点余能，下回合取回。','潮汐发电机':'在黑洞三格内开始行动时获得 1 能量。','感应供电线圈':'首次进入空间站或中继器时获得 1 能量。','冲击发电机':'受伤获得 1 能量。','燃料增效器':'燃料箱额外补充 2 能量。','溢流计算阵列':'能量首次溢出时摸一张基础牌。',
-'加厚装甲':'技能伤害降低 1 点。','粒子束偏折力场':'一次性抵消并反弹下一次非地形攻击。','超导磁场发生器':'回合末每 2 点余能换 1 点抵御。','弹道分析仪':'成功闪避时摸一张基础牌。','反应装甲':'受到同格或相邻敌人的伤害时反伤 1 点。','损伤控制系统':'单次承受至少两点伤害，获得再生。','应急武器制造舱':'受伤时获得一张亚稳态射击。','物质稳定器':'回合末保留一张亚稳态手牌。',
-'深空勘探仪':'每次触发问号事件时摸一张基础牌。','战场遥测阵列':'三格内非召唤野怪被击毁时摸一张基础牌。','长基线天线':'技能射程 +1。','预测性计算机':'通常摸牌时多摸一张，再弃一张。','并行制造模块':'制造候选增加一项。','物质回收器':'首次摧毁实体装备时摸两张基础牌，每回合最多 2 张。','遗迹解码器':'在科研环世界换牌时增加一张候选。','战术复现仪':'本舰每回合首次打出实体基础技能时，立即获得 1 张亚稳态副本。其余副本下回合行动时到手，沉没则失效。已稳定的副本不能再次复制。'};
 cards.freeBig='免费强化射击';
 cards.artifact='神器';
-Object.assign(notes,{微型恒星反应炉:'能量上限 +3，普通移动每格额外消耗 1 能量。',永动推进引擎:'每回合前 3 格普通移动免费。',自律生产线:'回合开始获得临时射击。',因果倒置核心:'回合末可免费跃迁至本回合起点。照常结算落点，不能立刻撤离。'});
 const anchor='星系锚定装置';
-Object.assign(notes,{
- 真空涨落器:'行动阶段用完手牌，摸 3 张基础牌。每回合最多两次。神器不算手牌，转交不触发。',
- 物质湮灭炉:'弃实体基础牌或高级牌，分别得 1 或 3 能量。毁掉另一件未绑定的实体装备得 5 能量。',
- 负熵装甲:'每轮首次失去生命摸 1 张基础牌，首次实际回血获得 1 能量。主动耗血也算。',
- 熵增核心:'本舰击毁 4 格内的单位，获得 1 能量。每轮首次触发时，额外摸 1 张基础牌、恢复 1 生命。',
- 零点能反应堆:'能量上限降至 2，主动出牌免费。移动和对峙出价照付。',
- 事件视界存储器:'记录主动打出的实体基础牌，最多 5 张。可暂停，销毁存储器取回全部。',
- 拉普拉斯妖:'常规摸牌改为看牌顶 6 张，自选本舰应摸的张数，余牌置底。与永恒回路互斥。',
- 永恒回路:'安装时封存 2 张不同名的实体基础牌。常规摸牌改成获得封存牌的亚稳态副本，每回合可交换一张。与拉普拉斯妖互斥。'
-});
+const notes={"穿甲弹": "普通射击射程 +1，获得穿甲。", "虫群导弹模块": "每回合获得火力支援 1。", "自动供弹机": "行动开始时，获得 1 张亚稳态普通射击。", "猎杀链火控系统": "击毁野怪时，获得 1 张零费的亚稳态普通射击。", "重型攻城炮": "本回合未移动时，普通射击对野怪的伤害 +1。", "弹道预测器": "普通射击被闪避时，摸 1 张基础牌。", "动能贯穿弹": "获得穿透 1。", "蓄能炮闩": "回合结束时，若本舰未射击，摸 1 张基础牌。", "惯性巡航器": "每回合首次连续直行 2 格时，获得推进 1。", "反冲矢量喷口": "每回合首次普通射击后，获得推进 1。", "引力回收涡轮": "发动引力弹弓时，获得 1 能量。", "跃迁校准器": "跃迁时可将落点调整 1 格。", "物质喷射引擎": "每回合一次，弃 1 张实体基础牌，获得推进 2。", "突击推进器": "每回合首次进入敌舰所在格时，获得火力支援 1。", "航迹测绘仪": "每回合移动满 4 格时，摸 1 张基础牌。", "逆向推进阵列": "受牵引、潮汐或其他单位转动轨道时，少移动 1 格。", "并联电容组": "能量上限 +1。", "应急电池": "每回合首次耗尽能量时，获得 1 能量。", "超导储能环": "回合结束时储存 1 点剩余能量，下回合取回。", "潮汐发电机": "在黑洞 3 格内开始行动时，获得 1 能量。", "感应供电线圈": "每回合首次进入空间站或中继器时，获得 1 能量。", "冲击发电机": "受伤时，获得 1 能量。", "燃料增效器": "使用燃料箱时，额外获得 2 能量。", "溢流计算阵列": "每回合首次能量溢出时，摸 1 张基础牌。", "加厚装甲": "受到的技能伤害 −1。", "粒子束偏折力场": "抵消并反弹下一次攻击伤害，随后摧毁本装备。", "超导磁场发生器": "回合结束时，每剩 2 能量获得抵御 1。", "弹道分析仪": "成功闪避时，摸 1 张基础牌。", "反应装甲": "受到 1 格内的攻击并存活时，反伤 1 点。", "损伤控制系统": "单次受到至少 2 点伤害时，获得再生 1。", "应急武器制造舱": "受伤时，获得 1 张亚稳态普通射击。", "物质稳定器": "回合结束时，将 1 张亚稳态手牌转为实体。", "深空勘探仪": "触发问号事件时，摸 1 张基础牌。", "战场遥测阵列": "3 格内有非召唤野怪被击毁时，摸 1 张基础牌。", "长基线天线": "技能射程 +1。", "预测性计算机": "常规摸牌时多摸 1 张，再弃 1 张实体基础牌。", "并行制造模块": "制造装备时，多 1 个选项。", "物质回收器": "每回合首次摧毁本舰的实体装备时，摸 2 张基础牌。", "遗迹解码器": "在科研环世界换牌时，多 1 张候选牌。", "战术复现仪": "每回合首张实体基础技能牌打出后，立即获得 1 张亚稳态副本。", "动能回收炮": "每回合移动第 3 格获得零费普通射击，第 6 格获得零费强化射击。两张均为亚稳态。", "星系锚定装置": "永久锚定本舰，全队无法获得神器。可借空间站射击，首次普通射击预警射线网。", "忒修斯协议": "改装。每回合首次用实体基础装备替换本装备时，旧装备回手，新装备继承改装。", "量子纠缠接口": "改装。送给对手 1 张本装备的纠缠副本。对方装着它时，你常规摸牌多摸 1 张。", "真空涨落器": "行动阶段用完手牌时，摸 3 张基础牌。每回合限 2 次。", "物质湮灭炉": "弃 1 张实体基础牌或高级牌，分别获得 1 或 3 能量。摧毁 1 件其他实体装备，获得 5 能量。", "负熵装甲": "每轮首次失去生命时摸 1 张基础牌，首次恢复生命时获得 1 能量。", "熵增核心": "击毁 4 格内的单位时，获得 1 能量。每轮首次触发还恢复 1 生命并摸 1 张基础牌。", "零点能反应堆": "能量上限变为 2。主动出牌不消耗能量。", "事件视界存储器": "暂存你主动打出的实体基础牌，最多 5 张。可暂停记录，摧毁存储器取回全部。", "拉普拉斯妖": "常规摸牌时，改从牌堆顶 6 张中选取应摸的牌，其余置底。", "永恒回路": "封存 2 张不同名的实体基础牌。常规摸牌改为获得它们的亚稳态副本。每回合可替换 1 张。", "微型恒星反应炉": "能量上限 +3。普通移动每格多消耗 1 能量。", "永动推进引擎": "每回合前 3 格普通移动各少消耗 1 能量。", "自律生产线": "回合开始时，获得 1 张亚稳态普通射击。", "因果倒置核心": "回合结束时，可免费跃迁回本回合的起点。"};
+const glossary={"亚稳态": "自己的回合结束时，留在手中的这张牌消失。已安装的装备保留。", "实体": "不带「亚稳态」的牌或装备。", "基础技能牌": "包括信号干扰、遁入虚境、破坏者导弹、掠夺、磁力链、无人机集群、对峙、上古防御射线、预见、跃迁复现实验。", "复现": "副本立即加入手牌，打出时照常支付费用。", "自复制": "每位玩家每回合一次，弃 2 张实体基础牌。本舰装有的每件自复制装备各生成 1 张亚稳态副本到手牌。副本装上后也参与自复制。", "改装": "附在一件未改装的实体基础装备上，不额外占用装备栏。", "纠缠": "收到的装备是亚稳态，不能稳定。原装备离场时，与它相连的副本也消失。", "火力支援": "每点让本回合 1 次普通射击免耗能量。仍需射击牌或火控次数。", "穿透": "普通射击造成伤害后，弹道每点向目标后方延伸 1 格，沿途每个敌方单位各结算一次普通射击。", "穿甲": "普通射击无视玩家舰船的护盾和粒子束偏折力场，目标仍可闪避。", "推进": "每点让本回合 1 格普通移动少消耗 1 能量，仍占用移动额度。", "跃迁": "直接抵达落点，只触发落点事件，不占普通移动额度。", "能量溢出": "获得能量后超出上限。多出的能量仍可使用。", "抵御": "每点护盾抵消 1 点伤害。挡过一次伤害后清空，最迟在下回合开始时清空。", "再生": "下个自己的回合开始时，每点恢复 1 生命，随后清空。", "反伤": "对伤害来源造成伤害。地形伤害和反伤不会触发反伤。", "射线网": "预警时按各空间站的位置两两连线，锁定沿途格子。下个自己的回合开始时，线上其他舰船各弃 1 张射击，否则受到 1 点地形伤害。开火回合不能再次预警。", "锚定": "本舰不能主动移动，装备不能拆卸，直到己方全部舰船被击毁。绑定期间只能靠成为最后的幸存者获胜。", "常规摸牌": "摸牌阶段本应获得的牌，不包括额外奖励。", "每轮": "所有玩家各进行一个回合为一轮。每轮限次的效果在新一轮重置。"};
+const gearDetails={"战术复现仪": "每艘舰船单独计算。复现仪生成的副本即使转为实体，也不会再次触发复现。若它是本回合打出的首张实体基础技能牌，仍会占用这次机会。", "物质稳定器": "自动优先稳定技能牌。纠缠副本不能稳定。零费射击稳定后恢复原费用。", "自动供弹机": "若手中已有普通射击，多台合计只补 1 张。没有时，每台补 1 张。", "猎杀链火控系统": "击毁召唤物时，最多获得 1 张。", "重型攻城炮": "对中央守护者，每回合仅首次普通射击有加成。", "动能贯穿弹": "同格射击不触发穿透。追加射击可被闪避，不再继续穿透。", "物质回收器": "摧毁后须仍有回收器在运作。每舰每回合最多摸 2 张。", "粒子束偏折力场": "护盾先结算。地形伤害、反伤和穿甲射击不触发力场。", "预测性计算机": "系统自动选取弃牌。", "遗迹解码器": "系统从候选牌中自动择优。", "零点能反应堆": "移动和对峙出价仍需付费。", "物质湮灭炉": "不能湮灭亚稳态牌、神器或绑定装备。", "真空涨落器": "神器不计入手牌。转交最后一张牌不会触发。", "拉普拉斯妖": "与永恒回路不能同时安装。", "永恒回路": "与拉普拉斯妖不能同时安装。按原摸牌张数交替获得副本。蜂巢双舰共用替换次数。", "忒修斯协议": "蜂巢双舰共用每回合的替换次数。", "因果倒置核心": "照常结算落点，此时不能撤离。", "星系锚定装置": "全局唯一。蜂巢的另一艘船仍能行动，但也无法获得神器。"};
 const traits={
   自律采集蜂群:'不主动攻击。掉落 2 张基础牌。',游离蓄能单元:'不主动攻击。掉落 2 能量和 1 张基础牌。',
   自律深核采掘机:'每轮末多采集 1 张基础牌，最多 5 张。击毁后原地掉落。',
@@ -722,6 +707,7 @@ function fitMenu(index){
      const gift=o.recipient==null?'':'赠送副本给 '+name(state,o.recipient);
      return button(o.key,`<b>${esc(old)}</b>${gift?'<small>'+gift+'</small>':''}`,'choice mount');
    }).join('');
+ window.gearBook?.explain($('cellChoices'),item,p.handTraits?.[index],raw.startsWith('~'));
  $('cellMenu').showModal();
 }
 function skillTarget(o){
@@ -732,7 +718,7 @@ function skillTarget(o){
    label+=' · '+who(q)+' '+races[q.race];summary=point(q.pos);
    if(o.bid!=null)summary='出价 '+o.bid+' 能量';
  }else if(o.slot!=null){
-   label='标记 '+p.gear[o.slot];summary='第 '+(o.slot+1)+' 栏';
+   label='赋予自复制 · '+p.gear[o.slot];summary='第 '+(o.slot+1)+' 栏';
  }else if(o.pair){
    label=o.pair.map(point).join(' → ');summary=o.hits.map(i=>who(ship(f,i))).join('、')+' 舰';
    if(o.hits.some(i=>ship(f,i).seat===state.me))summary+=' · 波及本席';
@@ -756,6 +742,7 @@ function skillMenu(skill){
    help.energyDrain+='连续两轮中招或同时跳摸时，保留 1 能量。';
  }
  $('cellChoices').innerHTML=(help[skill]?'<p>'+help[skill]+'</p>':'')+opts.map(skillTarget).join('');
+ if(skill==='clone')window.gearBook?.explain($('cellChoices'),'自复制');
  $('cellMenu').showModal();
 }
 function stopAim(){
@@ -894,7 +881,7 @@ function render(){
  renderHand(f,p);
  $('slots').textContent='装备 '+p.gear.length+'/'+(p.slots+p.gear.length-p.labels.length);
  $('warpGuide').hidden=!options.some(o=>o.offset);
- $('gear').innerHTML=p.gear.map((x,i)=>`<span class="tech" title="${esc(notes[x]||'')}">${esc(p.labels[i]||x)}</span>`).join('')+
+ $('gear').innerHTML=p.gear.map((x,i)=>window.gearBook?.slot(p,i)??`<span class="tech" title="${esc(notes[x]||'')}">${esc(p.labels[i]||x)}</span>`).join('')+
    p.tech.map(x=>`<span class="tech" style="color:#94dbf0">${esc(x)}</span>`).join('')+(p.gear.length+p.tech.length?'':'<p class="small">暂未装配</p>');
  $('craft').innerHTML=['craft','advanced','copy','jet'].filter(available).map(k=>button(k,titles[k],'bright')).join('');
  const descriptions2=[f.demo?'定向试装 · '+f.demo:'',p.zero?'主动出牌免费 · 移动与出价照付':'',p.sealed.length?'回路 · '+p.sealed.map(x=>card(x)).join(' ＋ '):'',p.stored.length?'已记录 · '+p.stored.map(x=>card(x)).join('、'):''].filter(Boolean);
@@ -951,6 +938,7 @@ function render(){
    $('offerTitle').textContent='选择一件'+(picks[0].level==='advanced'?'高级':'基础')+'装备';
    $('offerList').innerHTML=picks.map(o=>button(o.key,`<b>${esc(o.gear)}${o.gear===anchor?' · 永久绑定':''}</b><small>${esc(notes[o.gear]||'')}</small>`,o.gear===anchor?'choice permanent':'choice')).join('');
    }
+   window.gearBook?.offers(multi ? [] : picks);
    if(!$('offers').open)$('offers').showModal();
  }else $('offers').close();
  showProtocol(f);
@@ -1621,4 +1609,4 @@ window.machinePanel=(f,p,has)=>{
  panel.hidden=false;
 };
 </script>
-<div id="turn-announcement" aria-live="polite"></div><script src="./beta-ui.js"></script><script src="./board.js"></script><script src="./starview.js"></script><script src="./report.js"></script><script src="./fan.js"></script><script src="./bridge.js"></script><script src="./motion.js"></script><script src="./responses.js"></script><script src="./encounters.js"></script><script>act('view');</script></body></html>
+<div id="turn-announcement" aria-live="polite"></div><script src="./beta-ui.js"></script><script src="./board.js"></script><script src="./starview.js"></script><script src="./report.js"></script><script src="./equipment.js"></script><script src="./fan.js"></script><script src="./bridge.js"></script><script src="./motion.js"></script><script src="./responses.js"></script><script src="./encounters.js"></script><script>act('view');</script></body></html>

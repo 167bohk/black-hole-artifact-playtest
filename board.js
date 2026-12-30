@@ -1,0 +1,340 @@
+/* Visual layer only. Data comes from the current seat's projection. */
+(() => {
+  'use strict';
+  if (typeof chart !== 'function' || typeof renderHand !== 'function' || !$('map')) return;
+  const map = $('map');
+  if (map.hasAttribute('data-art')) return;
+  map.dataset.art = 'true';
+
+  // Same four 64px faces and alternating energy triangles as pilot-meters.ts.
+  map.querySelector('defs').insertAdjacentHTML('beforeend',
+    '<image id="resource-token-plate" href="assets/resource-tokens.png" width="384" height="64"/>');
+  const plainMeter=meter;
+  meter=(mark,value,maximum,color)=>{
+    const energy=mark==='能量';
+    if(!energy&&mark!=='生命')return plainMeter(mark,value,maximum,color);
+    const count=Math.max(maximum,value), extra=value>maximum;
+    const pieces=Array.from({length:count},(_,i)=>{
+      const id=(energy?'energy':'hp')+(i<value?'Blue':'Red');
+      const x=(energy?128:0)+(i<value?0:64);
+      return `<svg class="resource-token${i>=maximum?' artOverflow':''}" data-token="${id}" viewBox="${x} 0 64 64" focusable="false"><use href="#resource-token-plate"/></svg>`;
+    });
+    const wide=count>(energy?7:5)||extra;
+    const classes='meter artMeter '+(energy?'artEnergy':'artHealth')+(wide?' artWide':'');
+    return `<div class="${classes}" style="--shade:${color}"><strong>${mark}</strong>
+      <span class="artTrack" aria-hidden="true">${pieces.join('')}</span>
+      <span class="${extra?'artExcess':''}">${value}/${maximum}</span></div>`;
+  };
+
+  // A native scrollport keeps the same 469 hit paths and their listeners.
+  // Position it once when entering zoom, not on each incoming turn update.
+  const small=matchMedia('(max-width: 780px)');
+  const port=document.createElement('div');
+  port.className='artViewport';
+  map.before(port);
+  port.append(map);
+  const zoom=document.createElement('button');
+  zoom.type='button';
+  zoom.id='artZoom';
+  zoom.textContent='放大星图';
+  zoom.setAttribute('aria-controls','map');
+  zoom.setAttribute('aria-pressed','false');
+  document.querySelector('#stage .legend').append(zoom);
+  function magnify(on){
+    port.classList.toggle('artZoomed',on);
+    zoom.textContent=on?'还原星图':'放大星图';
+    zoom.setAttribute('aria-pressed',String(on));
+    if(!on){port.scrollTo(0,0);return}
+    const mine=state?.players?.filter(p=>p.seat===state.me&&p.hp>0)||[];
+    const p=mine.find(q=>q.id===state.active)||mine[0];
+    const [x,y]=xy(p?.pos||[0,0]);
+    const box=map.viewBox.baseVal,k=Math.min(port.scrollWidth/box.width,port.scrollHeight/box.height);
+    port.scrollTo((port.scrollWidth-port.clientWidth)/2+x*k,(port.scrollHeight-port.clientHeight)/2+y*k);
+  }
+  zoom.onclick=()=>magnify(!port.classList.contains('artZoomed'));
+  small.addEventListener('change',()=>magnify(false));
+
+  // Original crops, masks and filters from web_client/index.html.
+  map.querySelector('defs').insertAdjacentHTML('beforeend', `
+<!-- BHA masks -->
+<image id="sector-objects" href="./assets/sector-objects.webp" width="1024" height="768" style="image-rendering:pixelated" />
+      <!-- Hive D. Preserve the eye cutouts and raise the midtones on both sides of the joint. -->
+      <filter id="hive-light" color-interpolation-filters="sRGB">
+        <feColorMatrix values=".96 0 0 0 0  0 1.52 0 0 0  0 0 .98 0 0  0 0 0 1 0"/>
+        <feComponentTransfer>
+          <feFuncR type="gamma" amplitude="1.14" exponent=".7"/>
+          <feFuncG type="gamma" amplitude="1.14" exponent=".7"/>
+          <feFuncB type="gamma" amplitude="1.14" exponent=".7"/>
+        </feComponentTransfer>
+      </filter>
+      <filter id="hive-violet" color-interpolation-filters="sRGB">
+        <feColorMatrix values="1 0 0 0 0  0 .97 0 0 0  .5 0 1 0 0  0 0 0 1 0"/>
+        <feComponentTransfer>
+          <feFuncR type="gamma" amplitude="1.14" exponent=".7"/>
+          <feFuncG type="gamma" amplitude="1.14" exponent=".7"/>
+          <feFuncB type="gamma" amplitude="1.14" exponent=".7"/>
+        </feComponentTransfer>
+      </filter>
+      <!-- Devoted I. Repaint the ochre armor independently of the pale metal spine. -->
+      <filter id="vermilion" color-interpolation-filters="sRGB">
+        <feColorMatrix values="1.13 0 0 0 -.025  .07 1.16 0 0 -.02  .125 .10 1 0 .055  0 0 0 1 0" result="spine"/>
+        <feColorMatrix in="SourceGraphic" values="1.46 0 0 0 -.233  -.24 1.82 .08 0 -.359  -.24 1.25 .32 0 -.18  0 0 0 1 0" result="paint"/>
+        <feColorMatrix in="SourceGraphic" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  5 0 -7 0 -1.12" result="mask"/>
+        <feComposite in="paint" in2="mask" operator="in"/>
+        <feComposite in2="spine" operator="over"/>
+      </filter>
+      <clipPath id="planar-hull" clip-rule="evenodd">
+        <path clip-rule="evenodd" d="M510 12 Q564 276 896 450 Q638 527 562 801 L531 797 L548 838 L512 1012 L471 838 L490 797 L454 801 Q370 528 124 450 Q455 280 510 12Z M337 346 L239 422 L337 445Z M684 346 L684 445 L782 422Z"/>
+      </clipPath>
+      <clipPath id="hive-a"><path d="M618 44 C616 70 620 92 630 113 C643 140 632 150 612 165 C595 174 588 186 603 197 C614 204 635 208 644 226 C648 237 649 243 646 254 C644 261 645 273 646 283 C648 303 647 321 640 333 C634 344 618 348 622 352 C636 364 649 378 649 399 C649 418 619 392 610 395 C604 397 615 404 621 412 C627 419 631 430 628 435 Q627 437 625 438 C614 438 599 439 598 445 C596 455 619 465 634 481 C642 490 639 499 627 502 C609 506 596 510 599 528 C600 544 621 548 630 569 C640 582 606 575 599 586 C592 601 597 625 608 650 C620 677 643 721 624 743 C615 753 598 762 599 777 Q600 783 601 788 L605 812 L618 928 H0 V0 H618Z"/></clipPath>
+      <clipPath id="hive-b"><path d="M618 44 C616 70 620 92 630 113 C643 140 632 150 612 165 C595 174 588 186 603 197 C614 204 635 208 644 226 C648 237 649 243 646 254 C644 261 645 273 646 283 C648 303 647 321 640 333 C634 344 618 348 622 352 C636 364 649 378 649 399 C649 418 619 392 610 395 C604 397 615 404 621 412 C627 419 631 430 628 435 Q627 437 625 438 C614 438 599 439 598 445 C596 455 619 465 634 481 C642 490 639 499 627 502 C609 506 596 510 599 528 C600 544 621 548 630 569 C640 582 606 575 599 586 C592 601 597 625 608 650 C620 677 643 721 624 743 C615 753 598 762 599 777 Q600 783 601 788 L605 812 L618 928 H1232 V0 H618Z"/></clipPath>
+      <clipPath id="hive-eye-a"><ellipse cx="617" cy="295" rx="19" ry="38"/></clipPath>
+      <clipPath id="hive-eye-b"><ellipse cx="809" cy="681" rx="15" ry="33" transform="rotate(-44 809 681)"/></clipPath>
+      <clipPath id="hive-hull">
+        <path d="M618 44 L690 207 L733 269 L777 351 L841 482 L858 532 L976 617 L1067 683 L1185 825 Q1072 769 817 862 L745 801 L665 876 L616 779 L566 877 L514 793 L416 862 Q168 761 51 826 L162 696 L267 612 L360 523 L421 445 L486 321 L564 141Z"/>
+      </clipPath>
+      <image id="vessel-hive" href="./assets/vessel-hive.webp" width="1232" height="928" clip-path="url(#hive-hull)"/>
+      <image id="vessel-planar" href="./assets/vessel-planar.webp" width="1024" height="1024" clip-path="url(#planar-hull)"/>
+      <image id="vessel-cloud" href="./assets/vessel-cloud.webp" width="256" height="256"/>
+      <image id="wreck-sprite" href="./assets/ship-wreck.webp" width="96" height="96" style="image-rendering:pixelated" />
+<!-- end masks -->
+`);
+  function sprite(view, picture, size, y=0) {
+    return `<svg class="artSprite" x="${-size/2}" y="${y-size/2}" width="${size}" height="${size}"
+      viewBox="${view}" overflow="hidden" aria-hidden="true">${picture}</svg>`;
+  }
+  const use=(name,filter='')=>`<use href="#${name}"${filter ? ' filter="url(#'+filter+')"' : ''}/>`;
+  const tile=(i,size,filter='',y=0)=>sprite([i%4*256,Math.floor(i/4)*256,256,256].join(' '),use('sector-objects',filter),size,y);
+  const features={station:3,relay:4,industry:0,research:1};
+  for (const [name,index] of Object.entries(features)) symbols[name]=tile(index,31);
+  const legends = document.querySelectorAll('.stage .legend b');
+  [3,4,0,1].forEach((index,i)=>{
+    if (legends[i]) legends[i].innerHTML=`<svg width="18" height="18" viewBox="-15 -15 30 30" aria-hidden="true">${tile(index,30)}</svg>`;
+  });
+  const shipIcon = p => {
+    if (p.race==='machine') return tile(5,26,'',-2);
+    if (p.race==='devoted') return tile(8,26,'vermilion',-2);
+    if (p.race==='hive') {
+      const side=p.id===4?'b':'a', tone=side==='a'?'violet':'light';
+      const image=`<g clip-path="url(#hive-${side})">${use("vessel-hive","hive-"+tone)}<use href="#vessel-hive" clip-path="url(#hive-eye-${side})"/></g>`;
+      return sprite(side==='a'?'0 -45 824 1050':'408 -45 824 1050',image,30,-2);
+    }
+    return sprite(p.race==='planar'?'0 0 1024 1024':'0 0 256 256',use('vessel-'+p.race),24,-2);
+  };
+  vessel=(p,active)=>{
+    const color=p.race==='hive'?(p.id===4?'#87ee98':'#d3a3ff'):colors[p.race];
+    const border=p.artifact?'#ffd279':color;
+    return `<g class="artShip"><circle r="14.8" fill="#071021" stroke="${border}" stroke-width="${active||p.artifact?2.3:1.6}"/>
+      ${shipIcon(p)}<rect x="-11" y="7" width="22" height="12" rx="3" stroke="#061225" fill="${border}"/>
+      ${text(who(p),16.8,p.race==="hive"?10.3:11.5,"#041122")}${p.artifact?'<g transform="translate(11 -10) scale(.7)">'+symbols.relic+'</g>':""}</g>`;
+  };
+
+  // One readable glyph + remaining HP per unit. The original hover and cell
+  // inspector keep full names, abilities, warnings and overlapping occupants.
+  const glyph={
+    自律采集蜂群:'蜂',游离蓄能单元:'能',自律深核采掘机:'矿',轨道运输舰:'运',失控维修舰:'修',
+    轨道肃清者:'扫',行星戍卫机:'卫',星门封锁者:'锁',战场回收者:'收',自律维修母舰:'医',自律布雷舰:'雷',
+    恒星采掘阵列:'星',战争铸造母舰:'铸',因果校正装置:'因',永航号战略运输舰:'航',铸造无人机:'机',追踪机:'追'
+  };
+  const draw=chart;
+  chart=f=>{
+    draw(f);
+    const objects=$('objects');
+    const center=objects.querySelector('circle[fill="url(#halo)"]');
+    if(center) center.parentNode.innerHTML=`<circle r="31" fill="url(#halo)"/>${tile(2,43)}`;
+    const all=f.mobs.filter(m=>m[2]!=='boss');
+    const cells=Array.from(objects.querySelectorAll('path[d="M0-14 13 0 0 14 -13 0Z"]'));
+    if(cells.length!==all.length) return;
+    const counts=new Map(),drawn=new Set();
+    for(const [pos] of all)counts.set(String(pos),(counts.get(String(pos))||0)+1);
+    const occupied=new Set(f.players.filter(p=>p.hp>0||p.pendingBackup).map(p=>String(p.pos)));
+    cells.forEach((path,i)=>{
+      const [pos,name,tier,hp]=all[i], key=String(pos), count=counts.get(key);
+      const node=path.parentNode;
+      if(drawn.has(key)){node.remove();return}
+      drawn.add(key);
+      const outline=({small:'#d99563',medium:'#ffaf70',large:'#ffdd9a',summon:'#ffa4c6'})[tier]||'#ffbd7d';
+      const label=count>1?count+'只':(glyph[name]||name.slice(0,1))+hp;
+      const [x,y]=xy(pos), above=occupied.has(key);
+      node.setAttribute('transform',`translate(${x} ${y-(above?13:0)}) scale(${above?.75:tier==="small"?.9:1})`);
+      node.innerHTML=`<rect x="-14" y="-9" width="28" height="18" rx="5" stroke="${outline}" stroke-width="${tier==="large"?2:1.2}" fill="${tier==="large"?"#733524":"#351d22"}"/>
+      <text class="artMob" fill="#fff3d8" y="4.5" text-anchor="middle">${esc(label)}</text>`;
+      if(above) objects.append(node);
+    });
+  };
+
+  // Face order follows web_client/src/table-art.ts. New prototypes are text.
+  const art={
+    shoot:0,free:0,dodge:1,repair:2,signalInterference:3,voidPhase:4,breacherMissile:5,hack:6,
+    plunder:7,magneticTether:8,droneSwarm:9,standoff:10,ancientDefenseBeam:11,harvestDay:12,
+    穿甲弹:13,虫群导弹模块:14,fuelTank:15,加厚装甲:16,粒子束偏折力场:17,enhancedShoot:18,freeBig:18,
+    enhancedDodge:19,enhancedRepair:20,energyDrain:21,remoteControl:22,反冲推进模块:23,supplyCrate:24,
+    快子光矛:25,聚能电弧发射器:26,逆向工程模块:27,能量衰减护盾:28,资源回收器:29,量子传送装置:30,artifact:31,foresight:32
+  };
+  const labelFor=key=>({freeBig:'免费强化射击',artifact:'神器'})[key]||cards[key]||key;
+  function face(raw){
+    const clean=raw.replace(/^~/,'');
+    const key=clean.replace(/^(eq|adv):/,'');
+    const title=labelFor(key), index=art[key], transient=raw.startsWith('~');
+    const type=clean.startsWith('adv:')?'高级装备':clean.startsWith('eq:')?'装备':key==='clone'?'高级牌':'基础牌';
+    const node=document.createElement('span');
+    node.className='artFace'+(title.length>5?' artLong':'');
+    if(Number.isInteger(index)){
+      const image=document.createElement('img');
+      image.alt='';image.draggable=false;
+      image.src='assets/cards/'+String(index).padStart(2,'0')+'.webp';
+      image.onerror=()=>{node.classList.add('artMissing');image.remove()};
+      node.append(image);
+    }else node.classList.add('artMissing');
+    const caption=document.createElement('span');
+    caption.className='artName'; caption.textContent=title;
+    if(key==='jump') caption.replaceChildren('跃迁',document.createElement('br'),'复现实验');
+    if(key==='ancientDefenseBeam') caption.replaceChildren('上古防御',document.createElement('br'),'射线');
+    node.append(caption);
+    const badge=document.createElement('small');
+    badge.textContent=transient?'亚稳态':type;
+    badge.className='artType'+(transient?' artEphemeral':'');
+    node.append(badge);
+    return node;
+  }
+
+  const handBase=renderHand;
+  renderHand=(f,p)=>{
+    handBase(f,p);
+    const hand=$('hand');
+    const chips=hand.querySelectorAll('.tech');
+    if(chips.length!==p.hand.length)return;
+    chips.forEach((chip,i)=>{
+      const raw=p.hand[i], key=raw.replace(/^~/,'');
+      const choice=f.options.find(o=>o.skill===key);
+      const fit=chip.tagName==='BUTTON';
+      let target=chip;
+      if(choice&&!fit&&!f.done){
+        target=document.createElement('button');
+        target.type='button';
+        target.dataset.artPlay=key;
+        target.addEventListener('click',()=>{
+          const action=Array.from($('skills').querySelectorAll('[data-command]')).find(el=>el.dataset.command==='select:'+key);
+          if(action)action.click();
+        });
+        target.className='tech artPlayable';
+        chip.replaceWith(target);
+      }
+      const name=chip.textContent.replace(/freeBig/g,'免费强化射击');
+      target.title=name;
+      target.setAttribute('aria-label',name);
+      target.classList.add('artCard');
+      target.replaceChildren(face(raw));
+      if(fit){
+        const badge=document.createElement('i');
+        badge.textContent=chip.classList.contains('fit')?'安装':'查看';
+        target.append(badge);
+      }
+    });
+  };
+  // Rotation input only proposes a command. Movement and payment are both
+  // resolved by the authoritative session, including in the offline worker.
+  let orbit=null;
+  const circuits=new Map();
+  function circuit(r){
+    if(circuits.has(r))return circuits.get(r);
+    const cells=[];
+    let q=0,t=-r;
+    for(const [a,b] of [[1,0],[0,1],[-1,1],[-1,0],[0,-1],[1,-1]]){
+      for(let i=0;i<r;i++){cells.push([q,t]);q+=a;t+=b}
+    }
+    circuits.set(r,cells);
+    return cells;
+  }
+  function resetOrbit(){
+    orbit=null;
+    map.classList.remove('pickOrbit');
+    $('guideOrbit')?.remove();
+  }
+  function orbitPanel(){
+    const root=$('orbit11');
+    if(!root)return;
+    if(!orbit){
+      root.innerHTML='<button type="button" data-plan="begin">斗转星移 · 选择轨道</button>';
+      return;
+    }
+    const o=orbit;
+    const choices=state.options.map(a=>a.key);
+    const key=n=>'orbit:'+o.r+':'+n;
+    const dual=choices.includes(key(1)+':dual');
+    const command=key(o.n)+(dual&&o.dual?':dual':'');
+    root.innerHTML='<div class="heading">斗转星移<button data-plan="off">取消</button></div>'+
+      '<p class="sbox">在星图上沿同一圈拖动，或点选轨道后选择格数。</p>'+
+      '<div class="turnSteps">'+[-3,-2,-1,1,2,3].map(n=>
+       '<button data-plan="'+n+'" aria-pressed="'+(n===o.n)+'" '+(choices.includes(key(n))?'':'disabled')+'>'+(n<0?'↶':'↷')+Math.abs(n)+'</button>').join('')+'</div>'+
+      (dual?'<label><input type="checkbox" id="twinOrbit" '+(o.dual?'checked':'')+'> 诸天逆行 · 本舰轨道反转</label>':'')+
+      button(command,'转动第 '+o.r+' 圈 · '+(o.n>0?'顺':'逆')+'时针 '+Math.abs(o.n)+' 格 · '+Math.abs(o.n)+' 能量','bright');
+    if(dual)$('twinOrbit').onchange=e=>{o.dual=e.target.checked;orbitPanel()};
+    const path=(radius,i,n,color)=>{
+      const loop=circuit(radius), len=loop.length, points=[];
+      for(let j=0;j<=Math.abs(n);j++)points.push(xy(loop[(len+i+j*Math.sign(n))%len]));
+      const [x,y]=points.at(-1), [a,b]=points.at(-2);
+      const angle=Math.atan2(y-b,x-a)*180/Math.PI;
+      return '<polygon points="'+loop.map(xy).join(' ')+'" fill="none" stroke="'+color+'" stroke-width="21" opacity=".22"/>'+
+        '<polyline points="'+points.join(' ')+'" fill="none" stroke="#0a1527" stroke-width="9"/>'+
+        '<polyline points="'+points.join(' ')+'" fill="none" stroke="'+color+'" stroke-width="5"/>'+
+        '<path transform="translate('+x+' '+y+') rotate('+angle+')" fill="'+color+'" stroke="#091323" d="M8 0 -8 -9 -6 0 -8 9 Z"/>';
+    };
+    const own=state.players.find(p=>p.id===state.active).pos;
+    $('guideOrbit')?.remove();
+    map.insertAdjacentHTML('beforeend','<g id="guideOrbit" pointer-events="none">'+path(o.r,o.i,o.n,'#ffe18f')+
+      (dual&&o.dual?path(ring(own),circuit(ring(own)).findIndex(v=>String(v)===String(own)),-o.n,'#72ebff'):'')+'</g>');
+  }
+  window.helm11=(f,p)=>{
+    resetOrbit();
+    $('orbit11')?.remove();
+    if(aiming)return;
+    if(f.options.some(a=>a.key.startsWith('climb:'))){
+      $('plane').innerHTML='<div class="heading">云海生命<small>当前 '+p.altitude+' 层</small></div>'+
+        '<div class="turnSteps">'+['保持高度','升 1 层','尽量升高'].map((label,i)=>
+          p.climb===i?'<button disabled aria-pressed="true">'+label+'</button>':button('climb:'+i,label)).join('')+'</div>'+
+        '<p class="sbox">回合结束时按剩余能量升高，每层消耗 1 能量，最高 2 层。</p>';
+    }else if(f.options.some(a=>a.key.startsWith('orbit:'))){
+      $('plane').innerHTML='<div id="orbit11"></div>';
+      $('orbit11').onclick=e=>{
+        const pick=e.target.dataset.plan;
+        if(!pick)return;
+        if(pick==='off')resetOrbit();
+        else if(pick==='begin'){
+          const r=Math.max(2,ring(p.pos));
+          const i=circuit(r).findIndex(v=>String(v)===String(p.pos));
+          orbit={r,i:Math.max(0,i),n:1,dual:false};
+          map.classList.add('pickOrbit');
+        }else orbit.n=Number(pick);
+        orbitPanel();
+      };
+      orbitPanel();
+    }
+  };
+  map.addEventListener('pointerdown',e=>{
+    if(!orbit||!e.target.dataset.cell)return;
+    const r=ring(e.target.dataset.cell.split(',').map(Number));
+    if(r<2){message('请选择第 2 至 12 圈。');return}
+    orbit.r=r;
+    orbit.i=circuit(r).findIndex(v=>String(v)===e.target.dataset.cell);
+    orbit.drag=e.pointerId;
+    orbitPanel();
+  });
+  map.addEventListener('pointermove',e=>{
+    if(!orbit||orbit.drag!==e.pointerId)return;
+    const cell=document.elementFromPoint(e.clientX,e.clientY)?.dataset.cell;
+    if(!cell)return;
+    const loop=circuit(orbit.r), j=loop.findIndex(v=>String(v)===cell);
+    if(j<0)return;
+    const d=loop.length, offset=(j-orbit.i+d*1.5)%d-d/2;
+    if(!offset)return;
+    const n=Math.sign(offset)*Math.min(Math.abs(offset),3);
+    if(orbit.n!==n&&state.options.some(a=>a.key==='orbit:'+orbit.r+':'+n)){
+      orbit.n=n;orbitPanel();
+    }
+  });
+  for(const name of ['pointerup','pointercancel'])window.addEventListener(name,()=>{if(orbit)delete orbit.drag});
+  map.addEventListener('click',e=>{if(orbit)e.stopImmediatePropagation()},true);
+  document.addEventListener('keydown',e=>{if(orbit&&e.key==='Escape'){resetOrbit();orbitPanel()}});
+  if(typeof state!=='undefined'&&state)render();
+})();

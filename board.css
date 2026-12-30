@@ -1,0 +1,106 @@
+/* Keep the interactive hexes, action overlays and modal stacking unchanged. */
+.stage#stage {
+  grid-template-rows:auto minmax(0,1fr) auto;
+  background:
+    linear-gradient(180deg, #070e1cef, #0b163268 20%, #07132866 65%, #060c19ed),
+    linear-gradient(90deg,#09102080, #0e193312 65%, #08101db2),
+    url("assets/accretion-field.webp") center / cover no-repeat #081123;
+}
+.artViewport {min-width:0;min-height:0;overflow:hidden}
+#artZoom {display:none}
+@media(max-width:780px){
+  #artZoom {
+    display:inline-block; font-size:12px; line-height:1.3; padding:6px 12px;
+    background:#132944; color:#b6eaff; border:1px solid #4786ad;
+    border-radius:6px; touch-action:manipulation;
+  }
+  #artZoom[aria-pressed=true] {background:#a5e5fb; color:#112438}
+  .artViewport.artZoomed {overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+  .artZoomed #map {width:960px;height:850px;max-width:none;touch-action:pan-x pan-y pinch-zoom}
+  .stage#stage {height:max(435px,calc(86vw + 105px))}
+}
+#map[data-art] > g > path[fill-opacity=".83"] {fill-opacity:.74}
+#map .artSprite,#map .artShip {pointer-events:none}
+#map .artSprite {overflow:hidden}
+#map text.artMob {font:700 13px "Microsoft YaHei","PingFang SC",sans-serif}
+.stage .legend b {display:grid;place-items:center;line-height:1}
+.stage .legend {color:#d1deef}
+.stage .row,#tip,.stage .legend {text-shadow:0 1px 3px #030617}
+.bars:has(.artMeter) {container-type:inline-size;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.bars .artMeter {
+  display:grid; grid-template-columns:auto minmax(0,1fr) auto;
+  gap:4px; min-width:0; white-space:nowrap; font-variant-numeric:tabular-nums;
+}
+.artMeter .artTrack {display:flex;align-items:center;justify-content:center;min-width:0;gap:1px}
+.artMeter .resource-token {
+  display:block; overflow:hidden; flex:0 1 16px; min-width:0; width:16px; height:auto; aspect-ratio:1;
+}
+.artEnergy .artTrack {gap:0}
+.artEnergy .resource-token {transform:rotate(-90deg)}
+.artEnergy .resource-token:nth-child(even) {transform:rotate(90deg)}
+.artEnergy .resource-token + .resource-token {margin-inline-start:-6px}
+.artMeter .artOverflow {filter:brightness(1.3) saturate(.44) hue-rotate(8deg)}
+.artMeter .artExcess {color:#bce7ff}
+.bars:has(.artWide) .artMeter {grid-template-columns:1fr auto; row-gap:3px}
+.bars:has(.artWide) .artTrack {grid-column:1/-1;grid-row:2;justify-content:flex-start}
+@container (width < 230px) {
+  .bars .artMeter {grid-template-columns:1fr auto;row-gap:3px}
+  .bars .artTrack {grid-column:1/-1;grid-row:2;justify-content:flex-start}
+}
+#hand {
+  display:grid; grid-template-columns:repeat(auto-fill,minmax(72px,1fr));
+  gap:6px; max-height:clamp(220px,34vh,360px); overflow-y:auto;
+  overflow-x:hidden; padding:3px; margin:-3px; scrollbar-width:thin;
+}
+#hand .quiet {grid-column:1/-1}
+#hand .tech.artCard {
+  position:relative; display:block; padding:0; margin:0; min-width:0; width:100%;
+  background:none; border:0; border-radius:7px;
+  line-height:1.15; color:#f2f7ff; text-align:center;
+}
+#hand button.tech.artCard {cursor:pointer;box-shadow:0 0 0 1px #78dfd9}
+#hand button.artCard.fit {box-shadow:0 0 0 1px #efbd77}
+#hand button.artCard:focus-visible,#hand button.artCard:hover {
+  outline:2px solid #befbf5; outline-offset:1px; filter:brightness(1.15);
+}
+#hand .artCard i,.artFace .artType {
+  font:600 10px/1.4 "Microsoft YaHei","PingFang SC",sans-serif;
+  position:absolute;right:3px;top:4px;color:#182235;background:#fbd396;
+  border-radius:3px;padding:0 3px;
+}
+.artFace .artType {display:none; left:4px; right:auto; background:#1d3145;color:#cad8ed}
+.artFace .artType.artEphemeral {display:block; background:#c9abff;color:#160b2a}
+.artFace {
+  box-sizing:border-box; position:relative; display:block;
+  aspect-ratio:448 / 615; overflow:hidden; border-radius:7px;
+  background:#101c2c; container-type:inline-size;
+}
+.artFace img {display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.artName {
+  position:absolute; bottom:4%; left:8%; right:8%; height:22%;
+  display:grid; place-items:center; text-wrap:balance; font-size:clamp(11px,15cqw,14px);
+  font-weight:600; line-height:1.08; text-shadow:0 1px 2px #000;
+}
+.artLong .artName {height:24%;font-size:clamp(10px,13.5cqw,13px);bottom:3%;text-align:center}
+.artLong .artName:has(br) {display:block;align-content:center}
+.artMissing {
+  background:linear-gradient(154deg,#2c394b,#121e30 68%,#192235);
+  box-shadow:inset 0 0 0 1px #627788, inset 0 0 0 4px #172032;
+}
+.artMissing .artName {inset:25% 10% 8%;height:auto;line-height:1.42;font-size:clamp(12px,16cqw,15px)}
+.artMissing .artType {display:block;top:auto;bottom:5px;left:auto;right:auto;inset-inline:3px;background:none;color:#a9bdd1}
+.artMissing .artEphemeral {background:none;color:#d8c6ff}
+.turnSteps {display:flex;gap:4px;margin:8px 0}
+.turnSteps button {flex:1;padding:7px 2px;min-width:0}
+.turnSteps [aria-pressed="true"] {color:#ffdfa2;border-color:#f1bc69;background:#443322;opacity:1}
+#orbit11 {margin-top:9px}
+#orbit11>button {width:100%}
+#orbit11 label {display:block;margin-bottom:8px}
+#plane>.heading {margin-top:12px}
+#map.pickOrbit,#map.pickOrbit .hit {touch-action:none;cursor:crosshair}
+#guideOrbit * {pointer-events:none}
+@media(max-width:610px){
+  #hand {grid-template-columns:repeat(auto-fill,minmax(70px,1fr));max-height:300px}
+  .stage .legend b svg {width:14px;height:14px}
+  #map text.artMob {font-size:14px}
+}

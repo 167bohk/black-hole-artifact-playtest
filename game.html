@@ -1,0 +1,1610 @@
+<!doctype html>
+<html lang="zh-Hans"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>黑洞神器 · Frontier 玩法测试</title>
+<style>
+:root{color-scheme:dark;--base:#080e19;--line:#223043;--quiet:#96a9bc;--ice:#9ae6ef;--gold:#ffc478;--mono:Consolas,monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--base);color:#edf4fb;font:14px/1.55 "Microsoft YaHei UI","PingFang SC",sans-serif;font-variant-numeric:tabular-nums}
+button,select{cursor:pointer;color:inherit;background:none;border:0;font:inherit;padding:0}
+button:hover:not(:disabled),select:hover{color:white;background-color:#233345}
+button:disabled{opacity:.34;cursor:default}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--ice);outline-offset:3px}
+h1,h2,p{margin:0}
+.mono{font-family:var(--mono);letter-spacing:.04em}
+header,.row,footer,.title,.state,.unit,.buttons,.legend,.tag,.heading{display:flex;align-items:center}
+header{justify-content:space-between;padding:0 24px;border-bottom:1px solid var(--line);height:60px;background:#0b1320}
+h1{font-size:20px;letter-spacing:.14em;font-weight:700}
+.title{gap:13px}.label{border:1px solid #375261;color:var(--ice);border-radius:4px;padding:2px 9px;font-size:12px;letter-spacing:.08em}
+.meta{color:var(--quiet);font-size:12px;display:flex;gap:22px;align-items:center}.meta b{color:#d7e6f4;font-weight:500}
+main{height:calc(100dvh - 148px);display:grid;grid-template-columns:clamp(222px,19vw,290px) 1fr clamp(244px,21vw,345px);max-width:2050px;margin:auto}
+aside{padding:19px 16px;overflow:auto;scrollbar-width:thin;scrollbar-color:#39526d transparent}
+aside:first-child{border-right:1px solid var(--line)}aside:last-child{border-left:1px solid var(--line)}
+.heading,.row{justify-content:space-between;gap:6px}
+.heading{font-size:14px;font-weight:600;letter-spacing:.08em;margin-bottom:14px}
+.heading small,.quiet{font-size:12px;color:var(--quiet);font-weight:400;letter-spacing:0}
+.unit{gap:8px;margin-bottom:7px}.unit b{font-size:15px}.unit em{margin-left:auto;font-style:normal;color:var(--quiet);font-size:12px}
+.seat{font:600 13px var(--mono);color:var(--seat)}
+.fleet{width:100%;display:block;text-align:left;padding:12px 13px;margin-bottom:10px;background:#0e1929;border:1px solid var(--line);border-radius:9px;position:relative}
+.fleet.active{background:linear-gradient(105deg,color-mix(in srgb,var(--seat) 13%,#0d1625),#0e1929);border-color:var(--seat)}
+.fleet.dead{opacity:.64}.fleet.active .unit em{color:var(--seat)}
+.ship{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px}
+.ship.pair{grid-template-columns:12px 1fr 1fr;gap:6px}.pair>span{font:700 12px var(--mono)}
+.meter{font:12px var(--mono);display:flex;align-items:center;gap:6px}.meter i{display:block;flex:1;height:6px;background:#243044;border-radius:2px;overflow:hidden}
+.meter u{display:block;height:100%;background:var(--shade)}
+.meter strong{color:var(--shade);font:12px sans-serif}.small{font-size:12px;color:var(--quiet)}
+.equipment{color:#b8c9dc;margin-top:8px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;font-size:12px}
+.state{gap:8px;flex-wrap:wrap;padding:6px 0;color:#c8deed;font-size:12px}
+.relic{color:var(--gold)}.tech{padding:3px 8px;background:#192537;border-radius:4px;margin:3px 4px 3px 0;display:inline-block}
+.stage{min-width:0;min-height:0;position:relative;display:grid;grid-template-rows:auto 1fr auto;
+background:radial-gradient(ellipse at 50% 48%,#203350 0,#112035 33%,#0b1423 62%,#090f1c 85%)}
+.stage .row{padding:14px 20px 0;align-items:flex-start}
+#phase{font-size:19px;font-weight:600}#round{font-size:12px;color:var(--ice);letter-spacing:.09em}
+#core{color:var(--gold);text-align:right;font-size:13px}#boss{font-size:12px;text-align:right;color:var(--quiet)}
+#map{width:100%;height:100%;min-height:0;display:block;touch-action:manipulation}
+#map text{font-family:var(--mono);user-select:none;pointer-events:none}
+#map .hit{cursor:crosshair;fill:transparent;stroke:transparent}#map .hit:hover{fill:#9ad9f222;stroke:var(--ice);stroke-width:1.4}
+#tip{display:none;position:absolute;z-index:10;background:#090e1bf5;border:1px solid #485d74;padding:8px 12px;border-radius:6px;box-shadow:0 12px 32px #0005;font-size:12px;pointer-events:none;max-width:225px}
+.legend{justify-content:center;flex-wrap:wrap;gap:4px 17px;padding:7px 6px 14px;color:#adbed2;font-size:12px}
+.legend span{display:flex;align-items:center;gap:5px}.legend b{font-size:16px}
+.marker{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:17px}
+.marker button{font-size:12px;text-align:left;padding:5px 8px;border-radius:5px;background:#111e2e;border:1px solid #293a50}
+.marker button.current{border-color:var(--gold);color:var(--gold)}
+.marker button span{font:11px var(--mono);color:var(--quiet);margin-right:5px}
+.divider{height:1px;background:var(--line);margin-bottom:16px}
+.event{padding:0 0 15px 18px;margin-left:4px;border-left:1px solid #2b3949;position:relative;color:#c3d2df;font-size:13px}
+.event:before{content:"";position:absolute;left:-4px;top:6px;width:7px;height:7px;background:var(--dot,#6d8197);border-radius:50%;box-shadow:0 0 0 3px #080e19}
+.event:last-child{border-left-color:transparent}.event b{display:block;color:var(--dot,#d7e5f1);font-size:13px;margin-bottom:3px}
+.event small{display:block;margin-top:4px;font-size:12px;color:var(--quiet)}
+.result{padding:12px 14px;border:1px solid #886133;background:#2b221b;color:var(--gold);border-radius:7px;margin-bottom:14px}
+footer{gap:23px;padding:11px 26px;border-top:1px solid var(--line);background:#0b1320;height:88px}
+.buttons{gap:6px}.buttons button{border-radius:50%;font-size:17px;width:35px;height:35px;display:grid;place-items:center}
+.buttons #play{background:var(--ice);color:#0a1723;width:45px;height:45px}
+.buttons #play:hover{background:#cbf5ff}
+.timeline{flex:1;min-width:10px;position:relative}
+.timeline .row{color:var(--quiet);font-size:12px}
+#range{appearance:none;width:100%;height:6px;background:#26364c;cursor:pointer;padding:0;border:0;border-radius:8px;margin:14px 0 8px;position:relative;z-index:2}
+#range::-webkit-slider-thumb{appearance:none;border-radius:50%;height:15px;width:15px;background:white;box-shadow:0 0 0 4px #8cd4e537}
+#ticks{position:absolute;top:23px;left:7px;right:7px;height:5px}#ticks i{position:absolute;width:2px;height:5px;background:var(--gold)}
+select{padding:6px;background:#111e2e;border:1px solid var(--line);border-radius:6px}#count{color:#dcebf3}
+dialog{color:inherit;background:#0c1624;border:1px solid #39526b;border-radius:12px;padding:22px;max-width:min(420px,90vw);width:100%;box-shadow:0 18px 60px #0006}
+dialog::backdrop{background:#040912af}dialog h2{font-size:18px}dialog button{font-size:18px;padding:0 6px}dialog section{margin:16px 0;font-size:13px}
+@media(max-height:780px) and (min-width:1001px){
+header{height:51px}footer{height:70px}main{height:calc(100dvh - 121px)}aside{padding:12px}
+.fleet{padding:9px;margin-bottom:7px}.unit{margin-bottom:4px}.equipment{margin-top:5px}
+.stage .row{padding-top:9px}.legend{padding:2px 5px 8px;gap:2px 11px}.heading{margin-bottom:9px}
+}
+@media(max-width:1000px){
+main{height:auto;grid-template-columns:1fr 1fr}.stage{grid-row:1;grid-column:1/3;height:min(78dvh,90vw);min-height:440px}
+aside:first-child{grid-column:1}aside{padding:12px;min-width:0}.meta{gap:8px}
+footer{position:sticky;bottom:0;z-index:11;padding:8px 14px;height:73px;gap:12px}
+}
+@media(max-width:610px){
+header{padding:0 12px;height:52px}.title{gap:6px}h1{font-size:16px}.title svg{width:29px}.label{padding:2px 5px;font-size:11px}
+.meta b,.guide,.meta .mono{display:none}.meta{font-size:11px}
+main{display:flex;flex-direction:column}.stage{order:-1;height:calc(86vw + 96px);min-height:370px}
+.stage .row{padding:10px 12px 0}#phase{font-size:16px}.legend{font-size:10px;gap:0 9px;padding:3px 3px 9px}
+aside:first-child{border:0}aside:last-child{order:0;border-left:none;border-top:1px solid var(--line)}
+#roster{display:grid;grid-template-columns:1fr 1fr;gap:6px}.fleet{padding:7px;min-width:0;margin:0}
+.unit{gap:4px}.unit b{font-size:13px}.unit em{font-size:10px}.meter{font-size:11px;gap:3px}.ship{gap:5px}
+.buttons{gap:1px}.buttons button{width:30px}.buttons #play{width:36px;height:36px}
+footer{gap:9px;padding:6px 10px;height:68px}.timeline .row{font-size:11px}select{font-size:12px}
+}
+
+main{grid-template-columns:clamp(230px,21vw,330px) 1fr clamp(280px,24vw,370px)}
+button{border-radius:6px;padding:7px 11px;border:1px solid #31455c;background:#152439;font-size:13px}
+button.primary{background:var(--ice);color:#071623;font-weight:700;border-color:transparent}
+button.primary:hover:not(:disabled){background:#c7faff;color:#081628}
+button.bright{background:#302718;border-color:#84623a;color:var(--gold)}
+.meta{gap:9px}.meta button{font-size:12px;padding:5px 10px}
+aside{padding:16px}.heading{margin:0 0 9px}
+.block{border-bottom:1px solid var(--line);padding:0 0 15px;margin-bottom:15px}
+.unit{margin:7px 0}.unit b{font-size:14px}.bars{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.activeUnit{padding:10px 11px;background:#102333;border-radius:9px;border:1px solid #33546a}
+.list{display:flex;flex-wrap:wrap;gap:6px}
+.choice{width:100%;display:flex;gap:5px;align-items:center;justify-content:space-between;text-align:left}
+.choice b{font-weight:500}
+.choice em{color:var(--ice);font:13px var(--mono);font-style:normal}
+#orders{display:flex;gap:10px;flex-wrap:wrap}
+#message{flex:1;font-size:13px;color:var(--quiet)}
+#message.error{color:#ffad94}
+.hint{color:var(--ice);font-size:12px}
+.sbox{font-size:13px;padding:6px 0;color:#afc5de}
+#chartTitle small{display:block}
+#map .hit.walk{cursor:pointer;stroke-width:2;stroke:#61eed7;fill:#5cefc332}
+#map .hit.warp{cursor:pointer;stroke-width:2;stroke:#64ccff;fill:#607aff38}
+#map .hit.shot{cursor:pointer;stroke-width:2.1;stroke:#ff9c5b;fill:#fa825321}
+#map .hit.walk:hover,#map .hit.warp:hover,#map .hit.shot:hover{stroke-width:3;fill:#fff4}
+#map .hit.inspect{cursor:pointer}
+#map .hit.aim{cursor:pointer;stroke:#ffc47f;stroke-width:1.7;fill:#ffb45b2b}
+#map .hit.aim:hover{stroke:#fff;fill:#ffc47f66}
+#map .hit.blast{fill:#ff664b65}
+#cellChoices .choice em{white-space:normal;text-align:right;font-size:12px}
+#map .hit.mine{stroke:#fb6f83;stroke-dasharray:3;stroke-width:2.5}
+#cellMenu{width:min(425px,94vw)}
+#cellMenu .row{margin-bottom:12px}
+#cellChoices p,#alerts p{padding:6px 10px;border-left:2px solid var(--shade,#749cc5);background:#162435;margin:5px 0;border-radius:3px;color:#c0d3e8;font-size:13px}
+#cellChoices b,#alerts b{display:block;color:var(--shade,#ebf3ff);font-size:14px}
+#alerts summary{color:var(--quiet);font-size:12px;cursor:pointer;margin-top:7px}
+#alerts p{font-size:12px}#alerts b{font-size:13px}
+#warningKey{display:flex;gap:6px 12px;flex-wrap:wrap;font-size:12px}
+#warningKey span:before{content:"";display:inline-block;width:8px;height:8px;background:currentColor;margin-right:4px;border-radius:2px}
+#offers .permanent{border-color:#ae6389;background:#371f32}
+#offers .permanent b,.bound{color:#ffabd0}
+#objectives .bound{display:block;margin-top:8px}
+#offers .choice{display:block;padding:14px;margin-bottom:9px}
+#offers.multi #offerList{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:5px}
+#offers.multi .choice{padding:9px;margin:0;font-size:13px}
+#craft details{width:100%;padding:6px 2px;color:#bad4ef;font-size:13px}
+#craft summary{cursor:pointer;color:#8ee8d4}
+#craft details button{margin-top:6px;text-align:left}
+#plane .axes{display:flex;align-items:center;gap:5px;margin-top:6px}
+#plane .axes button{padding:5px 9px;color:#d6c4ff}
+#plane .axes button[disabled]{background:#644892;color:#fff;opacity:1}
+#plane .axes span{color:#c9bbe3;margin-right:4px}
+#offers b{color:var(--gold);font-weight:bold;font-size:15px}
+#offers small{display:block;font-size:13px;color:#bed0e3;margin-top:5px}
+#offers{width:450px}#offers h2{margin-bottom:10px}#offers p{margin-bottom:13px}
+#offers[open]{display:block}#offers::backdrop{backdrop-filter:blur(3px)}
+#notice{font-size:12px;color:#b5c4d8}
+#log{font-size:12px;color:#b6cadd;display:grid;gap:5px}
+#log span{font-family:var(--mono);color:#7895aa;padding-right:7px}
+#log p:first-child{color:var(--ice)}
+#gear .tech{color:#e8cf9c}#hand .tech{font-size:13px;padding:5px 9px}
+#hand button.fit{background:#302718;border-color:#b88647;color:#ffda92}
+#hand button.fit:hover{background:#654925}
+#peek{margin:10px 0 0;padding:9px;background:#0e2d37;border:1px solid #28505a;color:var(--ice);border-radius:7px;font-size:13px}
+#peek small{display:block;color:#b6c5d1;margin-top:5px}
+#map .hit.offset:not(.shot){stroke-dasharray:4 2;fill:#698eff24}
+#warpGuide{font-size:12px;color:#9bd9ff;margin-top:7px}
+#cellChoices .mount{display:block;padding:10px}
+#cellChoices .mount b{font-size:13px}
+#cellChoices .mount small{display:block;margin-top:5px;color:var(--gold)}
+#orderHelp{font-size:13px;color:#b7c8da}
+#orderHelp strong{color:#e2eaf3}
+#cellMenu button{margin-top:6px}
+#notice summary{cursor:pointer}
+#turnActions button{padding:9px 12px}
+#allies .seat{min-width:23px}
+#objectives{background:#101d2e;padding:10px;border-radius:7px;margin:11px 0;color:#bcd0e3;font-size:13px}
+#drawGuide{background:#2c241b;border:1px solid #70532a;color:#ffe4ad;border-radius:7px;margin:0 0 12px;padding:9px 11px;font-size:13px}
+#protocol{width:min(460px,94vw);max-height:92dvh;padding:21px;border-color:#426782}
+#protocol::backdrop{background:#020812b8;backdrop-filter:blur(2px)}
+#protocol .row{color:var(--ice);font-size:12px;margin-bottom:12px}
+#protocol p{font-size:14px;color:#c2d3e6;margin:9px 0 14px;line-height:1.7}
+#protocol .choice{padding:12px;margin-top:8px}
+#protocol .choice small{display:block;margin-top:4px;color:#acc2d6}
+#protocol .vote{display:grid;gap:8px;grid-template-columns:1fr 1fr}
+#protocol .vote button{padding:13px 4px;text-align:center;color:var(--ice);font-size:15px}
+#protocol .resultLine{display:grid;grid-template-columns:1fr 1fr 1.25fr;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:13px}
+#protocol .resultLine span:last-child{text-align:right}
+#protocol h2{font-size:20px}#protocol .relic{color:var(--gold)}
+#protocol .resultLine b{color:var(--ice)}
+#protocolResult:not(:empty)+#protocolBody:not(:empty){border-top:1px solid #3e536b;margin-top:18px;padding-top:15px}
+#protocolContinue{margin-top:15px;width:100%}
+#protocol button:focus-visible{outline-offset:1px}
+@media(max-height:780px){aside{padding:11px}.block{margin-bottom:9px;padding-bottom:10px}.heading{margin-bottom:7px}}
+@media(max-width:1000px){main{grid-template-columns:1fr 1fr}footer{height:auto;min-height:75px}#orders{gap:6px}}
+@media(max-width:610px){.meta{font-size:10px}.meta span{display:none}#message{font-size:12px}footer{display:block}#orders{margin-top:5px}#orders button{font-size:12px;padding:6px 8px}#orders .primary{margin-left:auto}.stage{height:405px}}
+#recordPlay,#downloadPlay{background:#134032;border-color:#367858;color:#a0f1c7}
+#recordPlay:hover,#downloadPlay:hover{background:#205841}
+#report{width:min(435px,95vw);max-height:94dvh;border-color:#397058}
+#report p{font-size:13px;margin:9px 0;color:#b2c7da}
+#report fieldset{border:0;padding:0;margin:16px 0;display:flex;gap:6px}
+#report legend{font-size:14px;margin-bottom:6px}
+#report label{position:relative;flex:1}
+#report input{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
+#report label span{display:block;padding:6px 0;text-align:center;border:1px solid #34485e;background:#142239;border-radius:6px;font-size:14px}
+#report input:checked+span{background:#164638;border-color:#6dd6ac;color:#bcffe3}
+#report input:focus-visible+span{outline:2px solid white}
+#downloadPlay{width:100%;padding:10px;font-size:14px}
+@media(max-width:610px){header .title .label{display:none}.meta{gap:4px}.meta button{padding:6px;font-size:11px}}
+@media(max-width:365px){header .title svg{display:none}header{padding:0 6px}}
+</style>
+<style>
+#station{color:var(--paint,#89e3ca);font-weight:800;white-space:nowrap}
+#station.ready{background:#113832;padding:4px 8px}
+#scope{display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px}
+#scope input{accent-color:#6beac3}
+#restart,#protocolSave,#save[hidden],#scope[hidden]{display:none!important}
+#brief{line-height:1.6;color:#b6c9df}
+#brief strong{display:block;color:#80e0c1}
+#map .hit.plot{fill:#ffe19d3b;stroke:#ffdc93;stroke-width:3.5}
+#map.planning .hit{cursor:crosshair}
+#map.planning .hit:hover{fill:#ffc06530;stroke:#ffdc93}
+@media(max-width:1040px){#metaSeat{display:none}#scope{font-size:11px}.meta{gap:5px}#station{font-size:12px}}
+@media(max-width:650px){header h1{display:none}#scope{white-space:nowrap}#recordPlay,#save{padding:5px;font-size:11px}#phase{font-size:11px}header{gap:5px}}
+</style>
+
+<style>
+#guardScope{display:flex;gap:5px;align-items:center;cursor:pointer;white-space:nowrap}
+#guardScope input{accent-color:#81e4c6}
+#guardScope[hidden]{display:none}
+#protocol.route8{max-width:none;width:min(590px,95vw);background:linear-gradient(155deg,#12263a,#0b1522 54%);border:1px solid #40637b;border-top:2px solid var(--ice);border-radius:12px;box-shadow:0 24px 80px #0008}
+#protocol.routeMap{width:min(795px,96vw)}
+#protocol .desk8{display:grid;grid-template-columns:minmax(0,1fr) minmax(245px,.92fr);gap:20px;align-items:center}
+#protocol .inset8{min-width:0;padding:6px 4px;background:radial-gradient(ellipse at center,#142d47 0,#071222 70%);border:1px solid #29445e;border-radius:8px}
+#inset8{display:block;width:100%;height:clamp(235px,43vh,355px)}
+#inset8 [data-sector]{cursor:pointer}
+#inset8 .off8{pointer-events:none}
+#protocol.route8 .row{font:12px var(--mono);color:#8fc8d2;letter-spacing:.06em}
+#protocol.route8 h2{font-size:21px;font-weight:700;margin:0 0 7px}
+#protocol.route8 p{color:#c0d2e6;font-size:14px;line-height:1.65;margin:6px 0 16px}
+#protocol .menu8{display:grid;gap:7px;min-width:0}
+#protocol .menu8.grid8{grid-template-columns:repeat(2,minmax(0,1fr))}
+#protocol .menu8 button{display:block;text-align:left;white-space:normal;font-size:14px;line-height:1.45;border:1px solid #2c455f;border-radius:6px;margin:0;padding:10px 13px;background:#122336;width:100%;overflow-wrap:anywhere}
+#protocol .menu8 b{font-weight:650;color:#ebf4ff}
+#protocol .menu8 small{font-size:12px;line-height:1.52;color:#a8bdcf;margin-top:2px;display:block}
+#protocol .menu8 button:is(:hover,:focus-visible,.lit8){border-color:#6cd7e4;background:#173a49}
+#protocol .menu8 button.lit8 b{color:#a4f6f5}
+#protocol .menu8 button.ready8{border-color:#47ab9e;background:#153d3f}
+#protocol .menu8 button.wide8{grid-column:1/-1}
+#protocol .legend8{font-size:12px;letter-spacing:.02em;color:#b3cbd9;text-align:center;padding:4px 6px 6px}
+#protocol .launch8{margin-top:10px;width:100%;padding:10px;font-weight:700;color:#052027;background:#84ebdc;border:none;border-radius:6px}
+#protocol .launch8:hover{background:#bafbf5}
+#protocol .routeLabel{font-size:12px;color:#ffd38c;padding:4px 0 9px}
+#protocol .tight8{grid-template-columns:repeat(2,minmax(0,1fr))}
+#protocol .tight8 button{padding:9px 10px}
+#protocol .routeLabel.tide8{font-size:16px;color:#9df5e9;font-weight:650;line-height:1.6}
+#protocol .routeLabel.tide8 span{color:#b8cddb;display:block;font-size:12px;font-weight:400}
+@media(max-width:790px){#guardScope,#scope{font-size:11px;gap:2px}#guardScope input,#scope input{margin:1px 3px}}
+@media(max-width:660px){
+ #protocol.route8{padding:14px;max-height:94dvh}
+ #protocol .desk8{display:block}
+ #protocol.route8 h2{font-size:19px}
+ #protocol.route8 p{font-size:13px;margin:6px 0 10px}
+ #inset8{height:clamp(164px,30dvh,255px)}
+ #protocol .menu8{gap:5px}
+ #protocol .desk8 .menu8{margin-top:9px}
+ #protocol .menu8 button{font-size:13px;padding:8px 9px}
+ #protocol .menu8 small{font-size:11px}
+ #protocol .menu8.grid8{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #protocol .legend8{padding:0 2px 4px}
+ #protocol .row{margin-bottom:7px}
+ .meta{flex-wrap:wrap;justify-content:flex-end}
+ header{height:auto;min-height:51px}
+ #station{font-size:11px}
+}
+</style>
+<link rel="stylesheet" href="./board.css"><style>
+#loadingGame{position:fixed;inset:0;z-index:99999;display:grid;place-items:center;text-align:center;background:linear-gradient(#0514265e,#030a19ef),url('./assets/accretion-field.webp') center/cover}
+#loadingGame b{font-size:34px;letter-spacing:.14em}#loadingGame p{color:#d4eafa;margin:18px 0 32px}
+#loadingGame a{color:#ffc782}#loadingGame a:hover{color:white}
+</style></head><body><script src="./solo.js"></script>
+<header>
+<div class="title"><svg width="39" height="39" viewBox="0 0 40 40" aria-hidden="true">
+<g transform="rotate(-27 20 20)" fill="none" stroke="#ffc478">
+<circle cx="20" cy="20" r="11" stroke-width="2"/><ellipse cx="20" cy="20" rx="20" ry="5" stroke-width="1.7"/>
+<path d="M 4 22 Q20 31 36 22" stroke-width="1.6"/><circle cx="34" cy="9" r="1.5" fill="#fff"/></g></svg>
+<a href="./" title="回到大厅，可重返本局" style="text-decoration:none;color:var(--ice);font-weight:bold;white-space:nowrap">‹ 大厅</a>
+<span id="station">读取对局中</span></div><div class="meta"><span id="metaSeat"></span><label id="guardScope" title="从下一次行动起询问单发闪避、野怪拦截与整线关停。关闭时自动使用防御牌。"><input id="guardOpt" type="checkbox">自选防御</label><label id="scope" title="只影响旁观群攻。有人濒死且你有普通修复时，仍会询问。"><input type="checkbox" id="watch">旁观反制</label>
+<button id="recordPlay" disabled>保存试玩记录</button><button id="save" hidden title="终局后导出本人视角">导出回放</button><button id="restart">重新开局</button></div></header>
+<main>
+<aside><div class="block"><div class="heading">我的舰队<small id="xp"></small></div><div id="self"></div></div>
+<div class="block"><div class="heading">手牌<small id="size"></small></div><div id="hand"></div><div id="peek" hidden></div></div>
+<div class="block"><div class="heading">装备与科技<small id="slots"></small></div><div id="gear"></div><div class="list" id="craft"></div></div>
+<div id="allies"></div>
+<div id="objectives">击毁中央守护者后，先将神器洗入剩余高级牌堆，再发放击杀奖励。每次取得神器经过一轮后，携带神器抵达最外圈，花费 1 能量撤离。最后的幸存者也能获胜。<span id="limits"></span></div>
+</aside>
+<section class="stage" id="stage">
+<div class="row"><div><div id="round"></div><div id="phase"></div></div><div><div id="core"></div><div id="boss"></div></div></div>
+<svg id="map" viewBox="-429 -380 858 760" role="img" aria-label="半径十二格的六边形星图，舰队和战场标记随行动变化"></svg>
+<div id="tip"></div>
+<div class="legend">
+<span><b style="color:#66d7b1">✚</b>空间站</span><span><b style="color:#75caff">◎</b>中继器</span>
+<span><b style="color:#fd8476">●</b>工业环世界</span><span><b style="color:#cf9ffb">●</b>科研环世界</span>
+<span><b style="color:#a0bfd4">?</b>事件</span><span><b style="color:#f6aa70">◇</b>野怪</span>
+<span><b style="color:#88d4cf">▣</b>掉落</span></div>
+</section>
+
+<aside id="sidebar">
+<div id="machinePlan" hidden></div>
+<div id="drawGuide" hidden></div>
+<div class="block" id="warnings"><div class="heading">星图预警<small>点格子查看详情</small></div>
+<div id="warningKey"></div><div id="alerts"></div></div>
+<div class="block" id="availableOrders"><div class="heading">可用行动<small id="reach"></small></div>
+<p id="orderHelp"><strong>点击星图</strong>　青框移动，橙框射击，蓝框跃迁。点击船或野怪查看说明。</p>
+<div id="warpGuide" hidden>蓝色虚线为校准落点。点击查看所经设施和费用，仅结算落点。</div>
+<div id="targets" class="list" style="margin-top:10px"></div>
+<div id="skills" class="list" style="margin-top:8px"></div><div id="plane"></div></div>
+<div id="shieldNote" class="sbox" hidden></div>
+<div class="block" id="notice"><strong>舰队操作</strong>　每满 4 点伤害可选升级。制造时可改选材料。勾选「自选防御」可保留闪避、拦截牌和关停射线用的黑客攻击。<details>
+<summary>查看试玩简化项</summary>点技能后选择目标。磁力链默认与本舰相连。<span id="bidHelp">主动对峙可自选出价，被发起时自动应对。</span>潮汐可选扇区，环世界可放弃交换。未开启自选防御时，自动抵挡单发射击和野怪攻击。被动技能、部分弃牌、拾取和撤离自动结算。自动完成可代办本回合制造、锚定和事件选择。导出回放保留你的手牌与各席公开科技，隐藏对手配装、手牌与随机种子。</details></div>
+<div class="heading">战况记录<small>最近在上</small></div><div id="log"></div>
+</aside></main>
+<footer><span id="message" role="status">正在连接本地沙盒…</span><div id="orders"></div></footer>
+<dialog id="offers"><h2 id="offerTitle"></h2><p class="small">制造花费两张同级牌。有空栏时直接安装，满栏、改造或锚定时先放入手牌，再点选安装。</p><div id="offerList"></div></dialog>
+<dialog id="cellMenu"><div class="row"><h2 id="cellTitle"></h2><button id="cancel">取消</button></div><div id="cellChoices"></div></dialog>
+<dialog id="report" aria-labelledby="reportTitle">
+<div class="row"><h2 id="reportTitle">保存试玩记录</h2><button id="dismissPlay">关闭</button></div>
+<p id="reportTotals"></p>
+<p>仅在你的行动阶段、页面在前台且没有菜单时计时。包含读图和停留，不能精确区分思考与离席。刷新或重开后重新计数。</p>
+<p>可选评分 · 1 完全不同意，5 非常同意</p>
+<div id="ratings"></div>
+<p>仅保存到本机，不上传。记录不含身份、种子、手牌或具体行动内容。</p>
+<button id="downloadPlay">下载 JSON 记录</button></dialog>
+<dialog id="protocol" aria-label="事件决策与结果">
+<div class="row"><span id="protocolContext"></span><button id="protocolSave">导出回放</button></div>
+<div id="protocolResult"></div><div id="protocolBody"></div>
+<button id="protocolContinue" class="primary">继续</button><div id="protocolStatus" class="small" role="status"></div></dialog>
+<script>'use strict';
+const $=id=>document.getElementById(id), pad=n=>String(n).padStart(2,'0'), esc=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+const races={machine:'智械文明',cloud:'云海生命',devoted:'奉神者',hive:'蜂巢意识',planar:'二维生命'},
+styles={builder:'构筑',raider:'突袭',hunter:'狩猎',runner:'竞速'},
+colors={machine:'#69b5ff',cloud:'#ffce61',devoted:'#ff726d',hive:'#76e394',planar:'#c795ff'},
+terrain={station:'空间站',relay:'中继器',industry:'工业环世界',research:'科研环世界'},
+events=['基础补给','失落的知识库','最后一艘运输舰','猎杀协议','迟到的补给','引力潮汐','最后的观测者','基因编辑舱','战争模拟器','纳米修复群','昨日的残骸','共生体','文明保护协议','被遗忘的科研计划'],
+tasks={rim:'极端引力研究',damage:'武器效能实验',sling:'轨道力学实验',relay:'空间折叠研究',contact:'生态样本采集'},
+cards={shoot:'射击',dodge:'闪避',repair:'修复',signalInterference:'信号干扰',voidPhase:'遁入虚境',breacherMissile:'破坏者导弹',hack:'黑客攻击',plunder:'掠夺',magneticTether:'磁力链',droneSwarm:'无人机集群',standoff:'对峙',ancientDefenseBeam:'上古防御射线',harvestDay:'丰收日',foresight:'预见',fuelTank:'燃料箱',jump:'跃迁复现实验',clone:'冯·诺依曼复制机',enhancedShoot:'强化射击',enhancedDodge:'强化闪避',enhancedRepair:'强化修复',energyDrain:'蒸发能量',remoteControl:'遥控',supplyCrate:'补给箱',free:'免费射击'},
+kind={terrain:'地形',monster:'野怪',shoot:'射击',return:'反伤',skill:'技能'},
+verb={step:'移动',jump:'跃迁',remote:'被遥控',sling:'引力弹弓',forced:'强制位移'},
+ending={escape:'携带神器撤离',survivor:'成为唯一幸存者',timeout:'达到模拟轮数上限',wipe:'全军覆没'};
+const who=p=>pad(p.seat+1)+(p.race==='hive'?(p.id===4?'B':'A'):''),
+seat=(f,i)=>f.players.filter(p=>p.seat===i),ship=(f,id)=>f.players.find(p=>p.id===id),
+boss=f=>f.mobs.find(m=>m[2]==='boss'),name=(f,id)=>ship(f,id)?who(ship(f,id))+' 舰':'舰船',
+label=(f,i)=>pad(i+1)+' '+races[seat(f,i)[0].race],point=pos=>'('+pos.join(', ')+')';
+const xy=([q,r])=>[32*(q+r/2),27.7128*r],ring=([q,r])=>Math.max(Math.abs(q),Math.abs(r),Math.abs(q+r)),
+at=(pos,inside,dx=0,dy=0,s=1)=>{const [x,y]=xy(pos);return `<g transform="translate(${x+dx} ${y+dy}) scale(${s})">${inside}</g>`},
+text=(str,y,size,color)=>`<text text-anchor="middle" y="${y}" fill="${color}" font-size="${size}" font-weight="bold">${esc(str)}</text>`;
+const hex='M0 -18.47 16 -9.24 16 9.24 0 18.47 -16 9.24 -16 -9.24Z';
+const grid=[],hits=[],stars=[];
+for(let q=-12;q<=12;q++)for(let r=-12;r<=12;r++){
+ const pos=[q,r],n=ring(pos); if(n>12)continue;
+ const fill=n===1?'#512f37':n===12?'#13283c':n%3===0?'#14273c':'#101e31';
+ grid.push(at(pos,`<path d="${hex}" stroke="${n===1?'#bd6856':'#324a63'}" stroke-width=".84" fill="${fill}" fill-opacity=".83"/>`));
+ hits.push(at(pos,`<path class="hit" data-cell="${pos}" d="${hex}"/>`));
+}
+for(let i=0;i<780;i++){
+ const x=i*173.53%858-429,y=(i*i*17.151+92*i)%760-380;
+ stars.push(`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${i%6===0?1:.54}" fill="#a3caff" opacity="${.15+.09*(i%6)}"/>`);
+}
+$('map').innerHTML=`<defs>
+<linearGradient id="hive"><stop offset=".5" stop-color="#c795ff"/><stop offset=".5" stop-color="#76e394"/></linearGradient>
+<radialGradient id="halo"><stop offset=".32" stop-color="#feae53" stop-opacity=".9"/><stop offset="1" stop-color="#f06641" stop-opacity="0"/></radialGradient>
+</defs>${stars.join('')}${grid.join('')}<g id="objects"></g>${hits.join('')}`;
+const symbols={
+ station:'<path d="M-4 -11 H4 V-4 H11 V4 H4 V11 H-4 V4 H-11 V-4 H-4Z" fill="#62dbaf" stroke="#bdffe5"/>',
+ relay:'<circle r="10" fill="#0d1a2b" stroke="#75caff" stroke-width="2.5"/><circle r="5" fill="none" stroke="#75caff" stroke-width="2"/>',
+ industry:'<circle r="9" fill="#e1766c" stroke="#ffac90"/><path d="M-8 -3Q1 0 6-6 M-7 5 Q2 6 9 1" stroke="#aa4742" fill="none" stroke-width="2"/>',
+ research:'<circle r="8.5" fill="#b586ed" stroke="#e2c6ff"/><ellipse rx="14" ry="4" transform="rotate(-25)" stroke="#d9bcff" stroke-width="1.8" fill="none"/>',
+ relic:'<path d="M0 -12L9 0 0 12 -9 0Z" fill="#ffc56c" stroke="#ffe9b9" stroke-width="2"/><path d="M0 -7L4 0 0 7 -4 0Z" fill="#995724"/>',
+ loot:'<rect x="-7" y="-7" width="14" height="14" rx="2" fill="#214644" stroke="#89dfd3" stroke-width="2"/><path d="M-6 0H6M0-6V6" stroke="#89dfd3"/>'
+};
+const hulls={machine:'M0 -14 12 10 0 5 -12 10Z',cloud:'M0 -13 14 7 5 4 0 12 -5 4 -14 7Z',devoted:'M0 -14 5 -2 13 10 0 6 -13 10 -5 -2Z',hive:'M0 -13 12 -4 9 10 0 6 -9 10 -12 -4Z',planar:'M0 -14 13 7 0 11 -13 7Z'};
+function vessel(p,active){
+ let c=colors[p.race];
+ return `<circle r="15" fill="#081321" stroke="${p.artifact?'#ffbd53':active?c:'#7285a4'}" stroke-width="${p.artifact?3:1.25}"/>
+ <path d="${hulls[p.race]}" fill="${p.race==='hive'?'url(#hive)':c}"/>
+ <path d="M0-7 3 3 0 1 -3 3Z" fill="#141b2c"/>
+ <rect x="-10" y="10" width="20" height="12" rx="3" fill="${p.artifact?'#ffd68a':c}"/>
+ ${text(who(p),20,11,'#081021')}${p.artifact?'<g transform="translate(10 -11) scale(.72)">'+symbols.relic+'</g>':''}`;
+}
+let descriptions;
+function chart(f){
+ const marks=[],movers=[],groups={},addInfo=(pos,msg)=>{(descriptions[pos]??=[]).push(msg)};
+ descriptions={};
+ for(const pos of f.warning||[]){
+  marks.push(at(pos,'<path d="'+hex+'" fill="#ffad68" opacity=".14"/>'));addInfo(pos,'星系锚定装置 · 射线预警');
+ }
+ for(const [owner,k,cells] of f.fields||[]){
+  for(const pos of cells){
+   marks.push(at(pos,'<path d="M-16 0H16" stroke="#69ede2" stroke-opacity=".6" stroke-width="2.2" transform="rotate('+(-60*k)+')"/>'));
+   addInfo(pos,pad(owner+1)+' 席 · 维度壁垒');
+  }
+ }
+ for(const [pos,t] of f.terrain){marks.push(at(pos,symbols[t]||''));addInfo(pos,terrain[t]||t)}
+ for(const pos of f.events){marks.push(at(pos,text('?',6,21,'#a7c4df')));addInfo(pos,'未揭晓事件')}
+ for(const [pos,relic] of f.loot){marks.push(at(pos,relic?symbols.relic:symbols.loot));addInfo(pos,relic?'神器残骸':'可拾取掉落')}
+ marks.push(at([0,0],`<circle r="50" fill="url(#halo)"/><circle r="19" fill="#040710" stroke="#ffb35b" stroke-width="2"/><ellipse rx="31" ry="9" transform="rotate(-23)" fill="none" stroke="#ffc471" stroke-width="2"/>`));
+ addInfo([0,0],'黑洞核心');
+ for(const [pos,t,tier,hp] of f.mobs){
+  addInfo(pos,t+' · '+hp+' 生命');
+  if(tier==='boss')continue;
+  const large=tier==='large', size=large?1:tier==='medium'?.81:.65;
+  marks.push(at(pos,`<path d="M0-14 13 0 0 14 -13 0Z" fill="#40271f" stroke="#ffac70" stroke-width="2.4"/>${large?'<path d="M-11 -9L0 -18 11 -9" stroke="#ffd097" stroke-width="2" fill="none"/>':''}${text(hp,5,14,'#ffdbb8')}`,0,0,size));
+ }
+ for(const log of f.logs)if(log[2]==='移'){
+  const [, , ,id,k,a,b]=log, c=colors[ship(f,id)?.race]||'#adbccf';
+  movers.push(`<path d="M${xy(a)}L${xy(b)}" fill="none" stroke="${c}" stroke-width="3" stroke-opacity=".83" stroke-linecap="round" stroke-dasharray="${k==='jump'?'6 8':'none'}"/>`);
+ }
+ for(const p of f.players)if(p.hp>0||p.pendingBackup){
+  (groups[p.pos]??=[]).push(p);
+  addInfo(p.pos,who(p)+' '+races[p.race]+' · '+(p.pendingBackup?'等待意识备份':p.hp+'/'+p.max_hp+' 生命')+(p.artifact?' ◆ 神器':''));
+ }
+ for(const group of Object.values(groups))group.forEach((p,i)=>{
+   const n=group.length,a=i*Math.PI*2/n-(n===2?Math.PI:Math.PI/2);
+   movers.push(at(p.pos,vessel(p,p.seat===f.actor),n>1?Math.cos(a)*13:0,n>1?Math.sin(a)*13:0,n===1?1.12:n===2?.82:.61));
+ });
+ $('objects').innerHTML=marks.join('')+movers.join('');
+ $('tip').style.display='none';
+}
+$('map').addEventListener('pointermove',info);
+$('map').addEventListener('click',info);
+$('map').addEventListener('pointerleave',()=>$('tip').style.display='none');
+function info(e){
+ const key=e.target.dataset.cell,t=$('tip');
+ if(!key){t.style.display='none';return}
+ const rect=$('stage').getBoundingClientRect();
+ t.innerHTML=`<span class="mono quiet">(${key}) · 第 ${ring(key.split(',').map(Number))} 圈</span><br>`+(descriptions[key]||['空域']).map(esc).join('<br>');
+ t.style.display='block';t.style.left=Math.max(0,Math.min(rect.width-t.offsetWidth-8,e.clientX-rect.left+14))+'px';
+ t.style.top=Math.max(0,Math.min(rect.height-t.offsetHeight-8,e.clientY-rect.top+14))+'px';
+}
+function meter(mark,x,n,color){
+ return `<div class="meter" style="--shade:${color}"><strong>${mark}</strong><i><u style="width:${Math.min(100,100*x/n)}%"></u></i>${x}/${n}</div>`;
+}
+const badges=items=>items.length?items.map(x=>`<span class="tech">${esc(x)}</span>`).join(''):'<span class="quiet">暂无</span>';
+function card(c){
+ const short=c.replace(/^~/,'').replace(/^eq:/,'');
+ return (c.startsWith('~')?'亚稳态 · ':'')+(cards[short]||short);
+}
+
+const notes={
+'动能回收炮':'本回合移动第 3 和第 6 格分别获得临时免费射击和强化射击。','星系锚定装置':'全局唯一。永久固定本舰，不能主动拆卸。本席抽高级牌时跳过神器，其他高级牌照常抽取。不能拾取或掠夺神器。首次普通射击预警，下个己方回合开始时开火，该回合冷却，再下回合可重新预警。','忒修斯协议':'改造基础装备。每回合首次更换时，旧装备回手。','量子纠缠接口':'改造基础装备并向对手赠送副本。对方装备副本时，常规摸牌额外摸一张。',
+'穿甲弹':'普通射程 +1，射击穿透对方装备防御。','虫群导弹模块':'获得 1 次免费普通射击额度，仍需射击牌。','自动供弹机':'行动开始时获得 1 张亚稳态普通射击。若本舰手中没有普通射击，改为每台补 1 张。','猎杀链火控系统':'击毁野怪获得免费临时射击。每击毁一个召唤物，即使装有多件也只获得 1 次。','重型攻城炮':'未移动时普通射击野怪伤害 +1。对中央守护者每回合只有首发加成。','弹道预测器':'普通射击被闪避时摸一张基础牌。','动能贯穿弹':'射击穿透目标后方一格。','蓄能炮闩':'本回合未射击，结束时摸一张基础牌。',
+'惯性巡航器':'首次连续直行两格，获得一次推进。','反冲矢量喷口':'首次普通射击后获得一次推进。','引力回收涡轮':'发动引力弹弓时恢复 1 能量。','跃迁校准器':'每件可将跃迁落点偏移 1 格。设施跃迁仍只花费 1 能量，跃迁复现实验自动校准。','物质喷射引擎':'每回合可弃一张基础牌换两次推进。','突击推进器':'首次进入敌舰格获得一次火力支援。','航迹测绘仪':'移动满四格，摸一张基础牌。','逆向推进阵列':'减少一格强制位移。',
+'并联电容组':'能量上限 +1。','应急电池':'每回合首次耗尽能量，恢复 1 能量。','超导储能环':'回合末储存 1 点余能，下回合取回。','潮汐发电机':'在黑洞三格内开始行动时获得 1 能量。','感应供电线圈':'首次进入空间站或中继器时获得 1 能量。','冲击发电机':'受伤获得 1 能量。','燃料增效器':'燃料箱额外补充 2 能量。','溢流计算阵列':'能量首次溢出时摸一张基础牌。',
+'加厚装甲':'技能伤害降低 1 点。','粒子束偏折力场':'一次性抵消并反弹下一次非地形攻击。','超导磁场发生器':'回合末每 2 点余能换 1 点抵御。','弹道分析仪':'成功闪避时摸一张基础牌。','反应装甲':'受到同格或相邻敌人的伤害时反伤 1 点。','损伤控制系统':'单次承受至少两点伤害，获得再生。','应急武器制造舱':'受伤时获得一张亚稳态射击。','物质稳定器':'回合末保留一张亚稳态手牌。',
+'深空勘探仪':'每次触发问号事件时摸一张基础牌。','战场遥测阵列':'三格内非召唤野怪被击毁时摸一张基础牌。','长基线天线':'技能射程 +1。','预测性计算机':'通常摸牌时多摸一张，再弃一张。','并行制造模块':'制造候选增加一项。','物质回收器':'首次摧毁实体装备时摸两张基础牌，每回合最多 2 张。','遗迹解码器':'在科研环世界换牌时增加一张候选。','战术复现仪':'首次打出实体基础技能时获得亚稳态副本，已稳定的副本不能再次复制。'};
+cards.freeBig='免费强化射击';
+cards.artifact='神器';
+Object.assign(notes,{微型恒星反应炉:'能量上限 +3，普通移动每格额外消耗 1 能量。',永动推进引擎:'每回合前 3 格普通移动免费。',自律生产线:'回合开始获得临时射击。',因果倒置核心:'回合末可免费跃迁至本回合起点。照常结算落点，不能立刻撤离。'});
+const anchor='星系锚定装置';
+Object.assign(notes,{
+ 真空涨落器:'行动阶段用完手牌，摸 3 张基础牌。每回合最多两次。神器不算手牌，转交不触发。',
+ 物质湮灭炉:'弃实体基础牌或高级牌，分别得 1 或 3 能量。毁掉另一件未绑定的实体装备得 5 能量。',
+ 负熵装甲:'每轮首次失去生命摸 1 张基础牌，首次实际回血获得 1 能量。主动耗血也算。',
+ 熵增核心:'本舰击毁 4 格内的单位，获得 1 能量。每轮首次触发时，额外摸 1 张基础牌、恢复 1 生命。',
+ 零点能反应堆:'能量上限降至 2，主动出牌免费。移动和对峙出价照付。',
+ 事件视界存储器:'记录主动打出的实体基础牌，最多 5 张。可暂停，销毁存储器取回全部。',
+ 拉普拉斯妖:'常规摸牌改为看牌顶 6 张，自选本舰应摸的张数，余牌置底。与永恒回路互斥。',
+ 永恒回路:'安装时封存 2 张不同名的实体基础牌。常规摸牌改成获得封存牌的亚稳态副本，每回合可交换一张。与拉普拉斯妖互斥。'
+});
+const traits={
+  自律采集蜂群:'不主动攻击。掉落 2 张基础牌。',游离蓄能单元:'不主动攻击。掉落 2 能量和 1 张基础牌。',
+  自律深核采掘机:'每轮末多采集 1 张基础牌，最多 5 张。击毁后原地掉落。',
+  轨道运输舰:'每次受伤存活后沿当前轨道顺时针移动 1 格。掉落 1 张高级牌。',
+  失控维修舰:'不主动攻击。击毁后掉落装备。',
+  轨道肃清者:'沿预告方向扫射 5 格，每轮转 60°。离开射线或弃射击拦截。',
+  行星戍卫机:'使用它 2 格内的工业或科研环世界会被导弹锁定。弃射击拦截，或在命中前击毁它。',
+  星门封锁者:'距它 3 格内的中继器失效。每回合首次进入 2 格内会遭 1 次可闪避的普通射击。',
+  战场回收者:'向战利品移动，每轮首次受伤且存活会反击一次，可闪避。不回收神器。',
+  自律维修母舰:'向最近的受损野怪移动最多 2 格，进入 2 格内就为其回复 1 点生命。不能修复守护者。',
+  自律布雷舰:'每轮末在周围 2 格布雷，最多 3 枚。击毁它可清除所属水雷。',
+  恒星采掘阵列:'轮流发动牵引、耀斑和六向贯穿。掉落微型恒星反应炉。',
+  战争铸造母舰:'制造无人机、命令射击、回收并维修。掉落自律生产线。',
+  因果校正装置:'受伤时在攻击者脚下留下残影。引爆前及时移开或闪避。掉落因果倒置核心。',
+  永航号战略运输舰:'每轮沿第 8 圈顺时针移动 3 格，轮流清障、侧舷射击、开启护盾。掉落永动推进引擎。',
+  世界维持系统:'进入第 5 圈内或受到攻击时苏醒。生命降至 10 或以下时切换阶段。击毁后先将神器洗入剩余高级牌堆，再发放击杀奖励。黑洞边缘不再有骰伤。',
+  铸造无人机:'攻击 3 格内最近的舰船，可闪避。',追踪机:'追击指定舰船，自毁造成 2 点伤害。可闪避或提前击毁。'
+};
+const colorsByRisk={beam:'#ed93ff',mine:'#ff7292',harm:'#ff907d',guard:'#edb875',zone:'#7caddb'},
+ riskNames={beam:'锚定射线',mine:'水雷',harm:'攻击',guard:'近防炮',zone:'其他影响'};
+function riskName(a){
+ return (a.target!=null?name(state,a.target)+' · ':'')+a.title+(a.damage?' · '+a.damage+' 伤害':'');
+}
+function riskText(a){
+ const source=a.source?' · 源 '+point(a.source):'';
+ return `<p style="--shade:${colorsByRisk[a.role]}"><b>${riskName(a)}　${a.when}</b>${a.advice}<span class="quiet">${source}</span></p>`;
+}
+let danger={},wallInfo={};
+function drawWalls(f,zones,pins){
+ wallInfo={};
+ for(const {pos,layers,exits} of f.walls){
+   const axes=new Set(layers.map(w=>w[1])), n=layers.length;
+   for(const a of axes)zones.push(at(pos,`<g transform="rotate(${-60*a})"><path d="M-16 0H16" stroke="#061923" stroke-width="7"/><path d="M-16 0H16" stroke="#61edff" stroke-width="4"/><path d="M-16 0H16" stroke="#18568b" stroke-width="1.5"/></g>`));
+   if(n>1)pins.push(at(pos,`<circle r="8" fill="#72eaff" stroke="#082638"/>${text(n,4,12,'#071c36')}`,-9,8));
+   const fees=[...new Set(exits.map(x=>x[1]))], max=Math.max(0,...fees);
+   const fee=fees.length>1?'沿墙 +0，横穿 +'+max:'所有方向 +'+max;
+   const owners=[...new Set(layers.map(w=>pad(w[0]+1)+' 席'))].join('、');
+   const caption='维度壁垒 · '+n+' 层 · '+owners;
+   const cap=f.wall_cap==null?'':'最多额外支付 '+f.wall_cap+' 能量。';
+   (descriptions[pos]??=[]).push(caption,'本席出格费 · '+fee);
+   wallInfo[pos]=`<p style="--shade:#72eaff"><b>${caption}</b>本席普通移动出格 · ${fee} 能量。${cap}<br>强制或遥控穿墙时，逐层结算 1 点地形伤害。本席的墙不影响自己。</p>`;
+ }
+}
+function warnings(f){
+ danger={};
+ const priority=Object.keys(colorsByRisk), all=f.alerts.slice().sort((a,b)=>priority.indexOf(a.role)-priority.indexOf(b.role));
+ const own=seat(f,f.me).filter(p=>p.hp>0), threats=[], rest=[], zones=[], pins=[];
+ for(const a of all){
+   for(const pos of a.cells)(danger[pos]??=[]).push(a);
+   const now=own.some(p=>p.id!==a.caster&&(a.target!=null?p.id===a.target:a.role!=='guard'&&a.role!=='mine'&&a.cells.some(c=>String(c)===String(p.pos))));
+   (now||a.role==='beam'?threats:rest).push(a);
+ }
+ for(const [key,list] of Object.entries(danger)){
+   const pos=key.split(',').map(Number), role=list[0].role, color=colorsByRisk[role];
+   zones.push(at(pos,`<path d="${hex}" fill="${color}" fill-opacity="${role==='beam'?.34:role==='harm'?.24:.12}" stroke="${color}" stroke-opacity=".52" stroke-width="1.2"/>`,0,0,.9));
+   if(list.some(a=>a.role==='mine'))pins.push(at(pos,'<circle r="8" fill="#a01840" stroke="#ffb5c3"/><path d="M-4 -4 4 4M-4 4 4 -4" stroke="white" stroke-width="2.4"/>',9,-7));
+   if(own.some(p=>String(p.pos)===key&&list.some(a=>a.damage&&a.role!=='guard'&&a.caster!==p.id&&(a.target==null||p.id===a.target))))
+      pins.push(at(pos,`<circle r="8" fill="${color}" stroke="#fff"/>${text('!',5,14,'#181324')}`,-11,-10));
+   if(role==='beam'&&list.some(a=>a.role==='harm'))zones.push(at(pos,'<path d="M-10 8 0 14 10 8" fill="none" stroke="#ff856c" stroke-width="4"/>'));
+   for(const a of list)(descriptions[key]??=[]).push(riskName(a)+' · '+a.when);
+ }
+ drawWalls(f,zones,pins);
+ const tide8=f.alerts.find(a=>a.title==='引力潮汐'&&a.direction);
+ if(tide8){
+   pins.push(tideInk8(f,tide8,true));
+   for(const [a,b] of tide8.arrows)(descriptions[a]??=[]).push('潮汐 · '+tide8.direction+'移 1 格，至 '+point(b));
+ }
+ $('zones')?.remove();
+ $('objects').insertAdjacentHTML('beforebegin',`<g id="zones" pointer-events="none">${zones.join('')}</g>`);
+ $('objects').insertAdjacentHTML('beforeend',pins.join(''));
+ $('warnings').hidden=!all.length&&!f.walls.length;
+ $('warningKey').innerHTML=priority.filter(r=>all.some(a=>a.role===r)).map(r=>`<span style="color:${colorsByRisk[r]}">${riskNames[r]}</span>`).join('');
+ if(f.walls.length)$('warningKey').innerHTML+='<span style="color:#72eaff">维度壁垒</span>';
+ const unique=items=>[...new Set(items.map(riskText))].join('');
+ $('alerts').innerHTML=unique(threats)+(rest.length?`<details><summary>查看其他预警</summary>${unique(rest)}</details>`:'');
+ const active=ship(f,f.active);
+ if(active&&wallInfo[active.pos])$('alerts').insertAdjacentHTML('afterbegin',wallInfo[active.pos]);
+}
+function inspect(key){
+ const f=state, here=pos=>String(pos)===key, parts=[];
+ if(ring(key.split(',').map(Number))===1){
+   const hazard=boss(f)?'守护者存活，掷出 6 会受到 2 点地形伤害。':'守护者已击毁，免除骰伤。';
+   parts.push(`<p><b>黑洞边缘</b>在此开始回合时摸 1 张高级牌。${hazard}进入此格不会直接取得神器。</p>`);
+ }
+ if(key==='0,0'&&!boss(f))parts.push('<p><b>黑洞核心</b>守护者已击毁，撞入核心仍有惩罚。</p>');
+ if(f.closed_relays.some(here))parts.push('<p>星门封锁 · 不能用作跃迁起点或终点。</p>');
+ if(f.mines.some(here))parts.push('<p>直接进入将触雷，受到 2 点伤害。可以先点清雷，消耗 1 张射击。</p>');
+ if(wallInfo[key])parts.push(wallInfo[key]);
+ for(const p of f.players)if(p.hp&&here(p.pos)){
+   const detail=p.anchored?notes[anchor]:p.bound?'同席舰已锚定，无法获取神器。':p.race==='cloud'&&f.mass?'携带神器时返回主轨，无法升空。':p.race==='planar'&&f.signal?'携带神器时不能隐匿。':p.race==='hive'?'两舰共用回合，距离 5 格内能互相支援。':'';
+   parts.push(`<p style="--shade:${colors[p.race]}"><b>${who(p)}　${races[p.race]}${p.artifact?' · 持有神器':''}</b>生命 ${p.hp}/${p.max_hp}　能量 ${p.energy}/${p.max_energy}${detail?'<br>'+detail:''}<br>公开科技 · ${esc(p.tech.join('、')||'暂无')}</p>`);
+ }
+ f.mobs.forEach(([pos,t,tier,hp],i)=>{
+   if(here(pos))parts.push(`<p style="--shade:#ffbc87"><b>${esc(t)} · ${hp} 生命</b>${traits[t]||''}<br><strong>${esc(f.mob_info[i])}</strong>${f.plans[i]?'<br>当前指令 · '+esc(f.plans[i]):''}</p>`);
+ });
+ for(const [pos,t] of f.terrain)if(here(pos))parts.push('<p>'+terrain[t]+(t==='research'?' · 回合开始时满足换牌条件，可换取高级牌。':'')+'</p>');
+ for(const [pos,relic] of f.loot)if(here(pos))parts.push('<p>'+(relic?'神器残骸':'可拾取掉落')+'</p>');
+ for(const [pos,title] of f.cargo||[])if(here(pos))parts.push('<p>专属装备　'+esc(title)+'</p>');
+ if(f.events.some(here))parts.push('<p>未揭晓的问号事件，进入时自动结算。</p>');
+ for(const a of f.alerts)if(a.source&&here(a.source)&&!a.cells.some(here))parts.push(riskText(a));
+ return dangerDetail(key)+parts.join('')+(danger[key]||[]).map(riskText).join('');
+}
+const frontierRoom=(new URLSearchParams(location.search).get('room')||'').toUpperCase();
+const token='', titles={craft:'制造装备 · 弃 2 基础',advanced:'高级制造 · 弃 2 高级',copy:'复制装备',jet:'喷射推进',power:'1 生命换 1 能量',special:'自动尝试种族能力',end:'结束回合',next:'切换到下一舰',auto:'自动完成本回合'};
+const costs={jump:1,voidPhase:1,plunder:2,signalInterference:1,energyDrain:2,breacherMissile:1,magneticTether:1,standoff:0,droneSwarm:2,ancientDefenseBeam:1};
+let state,busy=false,aiming=false;
+// In-memory only. No identifiers, wall-clock timestamps or per-click transcript.
+const rounds=new Map(), questions=['我有值得权衡的行动选择','装备成型后玩得过瘾','受到攻击时我有办法应对'];
+let intervalStart=null;
+function rowFor(n){
+ if(!rounds.has(n))rounds.set(n,{ms:0,actions:0,auto:0,events:0});
+ return rounds.get(n);
+}
+function tick(pause=false){
+ const now=performance.now();
+ if(intervalStart!=null)rowFor(state.round).ms+=now-intervalStart;
+ intervalStart=!pause&&state&&!state.done&&state.options.length&&!state.prompt&&!busy&&document.visibilityState==='visible'&&
+    document.hasFocus()&&!document.querySelector('dialog[open],details[open]')?now:null;
+}
+for(const event of ['focus','blur','pageshow','pagehide'])
+ window.addEventListener(event,()=>tick(event==='blur'||event==='pagehide'));
+document.addEventListener('visibilitychange',()=>tick());
+new MutationObserver(()=>tick()).observe(document.body,{subtree:true,attributes:true,attributeFilter:['open']});
+function confirmPlay(msg){tick(true);try{return confirm(msg)}finally{tick()}}
+function recordAction(action){
+ if(action==='restart'){
+    rounds.clear();$('ratings').querySelectorAll('input[value=""]').forEach(el=>el.checked=true);
+ }else if(state&&action!=='view'&&!action.startsWith('watch:')&&!action.startsWith('guard:')){
+   const row=rowFor(state.round);
+   if(action.startsWith('event:'))row.events++;
+   else if(action==='auto')row.auto++;
+   else row.actions++;
+ }
+}
+const seconds=ms=>Math.round(ms/100)/10;
+$('ratings').innerHTML=questions.map((q,i)=>`<fieldset><legend>${q}</legend>`+
+ ['',1,2,3,4,5].map(n=>`<label><input type="radio" name="q${i}" value="${n}" ${n?'':'checked'}><span>${n||'不评'}</span></label>`).join('')+'</fieldset>').join('');
+$('recordPlay').onclick=()=>{
+ tick(true);
+ const rows=[...rounds.values()];
+ $('reportTotals').textContent=`前台行动时间约 ${seconds(rows.reduce((sum,r)=>sum+r.ms,0))} 秒 · 手动操作 ${rows.reduce((sum,r)=>sum+r.actions,0)} 次`;
+ $('report').showModal();
+};
+$('dismissPlay').onclick=()=>$('report').close();
+$('downloadPlay').onclick=()=>{
+ const ratings=Object.fromEntries(questions.map((q,i)=>[q,Number($('ratings').querySelector('input[name="q'+i+'"]:checked').value)||null]));
+ const rows=[...rounds].map(([n,r])=>({轮次:n,前台行动秒数:seconds(r.ms),手动操作:r.actions,自动完成:r.auto,事件选择:r.events}));
+ const data={版本:8,席位:state.me+1,定向试装:state.demo||null,再生护盾:state.brood,状态:state.done?'已结束':'进行中',当前轮次:state.round,本席文明:races[state.players[state.me].race],
+  计时说明:'本页本局期间，排除等待、后台、弹窗、菜单和自动结算。含停留时间，四舍五入至 0.1 秒。',
+  计数说明:'按成功指令计，手动操作含结束回合、切换舰船和选装。自动完成与事件选择单列。',
+  每轮:rows,评分说明:'1 至 5，分数越高越同意，未评分为 null。',评分:ratings};
+ const a=document.createElement('a'),url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
+ a.href=url;a.download='黑洞神器-试玩记录.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
+ $('report').close();message('已在本机保存试玩记录。');
+};
+function message(msg,error=false){
+ $('message').textContent=msg;$('message').classList.toggle('error',error);
+ if($('protocol').open&&(error||msg.startsWith('已导出')))$('protocolStatus').textContent=msg;
+}
+function button(key,caption,cls=''){return `<button data-command="${key}" class="${cls}">${caption}</button>`}
+const techNotes={
+ 火控接管:'满足条件时用本轮摸牌换 3 次普通射击额度。',机械飞升:'装备满栏时可降低 1 点能量上限，增加 1 个装备栏。',
+ 意识备份:'每轮首次濒死可摧毁一件实体装备，保留 1 点生命。',自我维护:'回合末每 2 点余能可恢复 1 点生命。',
+ 惊跃反射:'在敌方射程边缘遇到普通射击时可消耗 1 能量升空。',星海复眼:'从高处射击时忽略高度差。',
+ 归轨放电:'下降一层，对附近的敌舰追加射击。',护群本能:'可弃射击牌下降，干扰进入下方的敌舰。',
+ 基因重组:'两舰同格时，每轮可合并两张普通射击、闪避或修复，打出对应强化效果。',交叉猎杀:'分开行动时，另一舰可对射程内目标补射。',
+ 爆裂孢子:'牺牲一艘低生命舰，对周围 1 格的舰船发动范围攻击。',寄生孵化:'可在 5 格内的舰船残骸处再生。',
+ 永恒壁垒:'壁垒向两端各延长 1 格，跨轮保留。',镜面反转:'受射击时可翻面启用背面的偏折力场。',
+ 侧缘隐匿:'沿指定轴线隐匿，避免被敌方直接射击。携带神器时失效。',空间切割:'每回合一次，主动进入敌舰格再移出，对其中一舰造成 1 点地形伤害。',
+ 诸天逆行:'转动另一条轨道时，可让本舰所在轨道反向转动。',不动圣域:'可抵抗遥控和部分轨道旋转。',
+ 神罚降临:'可将普通射击作为上古防御射线使用。',圣地巡礼:'可从设施跃迁至同圈或更靠内的设施。'
+};
+function protocolResult(f,r){
+ if(r.event==='bid')return '';
+ const title=`<h2>${events[r.event]} · 揭晓</h2>`;
+ const heal=r.healed?'你的舰船恢复 1 点生命。':'你的舰船生命已满。';
+ if(r.event===7)return title+'<p>'+(r.blocked?'学会「'+esc(r.choice)+'」。本局无法再学习「'+esc(r.blocked)+'」。':'拒绝改造。'+heal)+'</p>';
+ if(r.event===8)return title+`<p>${name(f,r.actor)}学会「${esc(r.choice)}」。${heal}</p>`;
+ if(!r.details)return title+`<p>你的选择 · ${esc(r.choice)}</p>`;
+ const outcome=r.event===1?'高级牌':'基础牌';
+ const rows=r.details.map(([id,choice,n])=>{
+   const seatId=ship(f,id).seat;
+   return `<div class="resultLine"><b>${pad(seatId+1)} 席${seatId===f.me?' · 你':''}</b><span>${esc(choice)}</span><span>${n?n+' 张'+outcome:'无奖励'}</span></div>`;
+ }).join('');
+ const rescue=r.event===2?'<p>'+(r.details.some(d=>d[1]==='支援')?'运输舰脱险。每个支援席已弃 1 张基础牌。':'无人支援，运输舰坠入黑洞。')+'</p>':'';
+ const relic=r.artifact!=null?`<p class="relic">◆ ${name(f,r.artifact)}在本次奖励中抽到神器。</p>`:'';
+ return title+rescue+rows+relic;
+}
+function protocolBody(f,z){if(z.event==='route8')return route8(f,z);
+ if(z.event==='assist'){
+   const victim=ship(f,z.actor), cause=z.origin!=null?name(f,z.origin):esc(z.cause||'地形或环境');
+   return '<h2>要救 '+name(f,z.actor)+' 吗？</h2>'+
+     '<p>'+cause+' 造成伤害'+(victim.artifact?' · 目标携带神器':'')+'</p>'+
+     '<p>救回至 1 生命还需 <strong>'+z.deficit+' 张修复</strong>。可以和下一席接力。</p>'+
+     '<p class="hint">凑够才扣牌。出手后双方仍可互相攻击。</p>'+
+     f.options.map(o=>button(o.key,o.spend.length?
+       o.spend.map(([id,n])=>name(f,id)+' 出 '+n+' 张修复').join(' ＋ '):'放弃救援','choice')).join('');
+ }
+if(['defense','counter'].includes(z.event))return tableProtocol(f,z);
+ if(z.event==='backup')return window.backupMenu(f,z);
+ if(z.event==='area'){
+   if(!z.aim)return window.areaMenu(f,z);
+   const mobs=f.mobs.filter(([x])=>ring([x[0]-z.aim[0],x[1]-z.aim[1]])<=2);
+   const affected=mobs.map(([pos,kind,,hp])=>esc(kind)+' '+point(pos)+' · '+hp+' 生命').join('、');
+   return '<p class="hint">无人机中心 '+point(z.aim)+'　波及野怪 · '+(affected||'无')+'</p>'+window.areaMenu(f,z);
+ }
+ if(z.event==='bid')return '';
+ const pilot=ship(f,f.active), initiator=ship(f,z.actor), options=f.options;
+ const header=`<h2>${events[z.event]}</h2><p>${name(f,z.actor)}触发 · ${point(initiator.pos)}</p>`;
+ if(z.invite)return header+'<p>选择另一席共同破译科研档案。邀请后双方分别暗选是否共享。</p>'+
+   options.map(o=>{
+    const q=ship(f,o.value);
+    return button(o.key,`<b>${who(q)} · ${races[q.race]}</b><span>生命 ${q.hp}/${q.max_hp}${q.artifact?' · 持有神器':''}</span>`,'choice');
+   }).join('');
+ if(z.event===1||z.event===2){
+   const teams=z.seats.map(i=>pad(i+1)).join('、')+' 席';
+   const reward=f.artifact!=='deck'?'':pilot.bound?'本席已锚定，抽取时跳过神器。':'高级牌堆中有神器，本次奖励可能抽到。';
+   const cost=z.payment?'支援将由'+who(pilot)+' 舰弃掉「'+card(z.payment)+'」。':'本席没有可弃的基础牌，只能不支援。';
+   const rule=z.event===1?'双方共享，各摸 1 张高级牌。仅一方隐瞒，隐瞒者独得 2 张。双方都隐瞒，无人得牌。'+reward:
+    '每个支援席各弃 1 张基础牌。只要有一席支援，全体各摸 2 张基础牌。无人支援则无人得牌。'+cost;
+   return header+`<div class="hint">${teams} · 分别暗选，统一揭晓</div><p>${esc(rule)}</p><div class="vote">`+
+    options.map(o=>button(o.key,esc(o.value))).join('')+'</div>';
+ }
+ const about=z.event===7?'选学一项科技，另一项本局永久锁定。拒绝则保留两项学习资格。':
+  '为'+who(initiator)+' 舰选择一项科技。你的 '+who(pilot)+' 舰恢复 1 点生命。';
+ return header+`<p>${about} 当前生命 ${pilot.hp}/${pilot.max_hp}。</p>`+
+   options.map(o=>button(o.key,`<span><b>${esc(o.value)}</b>${techNotes[o.value]?'<small>'+esc(techNotes[o.value])+'</small>':''}</span>`,'choice')).join('');
+}
+function showProtocol(f){
+ const z=f.prompt, r=f.result, dlg=$('protocol');
+ if(!z&&!r){dlg.close();return}
+ $('protocolStatus').textContent='';
+ $('protocolContext').textContent=z?'第 '+f.round+' 轮 · '+(f.actor===-1?'轮末':pad(f.actor+1)+' 席回合')+' · 等待你选择':'事件结算';
+ $('protocolResult').innerHTML=r?protocolResult(f,r):'';
+ $('protocolBody').innerHTML=z?protocolBody(f,z):'';
+ $('protocolContinue').hidden=!!z;
+ init8(f);if(!dlg.open)dlg.showModal();
+ dlg.scrollTop=0;
+}
+function renderHand(f,p){
+ $('hand').innerHTML=p.hand.map((c,i)=>{
+   const caption=esc(card(c).replace(/^adv:/,''));
+   if(!f.done&&/^(~?eq|adv):/.test(c)){
+     const ready=f.options.some(o=>o.install&&o.index===i);
+     return button('fit:'+i,caption+(ready?' · 安装':' · 查看'),'tech'+(ready?' fit':''));
+   }
+   return `<span class="tech">${caption}</span>`;
+ }).join('')||'<span class="quiet">暂无</span>';
+ $('peek').hidden=!f.peek;
+ $('peek').innerHTML=f.peek?`<b>仅你可见 · ${f.peek[0]?'高级':'基础'}牌堆</b><div>${f.peek[1].map(c=>esc(card(c))).join(' → ')}</div><small>从牌顶起依次排列。抽取或洗牌后失效。</small>`:'';
+}
+function fitMenu(index){
+ const p=ship(state,state.active), raw=p.hand[index], item=raw.split(':')[1];
+ const opts=state.options.filter(o=>o.install&&o.index===index);
+ $('cellTitle').textContent=who(p)+' 舰 · '+item;
+ const help=!opts.length?'本舰暂无可用栏位或合适的改造对象。已绑定的装备不能拆卸。':
+    opts[0].modify?'选择要改造的基础装备。':opts[0].replace!=null?'装备栏已满。选择要替换的装备，原装备按替换规则处理。':'占用本舰一个空位。';
+ $('cellChoices').innerHTML=`<p>${esc(notes[item]||item)}<br>${help}</p>`+
+   opts.map(o=>{
+     const old=o.replace==null?'安装到空位':(o.modify?'改造':'替换')+'第 '+(o.replace+1)+' 栏 · '+p.labels[o.replace];
+     const gift=o.recipient==null?'':'赠送副本给 '+name(state,o.recipient);
+     return button(o.key,`<b>${esc(old)}</b>${gift?'<small>'+gift+'</small>':''}`,'choice mount');
+   }).join('');
+ $('cellMenu').showModal();
+}
+function skillTarget(o){
+ const f=state, p=ship(f,f.active);
+ let label=cards[o.skill], summary='';
+ if(o.victim!=null){
+   const q=ship(f,o.victim);
+   label+=' · '+who(q)+' '+races[q.race];summary=point(q.pos);
+   if(o.bid!=null)summary='出价 '+o.bid+' 能量';
+ }else if(o.slot!=null){
+   label='标记 '+p.gear[o.slot];summary='第 '+(o.slot+1)+' 栏';
+ }else if(o.pair){
+   label=o.pair.map(point).join(' → ');summary=o.hits.map(i=>who(ship(f,i))).join('、')+' 舰';
+   if(o.hits.some(i=>ship(f,i).seat===state.me))summary+=' · 波及本席';
+ }else if(o.skill==='supplyCrate')label=o.level?'摸 1 张高级牌':'摸 3 张基础牌';
+ else if(o.skill==='foresight')label=o.level?'查看高级牌堆顶 1 张':'查看基础牌堆顶至多 3 张';
+ return button(o.key,`<b>${esc(label)}</b><em>${esc(summary)}</em>`,'choice');
+}
+function skillMenu(skill){
+ if(aiming){aiming=false;render()}
+ const opts=state.options.filter(o=>o.skill===skill);
+ if(!opts.length)return;
+ if(skill==='droneSwarm'){
+   aiming=true;render();message('点选金色格作为无人机中心。红色预览区内所有舰船和野怪都会受影响。');
+   $('stage').scrollIntoView({block:'nearest'});return;
+ }
+ if(opts[0].key==='skill:'+skill){act(opts[0].key);return}
+ $('cellTitle').textContent=cards[skill]+(costs[skill]?' · '+(ship(state,state.active).zero?0:costs[skill])+' 能量':'');
+ const help={plunder:'随机掠夺 1 张牌，并夺取 1 能量。锚定席无法掠夺神器。',signalInterference:'目标下次跳过摸牌。',energyDrain:'目标下回合开始时能量归零。',magneticTether:'将目标与本舰锁定。距离超过 5 格会断裂。',standoff:'先选目标，随后双方同时暗选。双方支付 0 至 2 能量，低者受差值伤害，平手双方各受 1 点伤害。',breacherMissile:'目标随机弃 1 张牌。',voidPhase:'为目标抵消下一次伤害。',ancientDefenseBeam:'选择一对空间站。右侧为沿线舰船，须弃射击或承受 1 点地形伤害。'};
+ if(state.expanded){
+   help.signalInterference+='同一艘船不会连续两回合被跳过摸牌。';
+   help.energyDrain+='连续两轮中招或同时跳摸时，保留 1 能量。';
+ }
+ $('cellChoices').innerHTML=(help[skill]?'<p>'+help[skill]+'</p>':'')+opts.map(skillTarget).join('');
+ $('cellMenu').showModal();
+}
+function stopAim(){
+ aiming=false;render();message('已取消无人机集群。');
+}
+function swarmMenu(o){
+ const inBlast=pos=>ring([pos[0]-o.aim[0],pos[1]-o.aim[1]])<=2;
+ const pilots=state.players.filter(q=>q.hp&&inBlast(q.pos));
+ const names=pilots.map(q=>who(q)+' 舰').concat(state.mobs.filter(m=>inBlast(m[0])).map(m=>m[1]));
+ const own=pilots.some(q=>q.seat===state.me);
+ $('cellTitle').textContent='无人机集群 · '+point(o.aim);
+ $('cellChoices').innerHTML=`<p><b>半径 2 格 · 2 点伤害</b>${esc(names.join('、')||'没有目标')}${own?'<br><strong class="bound">本席也在攻击范围内</strong>':''}</p>`+
+   button(o.key,'确认释放 · '+(ship(state,state.active).zero?0:2)+' 能量','choice bright');
+ $('cellMenu').showModal();
+}
+function target(o){
+ if(o.key.startsWith('grow:'))return button(o.key,'<b>'+(o.wreck?'寄生孵化':'再生另一舰')+'</b><em>2 能量 ＋ 2 实体牌</em>','choice');
+ const text=o.target||name(state,o.ship);
+ const caption=o.key.startsWith('clear:')?'清雷 · 弃 1 张射击':o.key.startsWith('walk:')?'移动'+(o.wall?' · 含穿墙 '+o.wall:''):o.key.startsWith('warp:')?
+    (o.relay?'中继跃迁':'圣地巡礼')+(o.offset?' · 经 '+point(o.gate)+' 偏移 '+o.offset+' 格':''):
+    (o.key.startsWith('joinshot:')?'重组 · 强化射击':o.key.startsWith('big:')?'强化射击':o.control?'火控':'射击')+' · '+text;
+ return button(o.key,`<b>${esc(caption)}</b><em>${o.hp?o.hp+' 生命　':''}${o.cost} 能量</em>`,'choice');
+}
+async function act(action){
+ if(busy)return;
+ tick(true);
+ $('recordPlay').disabled=true;
+ busy=true;
+ try{
+   const res=await soloTurn({method:'POST',headers:{'Content-Type':'application/json','X-Game':token},
+      body:JSON.stringify({action,revision:state?.revision})});
+   if(res.status===403)throw Error('席位无效，请通过大厅重新进入。');
+   if(action==='replay'&&res.ok){
+     const link=document.createElement('a'), url=URL.createObjectURL(await res.blob());
+     link.href=url;link.download='黑洞神器-试玩回放-第'+state.round+'轮.html';link.click();
+     setTimeout(()=>URL.revokeObjectURL(url),30000);
+     message('已导出本席视角回放。包含你的手牌，隐藏对手手牌与随机种子。');return;
+   }
+   const data=await res.json();
+   if(!res.ok&&!data.state)throw Error(data.error||'行动失败。');
+   if(res.ok){
+     recordAction(action);
+     // Include zero-action rounds while the fleet waits for respawn.
+     const first=state&&action!=='restart'?state.round:data.state.round;
+     for(let i=first;i<=data.state.round;i++)rowFor(i);
+   }
+   state=data.state;aiming=false;render();
+   if(data.error)message(data.error,true);
+   else if(action==='guard:on'||action==='guard:off')message(state.guard?'下次起自选防御。':'后续自动抵挡单发射击与野怪。');
+   else if(action.startsWith('watch:'))message('旁观提示设置已更新，从下一次新反制起生效。');
+   else tableMessage(state);
+ }catch(e){message(e instanceof TypeError?'连接中断，请刷新页面重试或返回大厅。':e.message,true)}
+ finally{busy=false;$('recordPlay').disabled=!state;tick()}
+}
+function logText(f,l){
+ const [,,tag,a,b,c,d,h]=l,unit=name(f,a);
+ switch(tag){
+  case '移':return unit+' '+(verb[b]||b)+'至 '+point(d);
+  case '野怪':return unit+(h?' 命中':' 击毁')+b+'，伤害 '+d;
+  case '科技':return unit+' 学会'+b;
+  case '升级舰体':return unit+' '+b;
+  case '关停':return unit+' 关停整条'+b+'射线';
+  case '遥控开始':return unit+' 遥控 '+name(f,b);
+  case '抵抗遥控':return unit+' 发动不动圣域，抵消遥控';
+  case '回收残骸':return unit+' '+b+(c?' · '+point(c):'');
+  case '折返':return unit+' 因果折返 '+point(b)+' → '+point(c);
+  case '潮汐位移':return unit+' 被潮汐推入第 '+ring(c)+' 圈　'+point(b)+' → '+point(c);
+  case '接力修复':return unit+' 用 '+c+' 张修复救回 '+name(f,b);
+  case '沉没':return unit+' 沉没'+(c?'，神器掉落':'');
+  case '承伤':return unit+' 受到 '+b+' 点'+(kind[c]||'')+'伤害';
+  case '神器':return unit+' 取得神器';
+  case '斗转星移':return unit+' 转动第 '+b+' 圈，'+(c>0?'顺':'逆')+'时针 '+Math.abs(c)+' 格'+(d?'，第 '+d+' 圈反转':'');
+  case '洗入':return '守护者被击毁，神器已洗入剩余高级牌堆';
+  case '科研':return pad(a+1)+' 席获得任务 · '+tasks[b];
+  case '科研进度':return pad(a+1)+' 席 · '+tasks[b]+' '+c+'/'+d;
+  case '追猎移交':return unit+'把追猎标记移交给'+name(f,b);
+  case '交叉猎杀':return unit+' 发动交叉猎杀，接续 '+name(f,b)+' 的射击';
+  case '截获补给':return unit+' 截获了 '+pad(b+1)+' 席发现的补给';
+  case '领取补给':return unit+' 拿到自己的补给';
+  case '再生':return unit+' 在 '+point(b)+' 再生';
+  case '暗标':return '对峙揭晓 · '+unit+' 支付 '+c+'，'+name(f,b)+' 支付 '+d;
+  case '反制':return unit+' 打出黑客攻击，'+name(f,c)+'的'+(cards[b]||b)+(d%2?'被抵消':'恢复生效');
+  case '孢子':return unit+' 在 '+point(b)+' 自爆';
+  case 'event':return unit+' 触发'+events[c];
+  case '协议':return events[a]+' · '+c.map(([id,choice,n])=>pad(ship(f,id).seat+1)+' 席'+choice+'（'+n+' 张）').join('、');
+  case 'wake':return '世界维持系统苏醒';
+  case '重返':return unit+' 复活';
+  case '增援':return pad(a+1)+' 席'+(b===1?' · 首批快速增援':' · 常规增援')+'，跳过 '+b+' 个自己的回合';
+  case '撤离':return unit+' 带神器撤离';
+  case '操作':return a;
+  default:return tag;
+ }
+}
+function render(){
+ const f=state, p=ship(f,f.active)||f.players[f.me], core=boss(f), holder=f.players.find(q=>q.artifact);
+ const options=f.options, available=k=>options.some(x=>x.key===k);
+ const picks=options.filter(x=>x.gear||['lap','seal'].includes(x.level));
+ $('availableOrders').hidden=f.done;
+ if(f.revision3)$('bidHelp').textContent='主动和被动对峙均可暗选能量。';
+ if(f.revision5)$('bidHelp').textContent='对峙可暗选能量。范围技能可用黑客攻击反制，智械可选火控、飞升和备份装备。';
+ $('notice').hidden=f.done;
+ const hive=f.players.filter(q=>q.race==='hive'&&q.hp>0);
+ const shieldNotes=f.players.filter(q=>q.shield>0&&q.hp>0).map(q=>who(q)+' 护盾 '+q.shield);
+ if(f.brood&&hive.length)shieldNotes.unshift('再生护盾试验 · 新舰下回合前可抵消 1 点非穿甲伤害');
+ $('shieldNote').textContent=shieldNotes.join('　');
+ $('shieldNote').hidden=!shieldNotes.length;
+ $('round').textContent='第 '+pad(f.round)+' 轮 · '+(f.done?'推演结束':f.prompt?'事件待选':'你的行动');
+ $('phase').textContent=f.done?(f.winner==null?ending[f.ending]:label(f,f.winner)+' 获胜'):who(p)+' · '+races[p.race];
+ $('core').textContent=holder?'◆ '+who(holder)+' 舰持有神器':({sealed:'◇ 神器封存',deck:'◇ 神器已洗入高级牌堆',dropped:'◆ 神器掉落'}[f.artifact]||'');
+ $('boss').textContent=(core?'守护者 '+core[3]+' 生命':'守护者已击毁')+' · 高级牌剩 '+f.advanced_left+' 张';
+ $('drawGuide').hidden=f.artifact!=='deck'||f.done;
+ $('drawGuide').textContent=p.bound?'本席已锚定，抽高级牌时跳过神器，其他高级牌照常抽取。':'抽高级牌有机会取得神器。在黑洞边缘开始回合可免骰伤摸牌，科研环世界也能换取高级牌。';
+ chart({...f,logs:f.moves});
+ warnings(f);
+ window.renderReturn?.(f,p);
+ $('limits').innerHTML='<br>'+[f.mass?'持神器的云海生命返回主轨，不能升空。':'',f.signal?'持神器的二维生命不能隐匿。':''].join('')+
+ (p.bound?'<b class="bound">本席已锚定，抽高级牌时跳过神器，也不能拾取或掠夺神器。</b>':'');
+ const units=q=>`<div class="${q.id===f.active?'activeUnit':''}"><div class="unit"><span class="seat" style="--seat:${colors[q.race]}">${who(q)}</span><b>${races[q.race]}</b>${q.artifact?'<span class="relic">◆</span>':''}<em>${q.pendingBackup?'待救援':q.hp?point(q.pos):'阵亡'}</em></div><div class="bars">${meter('生命',q.hp,q.max_hp,'#71d9b2')}${meter('能量',q.energy,q.max_energy,'#74c6ff')}</div></div>`;
+ $('allies').innerHTML='<div class="heading">其他舰队</div>'+f.players.filter(q=>q.seat!==state.me).sort((a,b)=>a.seat-b.seat).map(units).join('');
+ $('self').innerHTML=seat(f,f.me).map(units).join('')+`<div class="sbox">可用能量 ${p.energy_pool}　移动 ${p.moved}/6　推进 ${p.boost}</div>`+
+ (p.bound?`<div class="bound">本席无法获取神器${p.anchored?p.cooling?' · 射线冷却中':' · 本舰已锚定':''}</div>`:'')+
+ f.tasks.filter(t=>t.seat===state.me).map(t=>`<div class="hint">${tasks[t.tag]} · ${t.progress}/${t.target}</div>`).join('');
+ $('xp').textContent='伤害点 '+f.xp+' / 4';
+ const resistant=f.players.filter(q=>q.hp&&q.protected);
+ if(resistant.length)$('limits').append(document.createTextNode('　下次摸牌受保护 · '+resistant.map(who).join('、')));
+ $('size').textContent=who(p)+' · '+p.hand.length+' 张';
+ renderHand(f,p);
+ $('slots').textContent='装备 '+p.gear.length+'/'+(p.slots+p.gear.length-p.labels.length);
+ $('warpGuide').hidden=!options.some(o=>o.offset);
+ $('gear').innerHTML=p.gear.map((x,i)=>`<span class="tech" title="${esc(notes[x]||'')}">${esc(p.labels[i]||x)}</span>`).join('')+
+   p.tech.map(x=>`<span class="tech" style="color:#94dbf0">${esc(x)}</span>`).join('')+(p.gear.length+p.tech.length?'':'<p class="small">暂未装配</p>');
+ $('craft').innerHTML=['craft','advanced','copy','jet'].filter(available).map(k=>button(k,titles[k],'bright')).join('');
+ const descriptions2=[f.demo?'定向试装 · '+f.demo:'',p.zero?'主动出牌免费 · 移动与出价照付':'',p.sealed.length?'回路 · '+p.sealed.map(x=>card(x)).join(' ＋ '):'',p.stored.length?'已记录 · '+p.stored.map(x=>card(x)).join('、'):''].filter(Boolean);
+ if(descriptions2.length)$('gear').innerHTML+='<p class="sbox">'+descriptions2.map(esc).join('<br>')+'</p>';
+ for(const [prefix,text] of [['loop_swap:','更换封存牌'],['burn:','选择湮灭材料'],['remove:','拆除高级装备 · 将失去储存牌']]){
+   const list=options.filter(x=>x.key.startsWith(prefix));
+   if(list.length)$('craft').innerHTML+='<details><summary>'+text+'</summary>'+list.map(o=>button(o.key,esc(o.label))).join('')+'</details>';
+ }
+ $('craft').innerHTML+=options.filter(x=>['record','release'].includes(x.key)).map(o=>button(o.key,esc(o.label))).join('');
+ $('craft').style.marginTop='7px';
+ $('targets').innerHTML=options.filter(o=>o.hp).map(target).join('')||(f.done?'':'<div class="quiet">当前无可用射击或射程内目标。</div>');
+ $('reach').textContent='普通射程 '+p.reach;
+ $('skills').innerHTML=[...new Set(options.filter(o=>o.skill).map(o=>o.skill))].map(k=>button('select:'+k,cards[k]+(costs[k]?' · '+(p.zero?0:costs[k])+' 能量':''))).join('')+
+  ['power','special'].filter(available).map(k=>button(k,titles[k])).join('');
+ $('plane').innerHTML='';
+ if(f.expanded&&p.race==='planar'&&available('end')){
+  const axes=(name,key,choose)=>'<div class="axes"><span>'+name+'</span>'+['↔','↗','↘'].map((icon,i)=>choose===i?'<button disabled>'+icon+'</button>':button('plane:'+key+':'+i,icon)).join('')+(key==='wall'?(choose===-1?'<button disabled>停用</button>':button('plane:wall:-1','停用')):'')+'</div>';
+  $('plane').innerHTML=(available('plane:flip')?button('plane:flip','翻面 · 背面'+(p.face.length?' '+p.face.map(esc).join('、'):'空')):'')+
+    (p.flipped?'<p class="sbox">已翻面，本回合不布墙。</p>':axes('壁垒','wall',p.wall))+
+    (p.tech.includes('侧缘隐匿')&&!p.artifact?axes('隐匿','edge',p.edge):'')+
+    (!p.flipped?'<p class="sbox">结束回合时生效。未选方向由电脑判断。</p>':'');
+ }
+ $('orders').innerHTML=f.done?button('replay','导出本席回放','primary'):['next','auto','end'].filter(available).map(k=>button(k,titles[k],k==='end'?'primary':'')).join('');
+ window.renderHive?.(f,p,available);
+ window.renderCombat?.(f,p);window.helm11?.(f,p);
+ window.machinePanel?.(f,p,available);
+ if(aiming)$('orders').innerHTML=button('cancelAim','取消瞄准','bright');
+ $('log').innerHTML=f.logs.slice().reverse().map(l=>`<p><span>${pad(l[0])}</span>${esc(logText(f,l))}</p>`).join('')||'<p>四方舰队已抵达。等待你的首次行动。</p>';
+ $('map').querySelectorAll('.hit').forEach(cell=>{
+   const key=cell.dataset.cell, opts=options.filter(o=>o.pos&&String(o.pos)===key);
+   cell.setAttribute('class','hit');
+   if(aiming){
+     if(options.some(o=>o.aim&&String(o.aim)===key)){
+       cell.classList.add('aim');(descriptions[key]??=[]).push('无人机集群中心 · '+(p.zero?0:2)+' 能量');
+     }
+     return;
+   }
+   if(descriptions[key])cell.classList.add('inspect');
+   if(f.mines.some(pos=>String(pos)===key))cell.classList.add('mine');
+   if(opts.length){
+     cell.classList.add(opts.some(o=>o.hp)?'shot':opts[0].key.split(':')[0]);
+     if(opts.some(o=>o.offset))cell.classList.add('offset');
+     for(const o of opts)(descriptions[key]??=[]).push((o.hp?(o.key.startsWith('joinshot:')?'重组强化射击':o.key.startsWith('big:')?'强化射击':'射击'):o.key.startsWith('grow:')?'再生 · 2 张实体牌':o.key.startsWith('walk:')?'移动':o.key.startsWith('clear:')?'清雷':'跃迁')+' · '+o.cost+' 能量');
+   }
+ });
+ if(picks.length){
+   const type=picks[0].level, multi=['lap','seal'].includes(type);
+   $('offers').classList.toggle('multi',multi);
+   $('offers').querySelector('p').hidden=multi;
+   if(multi){
+     $('offerTitle').textContent=type==='lap'?'拉普拉斯妖 · 选牌，余牌置底':'永恒回路 · 选择两张封存';
+     $('offerList').innerHTML=picks.map(o=>button(o.key,esc(o.label),'choice')).join('');
+   }else{
+   $('offerTitle').textContent='选择一件'+(picks[0].level==='advanced'?'高级':'基础')+'装备';
+   $('offerList').innerHTML=picks.map(o=>button(o.key,`<b>${esc(o.gear)}${o.gear===anchor?' · 永久绑定':''}</b><small>${esc(notes[o.gear]||'')}</small>`,o.gear===anchor?'choice permanent':'choice')).join('');
+   }
+   if(!$('offers').open)$('offers').showModal();
+ }else $('offers').close();
+ showProtocol(f);
+ window.renderBids?.(f,options);
+ explainDanger(f,p);tableStatus(f);watch8(f);
+}
+$('map').addEventListener('pointerover',e=>{
+ if(!aiming)return;
+ const center=e.target.classList.contains('aim')?e.target.dataset.cell.split(',').map(Number):null;
+ for(const cell of $('map').querySelectorAll('.hit')){
+   const [x,y]=cell.dataset.cell.split(',').map(Number);
+   cell.classList.toggle('blast',!!center&&ring([x-center[0],y-center[1]])<=2);
+ }
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&aiming&&!$('cellMenu').open)stopAim()});
+$('map').addEventListener('click',e=>{
+ const key=e.target.dataset.cell;if(!key||!state)return;
+ if(aiming){
+   const opt=state.options.find(o=>o.aim&&String(o.aim)===key);
+   if(opt)swarmMenu(opt);
+   return;
+ }
+ const opts=state.options.filter(o=>o.pos&&String(o.pos)===key);
+ if(standby(state)){beacon=key.split(',').map(Number);markPlan()}
+ const detail=inspect(key);
+ if(opts.length===1&&!detail&&!opts[0].offset)act(opts[0].key);
+ else if(opts.length||detail){
+  $('tip').style.display='none';
+  $('cellTitle').textContent='第 '+ring(key.split(',').map(Number))+' 圈 · ('+key+')';
+  $('cellChoices').innerHTML=detail+opts.map(target).join('');
+  $('cellMenu').showModal();
+ }
+});
+$('offers').oncancel=e=>e.preventDefault();
+$('protocol').oncancel=e=>{if(state.prompt)e.preventDefault();else state.result=null};
+$('protocolSave').onclick=()=>act('replay');
+$('protocolContinue').onclick=()=>{state.result=null;$('protocol').close()};
+$('cancel').onclick=()=>$('cellMenu').close();
+$('save').onclick=()=>act('replay');
+$('restart').onclick=()=>{if(confirmPlay('放弃本局并清空未保存的试玩记录，随机开始新的一局？'))act('restart')};
+let drawClick;
+document.addEventListener('click',e=>{
+ const b=e.target.closest('[data-command]');if(!b)return;
+ if(busy)return;
+ // The decision bar is re-rendered underneath the pointer after a draw.
+ if(drawClick && e.detail && performance.now()-drawClick.time<520 &&
+     Math.hypot(e.clientX-drawClick.x,e.clientY-drawClick.y)<12)return;
+ drawClick=b.dataset.command.startsWith('draw:')&&e.detail?
+    {x:e.clientX,y:e.clientY,time:performance.now()}:null;
+ if(b.dataset.command==='cancelAim'){stopAim();return}
+ if(b.dataset.command==='select:regrow'){
+   $('cellTitle').textContent='再生另一舰 · 选择落点';
+   $('cellChoices').innerHTML=state.options.filter(o=>o.key.startsWith('grow:')).map(o=>button(o.key,(o.wreck?'寄生孵化':'再生')+' · '+point(o.pos)+'　2 能量 ＋ 2 张实体牌','choice')).join('');
+   $('cellMenu').showModal();return;
+ }
+ if(b.dataset.command==='burst'&&!confirmPlay('引爆当前舰？本舰沉没且无法修复，神器掉落。1 格内其他舰船（包括友舰）均需闪避或承受 2 点伤害。'))return;
+ if(b.dataset.command.startsWith('fit:')){fitMenu(Number(b.dataset.command.slice(4)));return}
+ if(b.dataset.command.startsWith('select:')){skillMenu(b.dataset.command.slice(7));return}
+ if(state.options.some(o=>o.key===b.dataset.command&&o.install===anchor)&&
+    !confirmPlay('确认安装星系锚定装置？\n\n不能主动拆卸，整席阵亡才解除。蜂巢必须两舰都被击毁。本舰无法主动移动，本席所有舰船都不能获得神器。抽高级牌时跳过神器，其他高级牌照常抽取。也不能拾取或掠夺神器。绑定期间只有独活能获胜。\n\n取消可保留手牌。'))return;
+ $('cellMenu').close();act(b.dataset.command);
+});
+
+let beacon=null,checking=false,failures=0;
+function tableProtocol(f,z){
+ if(z.event==='defense'){
+   const beam=z.skill==='ancientDefenseBeam',spore=z.skill==='spores';
+   const title=beam?'上古防御射线':spore?'爆裂孢子':'无人机集群';
+   const affected=z.victims.map(i=>esc(name(f,i))).join('、');
+   const rules=beam?'弃射击可抵消本舰的 1 点地形伤害。':'闪避可抵消本舰的 2 点伤害。';
+   return '<h2>'+title+' · 同时防御</h2><p>波及 '+affected+'</p><p class="hint">'+rules+
+      '各席同时决定，全部锁定后统一结算。</p>'+f.options.map(o=>button(o.key,esc(o.label),'choice')).join('');
+ }
+ const label=z.skill==='remoteControl'?'遥控':'蒸发能量';
+ return '<h2>'+label+' · '+(z.restore?'恢复效果':'拦截')+'</h2><p>'+name(f,z.actor)+' 对 '+name(f,z.target)+
+     ' 使用'+label+'。</p><p class="hint">'+(z.restore?'对方已拦截，可用黑客攻击恢复。':'可用一张黑客攻击抵消，对方仍可反制。')+'</p>'+
+     f.options.map(o=>button(o.key,o.key==='counter:pass'?'放弃':name(f,f.active)+' · 黑客攻击','choice')).join('');
+}
+function standby(f){return !f.done&&!f.options.length}
+function tableStatus(f){
+ const ready=f.options.length>0, active=f.actor<0?'轮末结算':pad(f.actor+1)+' 席行动';
+ const tag=pad(f.me+1)+' 席', own=ship(f,f.active);
+ const phase=f.done?'推演结束':f.locked?'已锁定':ready?(f.prompt?'等待你响应':'你的行动'):active;
+ document.title=(ready?'◆ ':'')+tag+' · '+phase+' | 黑洞神器';
+ $('station').style.setProperty('--paint',colors[own.race]);
+ $('station').textContent=tag+' · '+races[own.race];
+ $('station').classList.toggle('ready',ready);
+ const scenario={outer:'第 10 圈',inner:'第 5 圈',shield:'第 5 圈 · 护盾起手'}[f.scenario];
+ $('metaSeat').textContent='单人试玩 · 3 名电脑';
+ $('save').hidden=!f.done;$('scope').hidden=f.done;$('watch').checked=f.watch;
+ $('round').textContent='第 '+pad(f.round)+' 轮 · '+phase;
+ if(!f.done)$('phase').textContent=f.locked?'等待统一揭晓':ready&&f.prompt?active:who(own)+' · '+races[own.race];
+ $('map').classList.toggle('planning',standby(f));
+ if(standby(f)){
+   $('targets').innerHTML='<div id="brief"></div>';
+   $('orderHelp').textContent='点选地格测距。标记仅本席可见，不会移动舰船。';
+   $('orders').innerHTML='';
+ }else $('orderHelp').textContent='青框移动，橙框射击，蓝框跃迁。点击星图查看详情。';
+ if(f.prompt?.event==='area')$('protocolBody').insertAdjacentHTML('beforeend','<small>多人同时反制只扣一张，按顺位选取。恢复时优先施放者。</small>');
+ if(f.incoming.length&&ready){
+   $('orderHelp').insertAdjacentHTML('beforeend','<br><b class="bound">追踪导弹将在回合末命中。留 1 张射击拦截，或先摧毁戍卫机。</b>');
+ }
+ if(f.options.some(o=>o.key==='hold'||o.key==='drift')){
+   $('skills').insertAdjacentHTML('beforeend',button(f.drift?'hold':'drift',f.drift?'随动 · 点击改为抵抗':'抵抗 · 点击改为随动')+
+     '<small>全舰牵引与校准 · '+(f.drift?'本轮末不自动花能量。':'本轮末每次自动付 1 能量防位移。')+'被动抵抗照常。</small>');
+ }
+ markPlan();
+}
+function markPlan(){
+ document.querySelectorAll('#map .plot').forEach(cell=>cell.classList.remove('plot'));
+ const pane=$('brief');if(!pane)return;
+ if(!beacon){pane.innerHTML='<strong>航线预估</strong>选择目的地';return}
+ const [x,y]=beacon;
+ const range=seat(state,state.me).filter(q=>q.hp>0).map(q=>who(q)+' · '+ring([x-q.pos[0],y-q.pos[1]])+' 格');
+ pane.innerHTML='<strong>'+point(beacon)+'</strong>'+range.join('　')+' <button id="erase">清除</button><p>六角直线距离，未计壁垒、跃迁和射程修正。</p>';
+ $('erase').onclick=()=>{beacon=null;markPlan()};
+ document.querySelector('#map [data-cell="'+beacon.join(',')+'"]')?.classList.add('plot');
+}
+$('watch').onchange=()=>act($('watch').checked?'watch:all':'watch:own');
+function tableMessage(f){
+ if(f.done)message((f.winner==null?'':label(f,f.winner)+' · ')+ending[f.ending]);
+ else if(f.locked)message('选择已锁定，等待统一揭晓。');
+ else if(f.prompt)message('等待你的选择。');
+ else if(standby(f))message('其他席位正在操作。点星图预估航程，或查看手牌和危险区。');
+ else if(f.options.some(o=>o.key==='draw:cards'))message('摸牌阶段 · 保留常规摸牌或换用火控。');
+ else message('轮到你了。点选高亮地格行动，或选择手牌和装备。');
+}
+async function poll(){
+ if(checking||busy||!state||state.done)return;
+ checking=true;
+ const before=state;
+ try{
+   const res=await soloTurn({method:'POST',headers:{'Content-Type':'application/json','X-Game':token},
+     body:JSON.stringify({action:'view',revision:before.revision}),signal:AbortSignal.timeout(6000)});
+   if(!res.ok)throw Error('offline');
+   const f=(await res.json()).state;
+   if(busy||state!==before||f.revision<state.revision)return;
+   if(f.revision===before.revision&&f.locked===before.locked&&f.watch===before.watch&&f.guard===before.guard){
+     if(failures>=2)tableMessage(f);
+     failures=0;return;
+   }
+   failures=0;tick(true);
+   for(let i=before.round;i<=f.round;i++)rowFor(i);
+   if(f.options.length||f.done){$('report').close();$('cellMenu').close()}
+   state=f;aiming=false;render();tableMessage(f);tick();
+ }catch(e){
+   if(++failures>=2)message('连接暂时中断，正在重试。',true);
+ }finally{checking=false}
+}
+
+
+
+
+function tideOutline8(cells,active){
+ const set=new Set(cells.map(String)), edges=[[1,-1],[1,0],[0,1],[-1,1],[-1,0],[0,-1]], steps=[[0,-18.47],[16,-9.24],[16,9.24],[0,18.47],[-16,9.24],[-16,-9.24]];
+ const parts=[];
+ for(const c of cells){
+   const [x,y]=xy(c);
+   const vertex=i=>(x+steps[i%6][0])+','+(y+steps[i%6][1]);
+   for(let i=0;i<6;i++){
+     if(!set.has(String([c[0]+edges[i][0],c[1]+edges[i][1]])))parts.push('M'+vertex(i)+'L'+vertex(i+1));
+   }
+ }
+ return '<path d="'+parts.join('')+'" fill="none" pointer-events="none" stroke-linecap="round" stroke="'+(active?'#7ceadc':'#53728a')+'" stroke-width="'+(active?1.8:1.05)+'"/>';
+}
+const resistTide8=(f,p)=>p.seat===f.me&&p.gear?.includes('逆向推进阵列');
+function affected8(f,o,includeImmune=false){
+ const targets=new Map(o.arrows.map(([a,b])=>[String(a),b]));
+ return f.players.filter(q=>q.hp>0&&targets.has(String(q.pos))&&(includeImmune||!resistTide8(f,q))).map(q=>[q,targets.get(String(q.pos))]);
+}
+function suggestTide8(f){
+ const score=o=>affected8(f,o).reduce((n,[p])=>n+(p.seat===f.me?-1:1+2*Number(!!p.artifact)),0);
+ return f.options.reduce((best,o,i)=>score(o)>score(f.options[best])?i:best,0);
+}
+function tideInk8(f,o,battle=false){
+ const ships=new Set(f.players.filter(p=>p.hp>0).map(p=>String(p.pos)));
+ const other=new Set([...f.events,...f.mines,...f.terrain.map(([p])=>p)].map(String));
+ const ghosts=new Map(),marks=[];
+ for(const [p,b] of affected8(f,o)){
+   const key=String(b);
+   if(!ghosts.has(key))ghosts.set(key,{b,ink:colors[p.race],ids:[]});
+   ghosts.get(key).ids.push(who(p));
+ }
+ // One free lane carries the common vector. A crowded wedge gets an arrow on its outer lip.
+ const score=([a,b])=>Math.abs(ring(a)-4)*5+[a,b].reduce((n,c)=>n+((ships.has(String(c))||ghosts.has(String(c)))?100:other.has(String(c))?14:0),0);
+ const lanes=o.arrows.slice().sort(([a],[b])=>xy(a)[0]-xy(b)[0]||xy(a)[1]-xy(b)[1]);
+ const [a,b]=lanes.sort((u,v)=>score(u)-score(v)||Math.hypot(...xy(u[0]))-Math.hypot(...xy(v[0])))[0];
+ const [x,y]=xy(a),[u,v]=xy(b),angle=Math.atan2(v-y,u-x)*180/Math.PI;
+ const crowded=score([a,b])>=100;
+ const [ax,ay]=crowded?xy(lanes.find(([c])=>ring(c)===4)[0]):[x,y];
+ const arrow='<path d="M-3 -3 H16 V-10 L32 0 16 10 V3 H-3Z" fill="#a3fff0" stroke="#062331" stroke-width="2.5" stroke-linejoin="round"/>';
+ if(battle)marks.push(tideOutline8(o.cells,true));
+ marks.push('<g class="tideVector8" transform="translate('+ax+' '+ay+') rotate('+angle+') '+(crowded?'translate(-43 0) scale(.76)':'')+'">'+arrow+'</g>');
+ for(const [id,g] of ghosts){
+   const busy=ships.has(id)||other.has(id)||battle;
+   const shape='<circle class="tideLanding8" r="'+(busy?14:11.5)+'" fill="'+(busy?'none':'#061528')+'" stroke="'+g.ink+'" stroke-width="2.2" stroke-dasharray="4 3"/>';
+   marks.push(at(g.b,shape+(!busy?text(g.ids.length===1?g.ids[0]:'×'+g.ids.length,3.3,9,g.ink):'')));
+ }
+ return '<g class="off8" pointer-events="none">'+marks.join('')+'</g>';
+}
+function scout8(f,z,idx){
+ const opts=f.options,selected=opts[idx],key=selected.key,steer=key.startsWith('steer:'),tidal=key.startsWith('event:5:');
+ const zone=new Map(),tiles=new Map(),arrows=[],ships=new Map(),out=[],coords=[];
+ const highlight='#9ceee6',amber='#ffcf81';
+ const selectedCells=new Set((selected.cells||[]).map(String));
+ const add=(h)=>{if(h&&ring(h)<=12)tiles.set(String(h),h)};
+ for(const [i,o] of opts.entries()){
+    for(const c of o.cells||[]){coords.push(c);if(tidal)zone.set(String(c),i)}
+    if(steer)zone.set(String(o.cells[1]),i);
+ }
+ if(tidal)coords.push([0,0]);
+ for(const c of coords){
+   add(c);
+   for(const [q,r] of [[0,1],[0,-1],[1,0],[-1,0],[1,-1],[-1,1]])add([c[0]+q,c[1]+r]);
+ }
+ if(!tiles.size)return '';
+ const box=[...tiles.values()].map(xy);
+ const xs=box.map(c=>c[0]),ys=box.map(c=>c[1]);
+ const left=Math.min(...xs)-22,top=Math.min(...ys)-23,w=Math.max(...xs)+22-left,h=Math.max(...ys)+23-top;
+ for(let a=-12;a<=12;a++)for(let b=-12;b<=12;b++){
+   const [x,y]=xy([a,b]);
+   if(x>=left+17&&x<=left+w-17&&y>=top+17&&y<=top+h-17)add([a,b]);
+ }
+ for(const p of f.players.filter(q=>q.hp>0)){
+   const id=String(p.pos);if(!ships.has(id))ships.set(id,[]);ships.get(id).push(p);
+ }
+ const grid=new Map(f.terrain.map(([c,t])=>[String(c),t]));
+ const mines=new Set(f.mines.map(String)),marks=new Set(f.events.map(String));
+ out.push('<defs><marker id="dir8" markerWidth="5" markerHeight="5" refX="4" refY="2.5" orient="auto"><path d="M0 0L5 2.5 0 5Z" fill="#8cfff0"/></marker></defs>');
+ for(const [id,c] of tiles){
+    const s=zone.get(id), on=selectedCells.has(id), own=ships.get(id);
+    const fill=on?'#195764':s!=null?'#162f48':'#0b1a2c';
+    const edge=on?'#68ded6':s!=null?'#365c76':'#1d354e';
+    const hit=s==null?'':' data-sector="'+s+'"';
+    out.push(at(c,'<path d="'+hex+'" fill="'+fill+'" stroke="'+edge+'" stroke-width=".9"'+hit+'/>'));
+    if(!ring(c))out.push(at(c,'<circle r="12" fill="#020610" stroke="#eb935b" stroke-width="1.8"/><ellipse rx="16" ry="4" stroke="#ffd696" stroke-width="1.4" fill="none" transform="rotate(-25)"/>'));
+    if(!own&&ring(c)){
+      const t=grid.get(id),symbol=mines.has(id)?'雷':marks.has(id)?'?':({station:'站',industry:'工',research:'研',relay:'跃'}[t]||'');
+      if(symbol)out.push(at(c,'<g class="off8">'+text(symbol,4,11,amber)+'</g>'));
+    }
+ }
+ if(key.startsWith('event:4:'))out.push('<polyline points="'+selected.cells.map(x=>xy(x).join(',')).join(' ')+'" stroke="'+amber+'" fill="none" stroke-width="3" opacity=".92"/>');
+ if(tidal&&selected.direction){
+   for(const o of opts)if(o!==selected)out.push(tideOutline8(o.cells,false));
+   out.push(tideOutline8(selected.cells,true),tideInk8(f,selected));
+ }
+ else for(const [a,b] of selected.arrows||[]){
+   const [x,y]=xy(a),[u,v]=xy(b),dx=(u-x)/32,dy=(v-y)/32;
+   const t=ships.has(String(a))?10:-5,l=ships.has(String(b))?21:21.5;
+   arrows.push('<path d="M'+(x+dx*t)+' '+(y+dy*t)+' L'+(x+dx*l)+' '+(y+dy*l)+'" stroke="'+highlight+'" stroke-width="2" marker-end="url(#dir8)"/>');
+ }
+ out.push('<g class="off8">'+arrows.join(''));
+ for(const [id,qs] of ships){
+   if(!tiles.has(id))continue;
+   const p=qs[0],ink=colors[p.race], hot=qs.some(q=>q.artifact);
+   const caption=qs.length===1?who(p):qs.map(q=>who(q)).join('/');
+   const size=caption.length<=3?10:8;
+   const badge=caption.length<=3?'<circle r="10" fill="'+ink+'" stroke="'+(hot?amber:'#061222')+'" stroke-width="2"/>':'<rect x="-17" y="-8" rx="4" width="34" height="16" fill="'+ink+'"/>';
+   out.push(at(p.pos,badge+'<text text-anchor="middle" y="3.2" font-size="'+size+'" font-weight="800" fill="#061222">'+caption+'</text>'));
+ }
+ out.push('</g>');
+ return '<svg id="inset8" role="img" aria-label="局部星图与影响方向" viewBox="'+[left,top,w,h].join(' ')+'">'+out.join('')+'</svg>';
+}
+function route8(f,z){
+ const opts=f.options,tide=opts.some(o=>o.key.startsWith('event:5:')), steer=opts.some(o=>o.key.startsWith('steer:'));
+ const map=opts.some(o=>o.cells?.length), multi=tide||steer, cost=opts.some(o=>o.payment);
+ const confirm=multi||opts[0].key.startsWith('event:4:');
+ const rows=opts.map((o,i)=>{
+    let caption=o.label||'', info=techNotes[o.tech]||o.detail||'', cls='choice';
+    if(tide&&o.direction)caption=o.label+' · '+o.direction;
+    if(steer)caption=ring(o.cells[1])?'移至 '+caption:'撞入黑洞';
+    if(o.key==='cost:pay'||o.key==='cost:reset'||o.key==='cost:back'||o.key==='ring:skip')cls+=' wide8';
+    if(o.key==='cost:pay'){cls+=' ready8';caption='支付以下手牌'}
+    if(o.payment){
+      const cards=o.payment.map(([id,c])=>(ship(f,id).race==='hive'?who(ship(f,id))+' · ':'')+card(c).replace(/^adv:/,'')).join(' ＋ ');
+      if(o.key.startsWith('cost:pick:'))caption=cards;else info=cards;
+    }
+    const attr=confirm?'data-select8="'+i+'" aria-pressed="false"':'data-command="'+o.key+'"';
+    return '<button '+attr+' class="'+cls+'" data-row8="'+i+'"><b>'+esc(caption)+'</b>'+(info?'<small>'+esc(info)+'</small>':'')+'</button>';
+ });
+ const tray='<div class="menu8'+(multi?' tight8':'')+((!map&&opts.length>=4)||multi?' grid8':'')+'">'+(tide?[2,1,3,0,4,5].map(i=>rows[i]):rows).join('')+'</div>';
+ const head='<h2>'+esc(z.title)+'</h2><p>'+esc(z.note)+'</p>';
+ if(!map)return head+tray;
+ const legend=tide?'实心为当前位置　虚线为预计落点':steer?'点选相邻格预览航向':'数字代表舰队席位 · 亮色为目标地格';
+ return head+'<div class="desk8"><div class="inset8"><div id="insetHost8"></div><div class="legend8">'+legend+'</div></div><div>'+
+        (confirm?'<div class="routeLabel">选定后确认</div>':'')+tray+(confirm?'<button id="commit8" class="launch8"></button>':'')+'</div></div>';
+}
+function init8(f){
+ const dlg=$('protocol'),z=f.prompt,route=z?.event==='route8',host=$('insetHost8'),commit=$('commit8');
+ dlg.classList.toggle('route8',route);
+ dlg.classList.toggle('routeMap',!!(route&&host));
+ if(!route||!host)return;
+ const rows=[...dlg.querySelectorAll('[data-row8]')].sort((a,b)=>a.dataset.row8-b.dataset.row8);
+ const tide=f.options[0].key.startsWith('event:5:')&&f.options[0].direction;
+ const show=i=>{
+   const o=f.options[i];
+   host.innerHTML=scout8(f,z,i);
+   rows.forEach((b,j)=>{b.classList.toggle('lit8',i===j);if(commit)b.setAttribute('aria-pressed',i===j)});
+   if(commit){
+     commit.dataset.command=o.key;
+     if(tide){
+       const tag=dlg.querySelector('.routeLabel'),moves=affected8(f,o,true);
+       tag.classList.add('tide8');
+       tag.setAttribute('aria-live','polite');
+       tag.innerHTML=esc(o.label+'区 · '+o.direction+'平移 1 格')+'<span>'+esc(moves.map(([p,b])=>who(p)+' 席　'+(resistTide8(f,p)?'逆向推进抵抗':ring(p.pos)+' 圈 → '+ring(b)+' 圈')).join('　')||'目前为空，结算前进入也会受影响')+'</span>';
+     }
+     commit.textContent=tide?'确认'+o.label+'区':o.key.startsWith('steer:')?'确认移动至 '+o.label:'确认补给航线 '+(i+1);
+   }
+ };
+ rows.forEach((b,i)=>{
+   if(commit)b.onclick=()=>show(i);
+   else {b.onpointerenter=()=>show(i);b.onfocus=()=>show(i)}
+ });
+ host.onclick=e=>{const n=e.target.closest('[data-sector]');if(n&&commit)show(+n.dataset.sector)};
+ show(tide?suggestTide8(f):0);
+}
+function watch8(f){
+ $('guardScope').hidden=f.done;
+ $('guardOpt').checked=f.guard;
+ const trapped=f.options.find(o=>o.boxed);
+ if(trapped){
+   const own=ship(f,f.active), rocket=own.hand.includes('eq:反冲矢量喷口')||own.gear.includes('反冲矢量喷口');
+   const forecast=trapped.boxed>=trapped.floor?'拆除零点能反应堆，回合末容量恢复至 '+trapped.boxed+'。':'先提高容量，或寻找跃迁和额外推进。';
+   $('orderHelp').insertAdjacentHTML('beforeend','<p class="bound">交叉壁垒 · 离格需 '+trapped.floor+' 能量。'+(rocket?'反冲矢量喷口可借普通射击抵 1 点移动费。':'')+forecast+'</p>');
+ }
+ for(const o of f.options.filter(o=>o.key.startsWith('passhunt:'))){
+    $('skills').insertAdjacentHTML('beforeend',button(o.key,esc(o.label),'bright')+'<small>'+esc(o.detail)+'</small>');
+ }
+}
+$('guardOpt').onchange=()=>act($('guardOpt').checked?'guard:on':'guard:off');
+
+act('view');
+</script>
+<script>
+const dangerNotes=new Map();
+// Only add known fixed attacks. New or conditional forecasts keep their own detail.
+const fixedAttacks=new Set(['锚定射线','水雷','自动近防炮','追踪导弹','追踪自毁','肃清','耀斑',
+  '六向贯穿','引爆','航线清障','侧舷射击','能源输送','人造黎明','世界重启']);
+function dangerDetail(key){return dangerNotes.get(key)||''}
+
+function pressureAt(list,p,key){
+ const here=String(p.pos)===key;
+ const risks=list.filter(a=>a.caster!==p.id&&(a.target==null||a.target===p.id)&&
+    !(here&&(a.role==='mine'||a.role==='guard')));
+ if(risks.length<2||!risks.some(a=>a.damage>0))return null;
+ const groups=new Map(), other=new Set(), tips=new Set();
+ for(const a of risks){
+   if(a.title==='无人机射击'){
+     other.add('无人机只打最近舰，可闪避');
+     continue;
+   }
+   if(!a.damage||a.role==='zone'||!fixedAttacks.has(a.title)){
+     other.add(a.title);
+     continue;
+   }
+   const entry=a.role==='mine'||a.role==='guard';
+   const when=entry?'进入时':a.when;
+   if(!groups.has(when))groups.set(when,{sum:0,names:[]});
+   const part=groups.get(when);
+   part.sum+=a.damage;
+   part.names.push(a.title);
+   if(a.target!=null)tips.add(a.title==='追踪导弹'?'导弹跟舰，留射击拦截':'追踪机跟舰，可提前击毁');
+   else if(a.role==='mine')tips.add('先清雷或绕行');
+   else if(a.role==='guard')tips.add('避开近防范围或闪避');
+   else tips.add('在攻击前撤出覆盖格');
+ }
+ const lines=[], totals=[];
+ for(const [when,part] of groups){
+   const label=when+' '+part.sum+' 点';
+   totals.push(label);
+   lines.push(label+' · '+part.names.join('＋'));
+ }
+ if(other.size)lines.push('另看 · '+[...other].join('。'));
+ return {title:risks.length+' 项预警 · '+(totals.length?'未防御时':'条件触发'),
+         totals,lines,tip:[...tips].join('。')};
+}
+
+function explainDanger(f,p){
+ dangerNotes.clear();
+ if(f.done||!p||p.seat!==state.me||!p.hp)return;
+ const marks=[];
+ for(const [key,list] of Object.entries(danger)){
+   if(key==='0,0'||list.length<2)continue;
+   const note=pressureAt(list,p,key);
+   if(!note)continue;
+   const title=who(p)+' 舰 · '+note.title;
+   const detail=[...note.lines,note.tip].filter(Boolean).map(esc).join('<br>');
+   dangerNotes.set(key,'<p style="--shade:#ffcd70"><b>'+esc(title)+'</b>'+detail+'</p>');
+   descriptions[key].unshift(title,...note.totals);
+   marks.push(at(key.split(',').map(Number),
+     '<path d="M7 13l3-6m1 5 3-6" fill="none" stroke="#ffcd70" stroke-width="2.3"/>'));
+ }
+ if(!marks.length)return;
+ $('zones').insertAdjacentHTML('beforeend',marks.join(''));
+ $('warningKey').insertAdjacentHTML('beforeend','<i style="color:#ffcd70;font-style:normal">∕∕ 预警重叠</i>');
+ $('alerts').insertAdjacentHTML('afterbegin',dangerDetail(String(p.pos)));
+}
+</script>
+
+<script>
+window.renderBids = function(f, options) {
+  const prompt = f.prompt, result = f.result;
+  if (result?.event === 'bid') {
+    const {actor,target,round,choice} = result;
+    const entry = [...f.logs].reverse().find(l => l[0]===round && l[2]==='暗标'
+      && l[3]===actor && l[4]===target && l[6]===choice);
+    let text = '<h2>对峙 · 揭晓</h2>';
+    const prices = result.reveal || entry?.slice(5,7);
+    if (prices) {
+      const [a,b] = prices, diff = Math.abs(a-b);
+      const outcome = diff ? esc(name(f,a<b?actor:target))+' 受 '+diff+' 点技能伤害'
+                           : '平手，双方各受 1 点技能伤害';
+      text += '<p>'+esc(name(f,actor))+' 支付 '+a+' 能量，'+esc(name(f,target))+
+        '（你）支付 '+b+' 能量。</p><p>'+outcome+'。实际扣血还要结算防护和救援。</p>';
+    } else {
+      text += '<p>你已支付 '+choice+' 能量。双方结算见战况记录。</p>';
+    }
+    $('protocolResult').innerHTML = text;
+    if (!prompt) $('protocolContext').textContent = '第 '+round+' 轮 · 对峙结算';
+  }
+  if (prompt?.event !== 'bid') return;
+  const me = ship(f,f.active), bank = prompt.energy;
+  const balance = bank>me.energy ? '本舰有 '+me.energy+' 能量，计入蜂巢共享后可用 '+bank+'。'
+                                : '本舰可用 '+bank+' 能量。';
+  const hint = bank ? '提交后双方同时揭晓并支付，不能改价。' : '没有可用能量，只能出 0。';
+  $('protocolContext').textContent = '第 '+prompt.round+' 轮 · 等待你暗选';
+  $('protocolBody').innerHTML = '<h2>对峙 · 选择出价</h2><p>'+esc(name(f,prompt.actor))+
+    ' 向 '+esc(name(f,prompt.target))+' 发起对峙。</p>'+
+    '<p class="hint">'+balance+hint+'</p>'+
+    '<p>出价较低的一方受到差值对应的技能伤害。平手时双方各受 1 点，包括都出 0 的情况。</p>'+
+    '<div class="vote" style="grid-template-columns:repeat('+options.length+',1fr)">'+
+    options.map(o=>button(o.key,'出 '+o.value+' 能量')).join('')+'</div>';
+  $('protocolContinue').hidden = true;
+  $('protocol').scrollTop = 0;
+};
+</script>
+
+<style>
+#map .hit.grow{stroke:#77f5b1;fill:#4beb8b32;stroke-width:2.5;cursor:pointer}
+#self .switchHull{cursor:pointer;transition:background .15s;border-radius:8px;padding:2px 6px}
+#self .switchHull:hover,#self .switchHull:focus-visible{background:#173444;outline:1px solid #6bd6bd}
+#hand.hands{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:start}
+#hand.hands section+section{padding-left:9px;border-left:1px solid #32505d}
+.hands section>strong{display:block;margin-bottom:6px;color:#7fe4c1;font-size:13px}
+.hands .tool{display:flex;align-items:stretch;margin:5px 0;gap:2px;min-width:0}
+#hand .tool .tech{padding:5px 6px;white-space:normal;line-height:1.3;flex:1;text-align:left;margin:0;overflow-wrap:anywhere}
+.hands button.send{font-size:14px;padding:0 6px;color:#8dedd4;border-color:#2e665e}
+.hands .dim{color:#a1b5c9}
+#plane .hiveOps{border-top:1px solid #29465c;padding-top:8px;margin-top:10px}
+#plane .hiveOps button{font-size:13px}
+#plane .scuttle{color:#ffb09e;border-color:#824843}
+</style>
+<script>
+window.renderHive=function(f,p,has){
+ const hand=$('hand'), crew=seat(f,f.me);
+ hand.classList.remove('hands');
+ if(!f.revision3||crew.length!==2||p.seat!==state.me)return;
+ const other=crew.find(q=>q!==p), mateKey=other.id===4?'B':'A';
+ const payment=f.options.find(o=>o.material!=null), grow=f.options.filter(o=>o.key.startsWith('grow:'));
+ if(has('next')){
+    const row=$('self').children[crew.indexOf(other)];
+    row.classList.add('switchHull');row.setAttribute('tabindex','0');
+    row.setAttribute('role','button');row.dataset.command='next';
+    row.setAttribute('aria-label','切换至 '+mateKey+' 舰');
+    row.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();row.click()}};
+    $('orders').querySelector('[data-command=next]').textContent='切至 '+mateKey+' 舰';
+ }
+ $('size').textContent=payment?'再生 · 已选 '+payment.selected.length+'/2':p.connected?'已连接 · 可转交':other.hp?'超出连接距离':'单舰行动';
+ if(payment){
+    $('orders').innerHTML=button('cancelgrow','取消再生');
+    hand.innerHTML='<div class="sbox">在 '+point(payment.dest)+' 再生。选第二张后扣除 2 能量及两张牌。</div>'+
+     p.hand.map((c,i)=>has('pay:'+i)?button('pay:'+i,esc(card(c)),'tech fit'):payment.selected.includes(i)?'<span class="tech">✓ '+esc(card(c))+'</span>':'').join('');
+    return;
+ }
+ hand.classList.add('hands');
+ hand.innerHTML=crew.map(q=>{
+    const on=q===p,a=q.id!==4;
+    const head=(a?'A':'B')+' 舰 · '+(q.hp?q.hand.length+' 张':'阵亡');
+    return '<section><strong>'+(on?head:has('next')?button('next',head):'<span class="dim">'+head+'</span>')+'</strong>'+
+    q.hand.map((c,i)=>{
+      const caption=esc(card(c).replace(/^adv:/,''));
+      const show=on&&has('end')&&/^(~?eq|adv):/.test(c)?button('fit:'+i,caption,'tech fit'):'<span class="tech">'+caption+'</span>';
+      const arrow=on&&has('pass:'+i)?'<button type="button" aria-label="转交'+caption+'给'+mateKey+'舰" title="转交给'+mateKey+'舰" class="send" data-command="pass:'+i+'">'+(a?'→':'←')+'</button>':'';
+      return '<div class="tool">'+(a?show+arrow:arrow+show)+'</div>';
+    }).join('')+'</section>';
+ }).join('');
+ if(!has('end'))return;
+ const info=has('formation')?(p.solo?'本舰单独移动':'双舰同行')+(other.moved>=6?' · 友舰本回合只能随同跃迁':''):
+   p.connected?'相距 5 格内共享能量，手牌可转交。':other.hp?'相距超过 5 格，资源各自使用。':
+   grow.length?'点绿色格再生另一舰，消耗 2 能量和 2 张实体牌。':'再生需要 2 能量和 2 张实体牌。';
+ $('plane').innerHTML='<div class="hiveOps"><div class="heading">蜂巢意识<small>'+who(p)+' 控制中</small></div><div class="sbox">'+info+'</div><div class="list">'+
+   (has('formation')?button('formation',p.solo?'切为双舰同行':'让本舰单独移动'):'')+
+   (has('joinrepair')?button('joinrepair','重组 · 两修复换 2 生命和 1 能量'):'')+
+   (has('burst')?button('burst','引爆本舰','scuttle'):'')+
+   (grow.length?button('select:regrow','选择再生位置','bright'):'')+'</div></div>';
+};
+</script>
+
+<style>
+.r4-panel{font-size:12px;color:#becfe2;line-height:1.55;overflow-wrap:anywhere}
+.r4-panel strong{color:var(--ice);font-size:13px;letter-spacing:.04em}
+.r4-panel p+p{margin-top:4px}
+#r4Around{margin:5px 0 0;padding:6px 10px;border-left:2px solid #7cd5c9;background:#102630}
+#r4Around p:before{content:'· ';color:#7cd5c9}
+#r4Queue{margin:0 0 14px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+#r4Queue p{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 6px}
+#r4Queue .mono{color:var(--quiet);letter-spacing:0;margin-left:auto}
+#r4Queue .due{color:#8be1bc}
+#r4Effects,#r4Threats{margin:0 0 12px}
+.r4-panel .r4-note{padding-left:8px;border-left:2px solid var(--tint)}
+.r4-note b{font-weight:600;color:var(--tint)}
+#r4Routes,#r4Pins{pointer-events:none}
+#r4Legend i{width:17px;border-top:2px dashed #68f5da}
+@media(max-width:610px){#r4Effects,#r4Threats,#r4Queue{margin-bottom:8px}
+#r4Queue p{gap:0 9px}#r4Around{padding:5px 8px}}
+</style>
+<script>
+(()=>{
+ const cargo='#68f5da', tint={'追猎':'#ffa495','遗嘱':'#ffce85','共生体':'#c6abff','补给':cargo};
+ let lastHints=[];
+ window.renderReturn=function(f,p){
+   for(const id of ['r4Queue','r4Around','r4Threats','r4Effects','r4Routes','r4Pins','r4Legend'])$(id)?.remove();
+   for(const [list,msg] of lastHints){
+     const i=list.indexOf(msg);
+     if(i>=0)list.splice(i,1);
+   }
+   lastHints=[];
+   if(!f.revision4||f.done)return;
+   const effects=f.effects||{}, paths=[], pins=[], risks=[], notes=[];
+   function hint(pos,msg){
+     const list=(descriptions[pos]??=[]);
+     list.push(msg);lastHints.push([list,msg]);
+   }
+   function panel(id,anchor,where,html){
+     if(html)$(anchor).insertAdjacentHTML(where,'<div id="'+id+'" class="r4-panel">'+html+'</div>');
+   }
+   if(f.nearby?.length)panel('r4Around','self','afterend','<strong>复归点周边</strong>'+
+     f.nearby.map(s=>'<p>'+esc(s)+'</p>').join(''));
+   if(f.reserves?.length){
+     const rows=f.reserves.map(({seat:k,pos,left})=>{
+       const color=colors[seat(f,k)[0]?.race]||'#9ae6ef', id=pad(k+1)+' 席';
+       const status=left?'再跳过 '+left+' 个己方回合':'下次轮到时复归';
+       hint(pos,id+'复归点 · '+status);
+       paths.push(at(pos,'<path d="'+hex+'" fill="none" stroke="'+color+'" stroke-dasharray="4 3" stroke-width="2.4"/>',0,0,.83));
+       return '<p><b class="seat" style="--seat:'+color+'">'+id+'</b><span class="'+(left?'':'due')+'">'+status+
+         '</span><span class="mono">'+esc(point(pos))+'</span></p>';
+     });
+     panel('r4Queue','allies','beforebegin','<strong>复归倒计时</strong>'+rows.join(''));
+   }
+   for(const msg of effects.notes||[]){
+     const i=msg.indexOf(' · '), tag=i<0?'事件':msg.slice(0,i), body=i<0?msg:msg.slice(i+3);
+     const urgent=tag==='追猎'||tag==='遗嘱';
+     (urgent?risks:notes).push('<p class="r4-note" style="--tint:'+(tint[tag]||'var(--ice)')+'"><b>'+
+       esc(tag)+'</b>　'+esc(body)+'</p>');
+   }
+   panel('r4Threats','warnings','afterend',risks.join(''));
+   panel('r4Effects','availableOrders','afterend',notes.join(''));
+   const marked=(id,tag)=>{
+     const q=ship(f,id);
+     if(q?.hp)hint(q.pos,tag+' · '+who(q)+' 舰');
+   };
+   if(effects.hunt)marked(effects.hunt.ship,'追猎');
+   for(const [id] of effects.observers||[])marked(id,'遗嘱');
+   for(const [k,path] of effects.pods||[]){
+     if(!path.length)continue;
+     const start=path[0], end=path[path.length-1], label=pad(k+1)+' 席发现的补给舱';
+     const occupied=!!descriptions[start]?.length;
+     if(path.length>1){
+       const points=path.map(pos=>xy(pos).join(',')).join(' ');
+       paths.push('<polyline points="'+points+'" fill="none" stroke="'+cargo+
+         '" stroke-width="1.6" stroke-dasharray="4 4" stroke-linecap="round" vector-effect="non-scaling-stroke"/>');
+       paths.push(at(end,'<circle r="13" fill="none" stroke="'+cargo+'" stroke-width="2" stroke-dasharray="3 3"/>'));
+       path.slice(1).forEach((pos,i)=>hint(pos,label+(i===path.length-2?' · 终点':' · 航线')));
+     }
+     hint(start,label+(path.length>1?' → '+point(end):' · 等待拾取'));
+     pins.push(at(start,'<path d="M-10 -6L0 -11 10 -6V6L0 11 -10 6Z" fill="#073332" stroke="'+cargo+
+       '" stroke-width="2.2"/><path d="M-9 -6 0 -1 9 -6M0 -1V10M-5 -8 5 -3" fill="none" stroke="'+cargo+
+       '" stroke-width="1.8"/>',occupied?9:0,occupied?7:0,occupied?.72:1));
+   }
+   if(paths.length)$('objects').insertAdjacentHTML('beforebegin','<g id="r4Routes" aria-hidden="true">'+paths.join('')+'</g>');
+   if(pins.length){
+     $('objects').insertAdjacentHTML('beforeend','<g id="r4Pins" aria-hidden="true">'+pins.join('')+'</g>');
+     $('stage').querySelector('.legend').insertAdjacentHTML('beforeend','<span id="r4Legend"><i></i>补给舱</span>');
+   }
+ };
+})();
+</script>
+
+<script>
+cards.divineBeam='神罚降临 · 射击转射线';
+costs.divineBeam=1;
+cards.discharge='归轨放电';
+window.renderCombat=function(f,p){
+ const o=f.options.find(x=>x.skill==='discharge');
+ const b=$('skills').querySelector('[data-command="select:discharge"]');
+ if(o&&b)b.textContent='归轨放电 · 可用 '+o.left+' 次';
+};
+</script>
+
+<script>
+window.areaMenu=function(f,z){
+ const label=id=>esc(name(f,id)), undo=z.chain.length%2===1;
+ const ships=z.victims.map(label).join('、')||'无';
+ const chain=z.chain.length?'<p>已打出黑客攻击 · '+z.chain.map(label).join(' → ')+'</p>':'';
+ const effect=z.skill==='droneSwarm'?'爆区内舰船可闪避，否则受到 2 点技能伤害。野怪受到 2 点伤害。':
+    '沿线舰船可弃 1 张射击，否则受到 1 点地形伤害。';
+ return '<h2>黑客攻击 · '+esc(cards[z.skill])+'</h2><p>'+label(z.actor)+'施放。受影响舰船 · '+ships+
+    '</p><p>'+effect+'</p>'+chain+'<p class="hint">'+(undo?'技能已被抵消。打出黑客攻击可以恢复技能。':
+    '技能即将生效。打出黑客攻击可以抵消整个技能。')+'还可能有人反制。</p>'+
+    '<div class="vote">'+button('area:hack',label(f.active)+' · 打出黑客攻击')+
+    button('area:pass','此次放弃')+'</div>';
+};
+</script>
+
+<style>
+#machinePlan{border:1px solid #387d94;background:linear-gradient(115deg,#103647,#112037);border-radius:9px;padding:13px;margin-bottom:12px;font-size:13px;line-height:1.65;color:#d0e5ee}
+#machinePlan b{color:#94e8f2}#machinePlan p{margin:6px 0}
+#machinePlan .mpT{display:flex;justify-content:space-between;align-items:center;font-size:14px}
+#machinePlan .mpT small{color:#b6cddd}
+#machinePlan .mpGrid{display:flex;flex-wrap:wrap;gap:6px}
+#machinePlan button{flex:1;white-space:normal;padding:8px 6px}
+#machinePlan .tags{display:flex;flex-wrap:wrap;gap:5px}
+#machinePlan .tags span{border-radius:4px;background:#0c1c2e;padding:2px 6px;font-size:12px}
+</style>
+<script>
+window.backupMenu=(f,z)=>{
+ return '<h2>意识备份</h2><p>销毁一件实体装备，立即恢复至 1 生命。本轮只能启动一次。</p>'+
+ '<p class="hint">放弃后进入常规救援，需恢复 '+z.shortfall+' 生命。拆除时，改装与存储内容也会失去。</p>'+
+ f.options.map(o=>button(o.key,o.name?'<b>销毁 '+esc(o.name)+'</b><span>'+esc(o.mod|| (o.advanced?'高级装备':'实体装备'))+'</span>':'放弃备份，按常规救援','choice')).join('');
+};
+window.machinePanel=(f,p,has)=>{
+ const panel=$('machinePlan');
+ panel.hidden=true;
+ if(p.focus===undefined||f.done||f.prompt)return;
+ techNotes.火控接管='放弃常规摸牌，获得 3 次免牌普通射击。对每艘敌舰最多用 '+p.focus+' 次，射击照常付能量。';
+ techNotes.机械飞升='永久降低 1 点能量上限，增加 1 个装备栏。最多 2 次，基础能量上限至少留 2。';
+ techNotes.意识备份='每轮一次，濒死时可销毁一件可拆除的实体装备，恢复到 1 生命。';
+ const picking=has('draw:cards'), title=picking?'摸牌阶段':'智械文明';
+ let info='', buttons='';
+ if(picking){
+  const source=['永恒回路','拉普拉斯妖'].find(x=>p.gear.includes(x));
+  const regular=source?'使用'+source:'摸 2 张牌';
+  info='<p>保留常规摸牌，或放弃本次摸牌，换取 3 次免牌普通射击。</p>'+
+    '<p>每艘敌舰最多 '+p.focus+' 次，同一野怪可连射 3 次。射击照常耗能。</p>';
+  buttons=button('draw:cards',regular,'primary')+button('draw:control','火控接管');
+  $('orders').innerHTML=buttons+button('auto','自动完成');
+  $('targets').textContent='完成摸牌选择后，可在地图上选择目标。';
+ }else if(has('end')){
+  if(p.control){
+   const locks=Object.entries(p.locks).map(([id,n])=>'<span>'+who(ship(f,+id))+' · '+n+'/'+p.focus+'</span>').join('');
+   info+='<p>火控剩余 <b>'+p.control+' / 3</b>　每艘敌舰最多 '+p.focus+' 次</p>'+
+    (locks?'<div class="tags">'+locks+'</div>':'')+
+    '<p>免牌射击仍需能量。次数用尽后可用手牌继续射击。</p>';
+  }
+  if(p.tech.includes('意识备份'))info+='<p>意识备份 · '+(p.backup_used?'本轮已用':'濒死时可选择实体装备')+'</p>';
+  if(has('ascend')){
+   info+='<p>永久舍弃 1 点能量上限，增加 1 个装备栏。</p>';
+   buttons+=button('ascend','机械飞升 · '+p.ascended+'/2');
+  }
+ }
+ if(!info&&!buttons)return;
+ panel.innerHTML='<div class="mpT"><b>'+title+'</b><small>能量 '+p.energy+'　手牌 '+p.hand.length+'</small></div>'+info+'<div class="mpGrid">'+buttons+'</div>';
+ panel.hidden=false;
+};
+</script>
+<script src="./board.js"></script></body></html>

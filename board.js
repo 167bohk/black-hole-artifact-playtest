@@ -288,6 +288,14 @@
   window.helm11=(f,p)=>{
     resetOrbit();
     $('orbit11')?.remove();
+    $('nextEcho')?.remove();
+    if(p.pendingEcho?.length){
+      const note=document.createElement('p');
+      note.id='nextEcho';
+      note.className='sbox';
+      note.textContent='下回合复现 · '+p.pendingEcho.map(c=>labelFor(c.replace(/^~/,''))).join('、');
+      $('gear').after(note);
+    }
     if(aiming)return;
     if(f.options.some(a=>a.key.startsWith('climb:'))){
       $('plane').innerHTML='<div class="heading">云海生命<small>当前 '+p.altitude+' 层</small></div>'+

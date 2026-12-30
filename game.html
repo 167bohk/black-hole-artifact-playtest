@@ -277,7 +277,7 @@ aside{padding:16px}.heading{margin:0 0 9px}
 <circle cx="20" cy="20" r="11" stroke-width="2"/><ellipse cx="20" cy="20" rx="20" ry="5" stroke-width="1.7"/>
 <path d="M 4 22 Q20 31 36 22" stroke-width="1.6"/><circle cx="34" cy="9" r="1.5" fill="#fff"/></g></svg>
 <a href="./" title="回到大厅，可重返本局" style="text-decoration:none;color:var(--ice);font-weight:bold;white-space:nowrap">‹ 大厅</a>
-<span id="station">读取对局中</span></div><div class="meta"><span id="metaSeat"></span><label id="guardScope" title="从下一次行动起询问单发闪避、野怪拦截与整线关停。关闭时自动使用防御牌。"><input id="guardOpt" type="checkbox">自选防御</label><label id="scope" title="只影响旁观群攻。有人濒死且你有普通修复时，仍会询问。"><input type="checkbox" id="watch">旁观反制</label>
+<span id="station">读取对局中</span></div><div class="meta"><span id="metaSeat"></span><label id="guardScope" title="从下一次行动起询问单体技能反制、单发闪避、野怪拦截与整线关停。关闭时自动使用防御牌。"><input id="guardOpt" type="checkbox">自选防御</label><label id="scope" title="只影响旁观群攻。有人濒死且你有普通修复时，仍会询问。"><input type="checkbox" id="watch">旁观反制</label>
 <button id="recordPlay" disabled>保存试玩记录</button><button id="save" hidden title="终局后导出本人视角">导出回放</button><button id="restart">重新开局</button></div></header>
 <main>
 <aside><div class="block"><div class="heading">我的舰队<small id="xp"></small></div><div id="self"></div></div>
@@ -308,7 +308,7 @@ aside{padding:16px}.heading{margin:0 0 9px}
 <div id="targets" class="list" style="margin-top:10px"></div>
 <div id="skills" class="list" style="margin-top:8px"></div><div id="plane"></div></div>
 <div id="shieldNote" class="sbox" hidden></div>
-<div class="block" id="notice"><strong>舰队操作</strong>　每满 4 点伤害可选升级。制造时可改选材料。勾选「自选防御」可保留闪避、拦截牌和关停射线用的黑客攻击。<details>
+<div class="block" id="notice"><strong>舰队操作</strong>　每满 4 点伤害可选升级。制造时可改选材料。勾选「自选防御」可决定是否闪避、拦截野怪攻击或用黑客攻击反制单体技能和关停射线。<details>
 <summary>查看试玩简化项</summary>点技能后选择目标。磁力链默认与本舰相连。<span id="bidHelp">主动对峙可自选出价，被发起时自动应对。</span>潮汐可选扇区，环世界可放弃交换。未开启自选防御时，自动抵挡单发射击和野怪攻击。被动技能、部分弃牌、拾取和撤离自动结算。自动完成可代办本回合制造、锚定和事件选择。导出回放保留你的手牌与各席公开科技，隐藏对手配装、手牌与随机种子。</details></div>
 <div class="heading">战况记录<small>最近在上</small></div><div id="log"></div>
 </aside></main>
@@ -444,7 +444,7 @@ const notes={
 '惯性巡航器':'首次连续直行两格，获得一次推进。','反冲矢量喷口':'首次普通射击后获得一次推进。','引力回收涡轮':'发动引力弹弓时恢复 1 能量。','跃迁校准器':'每件可将跃迁落点偏移 1 格。设施跃迁仍只花费 1 能量，跃迁复现实验自动校准。','物质喷射引擎':'每回合可弃一张基础牌换两次推进。','突击推进器':'首次进入敌舰格获得一次火力支援。','航迹测绘仪':'移动满四格，摸一张基础牌。','逆向推进阵列':'减少一格强制位移。',
 '并联电容组':'能量上限 +1。','应急电池':'每回合首次耗尽能量，恢复 1 能量。','超导储能环':'回合末储存 1 点余能，下回合取回。','潮汐发电机':'在黑洞三格内开始行动时获得 1 能量。','感应供电线圈':'首次进入空间站或中继器时获得 1 能量。','冲击发电机':'受伤获得 1 能量。','燃料增效器':'燃料箱额外补充 2 能量。','溢流计算阵列':'能量首次溢出时摸一张基础牌。',
 '加厚装甲':'技能伤害降低 1 点。','粒子束偏折力场':'一次性抵消并反弹下一次非地形攻击。','超导磁场发生器':'回合末每 2 点余能换 1 点抵御。','弹道分析仪':'成功闪避时摸一张基础牌。','反应装甲':'受到同格或相邻敌人的伤害时反伤 1 点。','损伤控制系统':'单次承受至少两点伤害，获得再生。','应急武器制造舱':'受伤时获得一张亚稳态射击。','物质稳定器':'回合末保留一张亚稳态手牌。',
-'深空勘探仪':'每次触发问号事件时摸一张基础牌。','战场遥测阵列':'三格内非召唤野怪被击毁时摸一张基础牌。','长基线天线':'技能射程 +1。','预测性计算机':'通常摸牌时多摸一张，再弃一张。','并行制造模块':'制造候选增加一项。','物质回收器':'首次摧毁实体装备时摸两张基础牌，每回合最多 2 张。','遗迹解码器':'在科研环世界换牌时增加一张候选。','战术复现仪':'首次打出实体基础技能时获得亚稳态副本，已稳定的副本不能再次复制。'};
+'深空勘探仪':'每次触发问号事件时摸一张基础牌。','战场遥测阵列':'三格内非召唤野怪被击毁时摸一张基础牌。','长基线天线':'技能射程 +1。','预测性计算机':'通常摸牌时多摸一张，再弃一张。','并行制造模块':'制造候选增加一项。','物质回收器':'首次摧毁实体装备时摸两张基础牌，每回合最多 2 张。','遗迹解码器':'在科研环世界换牌时增加一张候选。','战术复现仪':'本舰每回合首次打出实体基础技能时，立即获得 1 张亚稳态副本。其余副本下回合行动时到手，沉没则失效。已稳定的副本不能再次复制。'};
 cards.freeBig='免费强化射击';
 cards.artifact='神器';
 Object.assign(notes,{微型恒星反应炉:'能量上限 +3，普通移动每格额外消耗 1 能量。',永动推进引擎:'每回合前 3 格普通移动免费。',自律生产线:'回合开始获得临时射击。',因果倒置核心:'回合末可免费跃迁至本回合起点。照常结算落点，不能立刻撤离。'});
@@ -636,7 +636,7 @@ function protocolResult(f,r){
  const title=`<h2>${events[r.event]} · 揭晓</h2>`;
  const heal=r.healed?'你的舰船恢复 1 点生命。':'你的舰船生命已满。';
  if(r.event===7)return title+'<p>'+(r.blocked?'学会「'+esc(r.choice)+'」。本局无法再学习「'+esc(r.blocked)+'」。':'拒绝改造。'+heal)+'</p>';
- if(r.event===8)return title+`<p>${name(f,r.actor)}学会「${esc(r.choice)}」。${heal}</p>`;
+ if(r.event===8)return title+`<p>${name(f,r.actor)}学会「${esc(r.choice)}」。${r.healed?heal:r.drawn?'你的舰船已满血，改摸了 1 张基础牌。':'你的舰船已满血，基础牌不足，未摸牌。'}</p>`;
  if(!r.details)return title+`<p>你的选择 · ${esc(r.choice)}</p>`;
  const outcome=r.event===1?'高级牌':'基础牌';
  const rows=r.details.map(([id,choice,n])=>{
@@ -683,7 +683,7 @@ if(['defense','counter'].includes(z.event))return tableProtocol(f,z);
     options.map(o=>button(o.key,esc(o.value))).join('')+'</div>';
  }
  const about=z.event===7?'选学一项科技，另一项本局永久锁定。拒绝则保留两项学习资格。':
-  '为'+who(initiator)+' 舰选择一项科技。你的 '+who(pilot)+' 舰恢复 1 点生命。';
+  '为'+who(initiator)+' 舰选择一项科技。你的 '+who(pilot)+' 舰恢复 1 点生命，满血则改摸 1 张基础牌。';
  return header+`<p>${about} 当前生命 ${pilot.hp}/${pilot.max_hp}。</p>`+
    options.map(o=>button(o.key,`<span><b>${esc(o.value)}</b>${techNotes[o.value]?'<small>'+esc(techNotes[o.value])+'</small>':''}</span>`,'choice')).join('');
 }
@@ -1015,7 +1015,7 @@ function tableProtocol(f,z){
    return '<h2>'+title+' · 同时防御</h2><p>波及 '+affected+'</p><p class="hint">'+rules+
       '各席同时决定，全部锁定后统一结算。</p>'+f.options.map(o=>button(o.key,esc(o.label),'choice')).join('');
  }
- const label=z.skill==='remoteControl'?'遥控':'蒸发能量';
+ const label=cards[z.skill]||'单体技能';
  return '<h2>'+label+' · '+(z.restore?'恢复效果':'拦截')+'</h2><p>'+name(f,z.actor)+' 对 '+name(f,z.target)+
      ' 使用'+label+'。</p><p class="hint">'+(z.restore?'对方已拦截，可用黑客攻击恢复。':'可用一张黑客攻击抵消，对方仍可反制。')+'</p>'+
      f.options.map(o=>button(o.key,o.key==='counter:pass'?'放弃':name(f,f.active)+' · 黑客攻击','choice')).join('');

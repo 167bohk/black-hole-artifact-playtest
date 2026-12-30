@@ -5,7 +5,7 @@
   const race=params.get('race'),seed=params.get('seed');
   const valid=['machine','cloud','hive','planar','devoted'].includes(race)&&/^\d{1,10}$/.test(seed||'');
   const url='./game.html?race='+race+'&seed='+seed;
-  const key='frontier.solo.11.'+race+'.'+seed;
+  const key='frontier.solo.12.'+race+'.'+seed;
   const overlay=document.createElement('div');
   overlay.id='loadingGame';
   overlay.innerHTML='<div><b>黑洞神器</b><p role="status">正在载入星图与舰队…</p><a href="./">返回大厅</a></div>';
@@ -24,7 +24,7 @@
     if(data.error){fail();return}
     if(data.ready){
       overlay.remove();
-      try{localStorage.setItem('frontier.solo.last',url)}catch{}
+      try{localStorage.setItem('frontier.solo.12.last',url)}catch{}
       return;
     }
     if(data.history){

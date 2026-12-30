@@ -194,7 +194,7 @@
     $('create').hidden=$('enter').hidden=true;
     const quick=$('home');
     quick.style.gridTemplateColumns='minmax(0,1fr)';
-    const last=read('frontier.solo.last');
+    const last=read('frontier.solo.12.last');
     if (last && /^\.\/game\.html\?race=(machine|cloud|hive|planar|devoted)&seed=\d+$/.test(last)){
       $('resume').href=last;
       $('resume').textContent='继续上局 ↗';

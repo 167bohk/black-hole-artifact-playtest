@@ -1,0 +1,25 @@
+/* Same ink, dividers and pilot colours as the Beta combat feed. */
+#log {
+  display: block;
+  background: #0d1d2b;
+  color: #c1d7e3;
+  scrollbar-color: #466a7e transparent;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+}
+#log .reportLine {
+  display: grid;
+  grid-template-columns: 2.2em minmax(0, 1fr);
+  column-gap: 6px;
+  margin: 0;
+  padding: 3px 6px 3px 2px;
+  font-size: 13px;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+#log .reportLine + .reportLine { border-top: 1px solid #253b4d; }
+#log .reportMine { color: #eaf5fa; background: #122a40; }
+#log .reportLine small { text-align: right; color: #98b4c7; font-size: inherit; }
+#log .reportLine span { color: inherit; font: inherit; padding: 0; overflow-wrap: anywhere; text-wrap: pretty; }
+#log .reportLine b, #log .reportLine strong { white-space: nowrap; font-weight: 700; }
+#log .reportLine strong { color: #ff999c; }

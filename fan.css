@@ -1,0 +1,309 @@
+/* Adapted from Beta's battle-hand.css and hive-hand.css. Stable slots catch
+   clicks while the larger rotated prints overlap the next slot. */
+.battle-screen .hand-zone {
+  --fan-caption: 23px;
+  --fan-card-height: max(98px, calc(var(--hand-height, 205px) - 53px));
+  display: grid;
+  grid-template-rows: auto auto;
+  align-content: end;
+  justify-items: center;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  isolation: isolate;
+  overflow: visible;
+  pointer-events: none;
+}
+.battle-screen .hand-zone .hand-heading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: max-content;
+  max-width: 100%;
+  margin: 0;
+  padding: 3px 11px;
+  border: 1px solid #5595ba8c;
+  border-radius: 3px;
+  color: #dfeff9;
+  background: #0b1d32f5;
+  font: 600 12px/16px "Microsoft YaHei UI", sans-serif;
+  letter-spacing: .025em;
+  z-index: 2;
+}
+.hand-zone .hand-heading #size { color: #b2ccdc; padding-left: 9px; border-left: 1px solid #527189 }
+.hand-zone .fan-status { color: #ffda92 }
+.hand-zone .fan-status:empty, .hand-zone.fan-aiming #size { display: none }
+.battle-screen .hand-zone .fan-cancel {
+  pointer-events: auto;
+  color: #ffe7b6;
+  background: #593519;
+  border: 1px solid #d79d56;
+  padding: 2px 8px;
+  font-size: 12px;
+  line-height: 1.2;
+}
+.battle-screen .hand-zone #peek {
+  position: absolute;
+  bottom: 100%;
+  margin: 0 0 4px;
+  padding: 5px 12px;
+  max-width: 100%;
+  text-align: center;
+}
+.battle-screen .hand-zone #peek div { display: inline; margin-left: 8px }
+.battle-screen .hand-zone #peek small { margin: 0 }
+.battle-screen .hand-zone #hand {
+  display: flex;
+  align-items: end;
+  justify-content: center;
+  width: 100%;
+  min-width: 0;
+  max-height: none;
+  gap: clamp(10px, 2vw, 40px);
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+}
+.battle-screen #hand .hand-row {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  container-type: inline-size;
+  text-align: center;
+}
+.battle-screen #hand .hand-options {
+  --fan-card-width: calc(var(--fan-card-height) * 1.08);
+  --natural-step: calc(var(--fan-card-width) * .76);
+  --fan-step: clamp(42px, calc((100cqi - var(--fan-card-width) - 24px) / max(1, var(--hand-count) - 1)), var(--natural-step));
+  --fan-tilt: 9deg;
+  --fan-spread: clamp(1, 7 / max(1, var(--hand-count)), 1.65);
+  --fan-depth: calc(var(--fan-card-height) * .25);
+  display: flex;
+  justify-content: safe center;
+  align-items: end;
+  width: 100%;
+  min-width: 0;
+  height: calc(var(--fan-card-height) + var(--fan-caption) + 6px);
+  max-height: none;
+  margin: 0;
+  padding: 0 12px;
+  border: 0;
+  overflow: auto hidden;
+  isolation: isolate;
+  scrollbar-color: #4896ad #0b1d32;
+  scrollbar-width: thin;
+}
+.battle-screen #hand .hand-options:has(.fan-slot:only-child) {
+  --fan-card-width: calc(var(--fan-card-height) * 448 / 615);
+}
+/* In a crowded fan the scrollbar itself must receive pointer events. */
+.battle-screen #hand .hand-options:has(.fan-slot:nth-child(9)),
+.battle-screen #hand.hands .hand-options:has(.fan-slot:nth-child(4)) { pointer-events: auto }
+.battle-screen #hand .fan-slot {
+  --fan-offset: calc(var(--fan-position) * var(--fan-spread));
+  --fan-drop: calc(var(--fan-offset) * var(--fan-offset) * var(--fan-depth));
+  position: relative;
+  flex: 0 0 var(--fan-step);
+  min-width: 0;
+  height: calc(100% - var(--fan-drop));
+  pointer-events: auto;
+}
+.battle-screen #hand .fan-slot:last-child { flex-basis: var(--fan-card-width) }
+.battle-screen #hand button.card {
+  --card-edge: #75d6e5;
+  position: relative;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  outline: 0;
+  filter: none;
+  text-align: center;
+  overflow: visible;
+  user-select: none;
+  touch-action: manipulation;
+}
+.battle-screen #hand .card.premium { --card-edge: #d3a3ff }
+.battle-screen #hand .card.fit { --card-edge: #ffcc77 }
+.battle-screen #hand .card .print-face {
+  position: absolute;
+  top: 5px;
+  left: 0;
+  width: var(--fan-card-width);
+  border-radius: 8% / 6%;
+  outline: 1px solid #47758a;
+  box-shadow: 0 3px 9px #010a17a6;
+  transform-origin: center 34%;
+  transform: rotate(calc(var(--fan-offset) * var(--fan-tilt)));
+  transition: transform 130ms ease-out, box-shadow 130ms ease-out;
+  pointer-events: none;
+}
+.battle-screen #hand .card .print-face:not(.artMissing) .artName { visibility: hidden }
+.battle-screen #hand .card .artMissing .artName {
+  inset: 18% auto auto 12%;
+  width: 3em;
+  color: #d3e7ff;
+  line-height: 1.25;
+  text-align: left;
+  text-wrap: wrap;
+}
+.battle-screen #hand .card .artMissing .artName:has(br) { width: 4em }
+.print-face .fan-cost {
+  position: absolute;
+  left: 9%;
+  top: 5.5%;
+  width: 15%;
+  color: white;
+  text-align: center;
+  font: 800 11cqi/1 Arial, sans-serif;
+  text-shadow: 0 1px 3px #000;
+}
+.print-face.artMissing .fan-cost { top: 7%; left: 5%; color: #9af5ff }
+.print-face .artType.artEphemeral { top: 10%; right: 7%; left: auto }
+.battle-screen #hand .fan-caption {
+  position: absolute;
+  z-index: 2;
+  inset: auto 1px 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  container-type: inline-size;
+  height: var(--fan-caption);
+  padding: 1px 3px 2px;
+  border-top: 2px solid var(--card-edge);
+  background: linear-gradient(#15314b, #091725);
+  border-radius: 3px 3px 0 0;
+  color: #e6f1fa;
+  font: 650 12px/15px "Microsoft YaHei UI", sans-serif;
+  pointer-events: none;
+}
+.fan-caption span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
+.fan-caption kbd { font: 700 11px/1 Arial, sans-serif; color: #92effd }
+.battle-screen #hand .card[aria-disabled=true] { cursor: help }
+.battle-screen #hand .card[aria-disabled=true] .print-face { filter: saturate(.58) brightness(.78) }
+.battle-screen #hand .card[aria-disabled=true] .fan-caption { color: #b4c4d1; border-color: #647788 }
+.battle-screen #hand .card:is(.selected, [data-hand-hover], :focus-visible) .print-face {
+  outline: 2px solid #92f7ff;
+  box-shadow: 0 0 0 4px #19577a, 0 5px 14px #041322bc;
+  transform: translateY(calc(-1px - var(--fan-drop)));
+}
+.battle-screen #hand .card:is(.selected, [data-hand-hover], :focus-visible) .fan-caption {
+  color: #021c29;
+  background: #8eefff;
+  border-color: #8eefff;
+}
+.battle-screen #hand .card:is(.selected, [data-hand-hover], :focus-visible) kbd { color: inherit }
+.battle-screen .hive-hand { --fan-card-height: max(76px, calc(var(--hand-height, 205px) - 80px)) }
+.battle-screen #hand.hands .hand-options {
+  --fan-card-width: min(45cqi, calc(var(--fan-card-height) * 1.08));
+  --fan-depth: calc(var(--fan-card-height) * .17);
+  --fan-tilt: 7deg;
+  --fan-spread: 1;
+  --fan-step: clamp(40px, calc((100cqi - var(--fan-card-width) - 18px) / max(1, var(--hand-count) - 1)), var(--natural-step));
+  padding-inline: 9px;
+}
+.battle-screen #hand .fan-hull {
+  display: inline-block;
+  pointer-events: auto;
+  padding: 3px 10px;
+  margin-top: 3px;
+  color: #ead8ff;
+  background: #292041;
+  border: 1px solid #8661ad;
+  border-radius: 3px;
+  font: 650 12px/16px "Microsoft YaHei UI", sans-serif;
+}
+.battle-screen #hand [data-hive-side=b] .fan-hull { color: #baf7cb; border-color: #5aa88a; background: #0d322e }
+.battle-screen #hand .fan-hull:is(button:hover, button:focus-visible) { outline: 1px solid currentColor }
+.battle-screen #hand .hive-empty {
+  align-self: center;
+  padding: 8px 14px;
+  color: #bdd2e4;
+  background: #0b1d32db;
+  border: 1px dashed #7594a8;
+  border-radius: 4px;
+  font-size: 12px;
+}
+.battle-screen #hand .fan-slot .send {
+  position: absolute;
+  z-index: 3;
+  bottom: calc(var(--fan-caption) + 2px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(96%, 62px);
+  padding: 0;
+  font: 750 18px/20px Arial, sans-serif;
+  color: #b1ffe7;
+  background: #08342ef5;
+  border: 1px solid #54c7a6;
+  border-radius: 4px;
+}
+.battle-screen #hand .send:is(:hover, :focus-visible) { color: #052c30; background: #55efbe }
+@container (width < 67px) {
+  .fan-caption span { font-size: 11px }
+  .fan-caption kbd { display: none }
+}
+.fan-preview {
+  position: fixed;
+  z-index: 500;
+  width: min(258px, 78vw, 42vh);
+  padding: 5px;
+  border: 1px solid #86edfa;
+  border-radius: 10px;
+  box-shadow: 0 8px 30px #000b;
+  background: #071426;
+  pointer-events: none;
+  text-align: center;
+}
+.fan-preview .print-face { width: min(100%, 32vh); margin: auto }
+.fan-preview .artName { font-size: 11cqi; line-height: 1.08 }
+.fan-preview .artLong .artName { font-size: 9cqi }
+.fan-note { padding: 6px 8px; color: #e2f2ff; font: 14px/1.45 "Microsoft YaHei UI", sans-serif }
+.fan-note b, .fan-note strong { display: block; font-size: 13px; color: #8aebff }
+.fan-note strong { color: #ffd597 }
+.fan-note div { margin-block: 4px }
+#map.fan-aim .hit:not(.fan-target) { cursor: default; stroke: none; fill: transparent }
+#map.fan-aim .hit.fan-target { cursor: crosshair; stroke: #ffb45d; stroke-width: 3; fill: #ff864335 }
+#map.fan-aim .hit.fan-target:hover { stroke: #fff1be; fill: #ff9b5b66 }
+.fan-ghost {
+  position: fixed;
+  inset: 0 auto auto 0;
+  z-index: 500;
+  pointer-events: none;
+  color: #ffdc9e;
+  background: #271906;
+  padding: 4px 8px;
+  font-size: 13px;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+}
+.fan-ghost.valid { color: #76ffdd; background: #052c30 }
+@media (max-width: 900px) {
+  .battle-screen .hand-zone { --fan-card-height: 122px; padding-block: 8px; pointer-events: auto }
+  .battle-screen .hand-zone.hive-hand { --fan-card-height: 103px }
+  .battle-screen .hand-zone .hand-heading { flex-wrap: wrap; gap: 3px 7px }
+  .battle-screen .hand-zone #peek { position: static; grid-row: 1 }
+  .battle-screen #hand .fan-slot .send { line-height: 26px }
+  .battle-screen #hand .hand-options { --natural-step: calc(var(--fan-card-width) * .72) }
+  .battle-screen #hand.hands .hand-options { --fan-card-width: min(46cqi, 108px) }
+  .fan-caption kbd { display: none }
+}
+@media (max-height: 480px) {
+  .fan-preview { width: min(85vw, 310px) }
+  .fan-preview .print-face { width: min(100%, 28vh) }
+  .fan-note { padding: 3px; font-size: 12px }
+}
+@media (prefers-reduced-motion: reduce) {
+  .battle-screen #hand .card .print-face { transition: none }
+}

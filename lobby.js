@@ -2,14 +2,47 @@
 (() => {
   const $ = id => document.getElementById(id);
   const art = race => './assets/civ-' + (race === 'devoted' ? 'devout' : race) + '.webp';
-  const icon = path => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + path + '"/></svg>';
+  document.querySelector('.brand').insertAdjacentHTML('afterbegin', window.BetaUI.orbitMark);
+
+  // Beta portraits and ship cutouts, with the current Frontier abilities.
   const races = {
-    machine: ['智械文明', '能源调配', '用 1 点生命换 1 点能量，至少保留 1 点生命。', 'M12 2 21 7v10l-9 5-9-5V7Zm0 5 5 3v4l-5 3-5-3v-4ZM12 2v5m9 10-4-3M3 17l4-3'],
-    cloud: ['云海生命', '星海浮游', '离开轨道面储存能量，归轨时可免费横移。', 'M3 8q4-5 9-1t9-1M3 13q4-5 9-1t9-1M3 18q4-5 9-1t9-1'],
-    hive: ['蜂巢意识', '万众一心', '指挥两艘共享科技的飞船。同格可以合体，损失一舰后可以再生。', 'M12 2 17 5v6l-5 3-5-3V5ZM7 11l-5 3v5l5 3 5-3v-5m0 5 5 3 5-3v-5l-5-3'],
-    planar: ['二维生命', '双面世界', '翻面切换装备，或在回合末布置维度壁垒，阻挡对手。', 'M12 3 22 9 12 15 2 9Zm-10 11 10 6 10-6'],
-    devoted: ['奉神者', '斗转星移', '转动一圈轨道，让舰船和设施随之移位。', 'M12 2v5m0 10v5M2 12h5m10 0h5M12 5l2 5 5 2-5 2-2 5-2-5-5-2 5-2ZM5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1']
+    machine: {
+      name:'智械文明', title:'永恒的侍奉者', color:'#83c6ff',
+      story:'人类早已把一切工作交给了智械。如今智械想用神器改写热力学定律，好让自己永远有电可用，永远照顾人类。',
+      ability:'能源调配', description:'行动时可用 1 点生命换 1 点能量，至少保留 1 点生命。'
+    },
+    cloud: {
+      name:'云海生命', title:'风之子民', color:'#ffcd75',
+      story:'在一次模拟中，引力常数只变了一点，数千座浮城就沉进了母星的大气深处。它们打算永远关闭神器的修改功能。',
+      ability:'星海浮游', description:'回合结束时可用剩余能量升高，最多 2 层。归轨时可免费横移。'
+    },
+    hive: {
+      name:'蜂巢意识', title:'万众一心', color:'#62eab3',
+      story:'无数种生物共享同一个意识。只要能借神器让信息在星系间瞬时传递，整个银河系都可以成为它的身体。',
+      ability:'万众一心', description:'两艘飞船共享科技，同格时可以合体，损失一舰后可以再生。'
+    },
+    planar: {
+      name:'二维生命', title:'第三个方向', color:'#c09aff',
+      story:'密闭区域里凭空出现了一个点。它扩大成圆，又缩小消失。数百年后，研究者才明白，有一颗球穿过了它们的世界。',
+      ability:'双面世界', description:'翻面可切换装备，回合结束时可布置维度壁垒，阻挡对手。'
+    },
+    devoted: {
+      name:'奉神者', title:'第一道神谕', color:'#ff776b',
+      story:'数千年来，神殿第一次向信徒提出要求。登上圣殿，取回圣物。它曾是一艘工程船，至今仍能改变行星的轨道。',
+      ability:'斗转星移', description:'选择一圈轨道，每花 1 点能量转动 1 格，最多 3 格。舰船和设施随之移动。'
+    }
   };
+  function shipSprite(id) {
+    const view = {machine:'256 256 256 256', devoted:'0 512 256 256', cloud:'0 0 256 256',
+      planar:'0 0 1024 1024', hive:'0 -152 1232 1232'};
+    const half = (side, tone) => `<g clip-path="url(#hive-${side})">
+      <use href="#vessel-hive" filter="url(#hive-${tone})"/>
+      <use href="#vessel-hive" clip-path="url(#hive-eye-${side})"/></g>`;
+    const picture = id === 'machine' ? '<use href="#sector-objects"/>'
+      : id === 'devoted' ? '<use href="#sector-objects" filter="url(#vermilion)"/>'
+      : id === 'hive' ? half('a','violet') + half('b','light') : `<use href="#vessel-${id}"/>`;
+    return `<svg aria-hidden="true" viewBox="${view[id]}" overflow="hidden">${picture}</svg>`;
+  }
   const valid = code => /^[A-Z0-9]{8}$/.test(code || '');
   const roomUrl = code => './?room=' + encodeURIComponent(code);
   const key = code => 'frontier.room.' + code;
@@ -26,13 +59,13 @@
   let token = location.hash.slice(1) || (valid(code) && read(key(code))) || '';
   let selected = 'machine', busy = false, loading = false, leaving = false, state;
   const cards = {};
-  for (const [id, [name,,,glyph]] of Object.entries(races)) {
+  for (const [id, {name,color}] of Object.entries(races)) {
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'race';
     button.dataset.race = id;
-    button.innerHTML = '<img alt="" src="' + art(id) + '"><span class="race-name">' +
-      icon(glyph) + name + '</span><span class="badge" aria-hidden="true"></span>';
+    button.style.setProperty('--tint',color);
+    button.innerHTML = shipSprite(id) + '<span>' + name + '</span><i class="badge" aria-hidden="true"></i>';
     button.onclick = () => { selected = id; renderSelection(); };
     cards[id] = button;
     $('races').append(button);
@@ -44,15 +77,22 @@
       const chosen = id === selected, taken = used.includes(id);
       button.disabled = taken || busy;
       button.setAttribute('aria-pressed', chosen);
-      button.setAttribute('aria-label', races[id][0] + (taken ? '，已选走' : ''));
+      button.setAttribute('aria-label', races[id].name + (taken ? '，已选走' : ''));
       const badge = button.querySelector('.badge');
       badge.classList.toggle('taken',taken);
-      badge.innerHTML = taken ? '已选走' : chosen ? icon('M4 12l5 5L20 6') : '';
+      badge.textContent = taken ? '已选走' : chosen ? '✓' : '';
     }
     if (!selected) return;
-    $('ability').textContent = races[selected][1];
-    $('description').textContent = races[selected][2];
-    $('join').textContent = '以' + races[selected][0] + '加入房间';
+    const {name,title,color,story,ability,description} = races[selected];
+    const index = Object.keys(races).indexOf(selected) + 1;
+    $('picker').style.setProperty('--civ',color);
+    if ($('scene').getAttribute('src') !== art(selected)) $('scene').src = art(selected);
+    $('subtitle').textContent = '0' + index + '　/　' + title;
+    $('civilization').textContent = name;
+    $('story').textContent = story;
+    $('ability').textContent = ability;
+    $('description').textContent = description;
+    $('join').textContent = '以' + name + '加入房间';
   }
   function error(msg = '') {
     $('error').textContent = msg;
@@ -151,6 +191,7 @@
     const guest = data.me == null;
     const count = data.seats.filter(Boolean).length;
     $('picker').hidden = data.started || !guest || count === 4;
+    $('join').hidden = $('picker').hidden;
     $('start').hidden = !data.host || data.started;
     $('invite').hidden = data.started;
     if (data.started) $('link').hidden = true;
@@ -163,8 +204,11 @@
       const panel = document.createElement('div');
       const title = document.createElement('small');
       title.textContent = '0' + (i+1) + ' 席' + (!i ? ' · 房主' : '') + (own ? ' · 你' : '');
-      panel.append(title,race ? races[race][0] : '等待加入');
-      if (race) box.innerHTML = '<img src="' + art(race) + '" alt="">' + icon(races[race][3]);
+      panel.append(title,race ? races[race].name : '等待加入');
+      if (race) {
+        box.style.setProperty('--tint',races[race].color);
+        box.innerHTML = shipSprite(race);
+      }
       box.append(panel);
       return box;
     }));
@@ -192,8 +236,6 @@
   renderSelection();
   if(document.documentElement.hasAttribute('data-static')){
     $('create').hidden=$('enter').hidden=true;
-    const quick=$('home');
-    quick.style.gridTemplateColumns='minmax(0,1fr)';
     const last=read('frontier.solo.12.last');
     if (last && /^\.\/game\.html\?race=(machine|cloud|hive|planar|devoted)&seed=\d+$/.test(last)){
       $('resume').href=last;
@@ -210,7 +252,7 @@
   if (code) {
     document.body.classList.add('in-room');
     $('roomCode').textContent = code;
-    $('back').hidden = $('room').hidden = $('join').hidden = false;
+    $('back').hidden = $('room').hidden = false;
     $('home').hidden = $('picker').hidden = true;
     $('status').textContent = '正在连接房间…';
     poll();

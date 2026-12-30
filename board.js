@@ -124,25 +124,44 @@
   vessel=(p,active)=>{
     const color=p.race==='hive'?(p.id===4?'#87ee98':'#d3a3ff'):colors[p.race];
     const border=p.artifact?'#ffd279':color;
-    return `<g class="artShip"><circle r="14.8" fill="#071021" stroke="${border}" stroke-width="${active||p.artifact?2.3:1.6}"/>
-      ${shipIcon(p)}<rect x="-11" y="7" width="22" height="12" rx="3" stroke="#061225" fill="${border}"/>
-      ${text(who(p),16.8,p.race==="hive"?10.3:11.5,"#041122")}${p.artifact?'<g transform="translate(11 -10) scale(.7)">'+symbols.relic+'</g>':""}</g>`;
+    const tag=p.race==='hive'?'<g transform="translate(10 10)"><circle r="6.5" stroke="#131a35" fill="'+border+'"/>'+
+      text(p.id===4?'B':'A',3.2,10,'#061832')+'</g>':'';
+    return `<g class="artShip">
+      ${active?'<circle r="14" fill="'+border+'" fill-opacity=".20"/>':''}
+      ${shipIcon(p)}${tag}${p.artifact?'<g transform="translate(11 -10) scale(.7)">'+symbols.relic+'</g>':""}</g>`;
   };
 
-  // One readable glyph + remaining HP per unit. The original hover and cell
-  // inspector keep full names, abilities, warnings and overlapping occupants.
+  // Full map uses one glyph. The tactical view has room for a name and HP.
+  const names = {
+    自律采集蜂群:'采集蜂群',游离蓄能单元:'蓄能单元',自律深核采掘机:'采掘机',轨道运输舰:'运输舰',失控维修舰:'维修舰',
+    轨道肃清者:'肃清者',行星戍卫机:'戍卫机',星门封锁者:'封锁者',战场回收者:'回收者',自律维修母舰:'维修母舰',自律布雷舰:'布雷舰',
+    恒星采掘阵列:'采掘阵列',战争铸造母舰:'铸造母舰',因果校正装置:'因果校正',永航号战略运输舰:'永航号',铸造无人机:'无人机',追踪机:'追踪机'
+  };
   const glyph={
     自律采集蜂群:'蜂',游离蓄能单元:'能',自律深核采掘机:'矿',轨道运输舰:'运',失控维修舰:'修',
     轨道肃清者:'扫',行星戍卫机:'卫',星门封锁者:'锁',战场回收者:'收',自律维修母舰:'医',自律布雷舰:'雷',
     恒星采掘阵列:'星',战争铸造母舰:'铸',因果校正装置:'因',永航号战略运输舰:'航',铸造无人机:'机',追踪机:'追'
   };
   const draw=chart;
+  // The same event token as web_client/src/main.ts. Keep path coordinates
+  // inside the existing SVG group so dragging and click targets do not move.
+  map.querySelector('defs').insertAdjacentHTML('beforeend',`<g id="beta-question" transform="translate(-10 -10)" shape-rendering="crispEdges">
+    <path fill="#2a1745" d="M6 1h8v2h3v3h2v8h-2v3h-3v2H6v-2H3v-3H1V6h2V3h3Z"/>
+    <path fill="#ffdb6d" d="M7 3h6v1h2v6h-2v1h-2v2H8v-3h2V9h2V6H8v2H5V5h2ZM8 14h3v3H8Z"/>
+  </g>`);
   chart=f=>{
     draw(f);
     const objects=$('objects');
+    for(const mark of objects.querySelectorAll('text[fill="#a7c4df"]')){
+      if(mark.textContent==='?') mark.outerHTML='<use href="#beta-question" class="question-marker"/>';
+    }
     const center=objects.querySelector('circle[fill="url(#halo)"]');
     if(center) center.parentNode.innerHTML=`<circle r="31" fill="url(#halo)"/>${tile(2,43)}`;
     const all=f.mobs.filter(m=>m[2]!=='boss');
+    f.mobs.forEach(([pos],i)=>{
+      if (f.mob_info[i]) descriptions[pos].push(f.mob_info[i]);
+      if (f.plans[i]) descriptions[pos].push(f.plans[i]);
+    });
     const cells=Array.from(objects.querySelectorAll('path[d="M0-14 13 0 0 14 -13 0Z"]'));
     if(cells.length!==all.length) return;
     const counts=new Map(),drawn=new Set();
@@ -157,8 +176,12 @@
       const label=count>1?count+'只':(glyph[name]||name.slice(0,1))+hp;
       const [x,y]=xy(pos), above=occupied.has(key);
       node.setAttribute('transform',`translate(${x} ${y-(above?13:0)}) scale(${above?.75:tier==="small"?.9:1})`);
-      node.innerHTML=`<rect x="-14" y="-9" width="28" height="18" rx="5" stroke="${outline}" stroke-width="${tier==="large"?2:1.2}" fill="${tier==="large"?"#733524":"#351d22"}"/>
-      <text class="artMob" fill="#fff3d8" y="4.5" text-anchor="middle">${esc(label)}</text>`;
+      const detailed=!above && count===1;
+      node.innerHTML=`<rect x="-14" y="-10.5" width="28" height="21" rx="4" stroke="${outline}" stroke-width="${tier==="large"?1.6:1}" fill="${tier==="large"?"#733524":"#351d22"}"/>
+      <text class="artMob${detailed?' compact-mob':''}" fill="#fff3d8" y="4.5" text-anchor="middle">${esc(label)}</text>`;
+      if(detailed) node.insertAdjacentHTML('beforeend',`<g class="mob-label" text-anchor="middle">
+        <text y="-1.4" fill="#fff4e0">${esc(names[name]||name.slice(0,4))}</text>
+        <text y="6.7" fill="#ffcb88">生命 ${hp}</text></g>`);
       if(above) objects.append(node);
     });
   };
@@ -198,9 +221,12 @@
     return node;
   }
 
+  window.legacyFace=face;
+  window.legacyLabel=labelFor;
   const handBase=renderHand;
   renderHand=(f,p)=>{
     handBase(f,p);
+    if (window.fanTurn) return;
     const hand=$('hand');
     const chips=hand.querySelectorAll('.tech');
     if(chips.length!==p.hand.length)return;

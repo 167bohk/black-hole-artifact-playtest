@@ -266,7 +266,7 @@ aside{padding:16px}.heading{margin:0 0 9px}
  #station{font-size:11px}
 }
 </style>
-<link rel="stylesheet" href="./board.css"><style>
+<link rel="stylesheet" href="./beta-ui.css"><link rel="stylesheet" href="./board.css"><link rel="stylesheet" href="./starview.css"><link rel="stylesheet" href="./report.css"><link rel="stylesheet" href="./fan.css"><link rel="stylesheet" href="./bridge.css"><style>
 #loadingGame{position:fixed;inset:0;z-index:99999;display:grid;place-items:center;text-align:center;background:linear-gradient(#0514265e,#030a19ef),url('./assets/accretion-field.webp') center/cover}
 #loadingGame b{font-size:34px;letter-spacing:.14em}#loadingGame p{color:#d4eafa;margin:18px 0 32px}
 #loadingGame a{color:#ffc782}#loadingGame a:hover{color:white}
@@ -946,7 +946,7 @@ function render(){
  }else $('offers').close();
  showProtocol(f);
  window.renderBids?.(f,options);
- explainDanger(f,p);tableStatus(f);watch8(f);
+ explainDanger(f,p);tableStatus(f);watch8(f);window.renderBattle?.(f,p);
 }
 $('map').addEventListener('pointerover',e=>{
  if(!aiming)return;
@@ -1273,7 +1273,7 @@ function watch8(f){
 }
 $('guardOpt').onchange=()=>act($('guardOpt').checked?'guard:on':'guard:off');
 
-act('view');
+
 </script>
 <script>
 const dangerNotes=new Map();
@@ -1607,4 +1607,4 @@ window.machinePanel=(f,p,has)=>{
  panel.hidden=false;
 };
 </script>
-<script src="./board.js"></script></body></html>
+<script src="./beta-ui.js"></script><script src="./board.js"></script><script src="./starview.js"></script><script src="./report.js"></script><script src="./fan.js"></script><script src="./bridge.js"></script><script>act('view');</script></body></html>

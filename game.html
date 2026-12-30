@@ -290,7 +290,7 @@ aside{padding:16px}.heading{margin:0 0 9px}
 <div class="row"><div><div id="round"></div><div id="phase"></div></div><div><div id="core"></div><div id="boss"></div></div></div>
 <svg id="map" viewBox="-429 -380 858 760" role="img" aria-label="半径十二格的六边形星图，舰队和战场标记随行动变化"></svg>
 <div id="tip"></div>
-<div class="legend">
+<div class="legend" id="mapLegend">
 <span><b style="color:#66d7b1">✚</b>空间站</span><span><b style="color:#75caff">◎</b>中继器</span>
 <span><b style="color:#fd8476">●</b>工业环世界</span><span><b style="color:#cf9ffb">●</b>科研环世界</span>
 <span><b style="color:#a0bfd4">?</b>事件</span><span><b style="color:#f6aa70">◇</b>野怪</span>
@@ -779,11 +779,16 @@ function target(o){
     (o.key.startsWith('joinshot:')?'重组 · 强化射击':o.key.startsWith('big:')?'强化射击':o.control?'火控':'射击')+' · '+text;
  return button(o.key,`<b>${esc(caption)}</b><em>${o.hp?o.hp+' 生命　':''}${o.cost} 能量</em>`,'choice');
 }
+function renderFailure(error){
+ console.error('对局界面更新失败',error);
+ message('已收到对局数据，但界面更新失败。请刷新页面，暂勿重复操作。',true);
+}
 async function act(action){
  if(busy)return;
  tick(true);
  $('recordPlay').disabled=true;
  busy=true;
+ let received=false;
  try{
    const res=await soloTurn({method:'POST',headers:{'Content-Type':'application/json','X-Game':token},
       body:JSON.stringify({action,revision:state?.revision})});
@@ -796,6 +801,7 @@ async function act(action){
    }
    const data=await res.json();
    if(!res.ok&&!data.state)throw Error(data.error||'行动失败。');
+   received=true;
    if(res.ok){
      recordAction(action);
      // Include zero-action rounds while the fleet waits for respawn.
@@ -807,7 +813,10 @@ async function act(action){
    else if(action==='guard:on'||action==='guard:off')message(state.guard?'下次起自选防御。':'后续自动抵挡单发射击与野怪。');
    else if(action.startsWith('watch:'))message('旁观提示设置已更新，从下一次新反制起生效。');
    else tableMessage(state);return res.ok && !data.error;
- }catch(e){message(e instanceof TypeError?'连接中断，请刷新页面重试或返回大厅。':e.message,true)}
+ }catch(e){
+   if(received)renderFailure(e);
+   else message(e instanceof TypeError?'连接中断，请刷新页面重试或返回大厅。':e.message,true);
+ }
  finally{busy=false;$('recordPlay').disabled=!state;tick()}
 }
 function logText(f,l){
@@ -1073,12 +1082,14 @@ async function poll(){
  if(checking||busy||!state||state.done)return;
  checking=true;
  const before=state;
+ let received=false;
  try{
    const res=await soloTurn({method:'POST',headers:{'Content-Type':'application/json','X-Game':token},
      body:JSON.stringify({action:'view',revision:before.revision}),signal:AbortSignal.timeout(6000)});
    if(!res.ok)throw Error('offline');
    const f=(await res.json()).state;
    if(busy||state!==before||f.revision<state.revision)return;
+   received=true;
    window.refreshPings?.(f);if(f.revision===before.revision&&f.locked===before.locked&&f.watch===before.watch&&f.guard===before.guard){
      if(failures>=2)tableMessage(f);
      failures=0;return;
@@ -1088,7 +1099,8 @@ async function poll(){
    if(f.options.length||f.done){$('report').close();$('cellMenu').close()}
    state=f;aiming=false;render();tableMessage(f);tick();
  }catch(e){
-   if(++failures>=2)message('连接暂时中断，正在重试。',true);
+   if(received)renderFailure(e);
+   else if(++failures>=2)message('连接暂时中断，正在重试。',true);
  }finally{checking=false}
 }
 
@@ -1524,7 +1536,9 @@ window.renderHive=function(f,p,has){
    if(paths.length)$('objects').insertAdjacentHTML('beforebegin','<g id="r4Routes" aria-hidden="true">'+paths.join('')+'</g>');
    if(pins.length){
      $('objects').insertAdjacentHTML('beforeend','<g id="r4Pins" aria-hidden="true">'+pins.join('')+'</g>');
-     $('stage').querySelector('.legend').insertAdjacentHTML('beforeend','<span id="r4Legend"><i></i>补给舱</span>');
+     // Beta docks the legend outside #stage. The route and the rest of the
+     // turn must still render if a layout omits the legend altogether.
+     $('mapLegend')?.insertAdjacentHTML('beforeend','<span id="r4Legend"><i></i>补给舱</span>');
    }
  };
 })();

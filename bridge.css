@@ -12,6 +12,16 @@ main.battlefield {margin:0;max-width:none;width:100%;height:100%;overflow:clip}
 .battle-screen .topbar .wordmark h1 {white-space:nowrap}
 .manual button,.map-symbols summary {padding:4px 8px;border:1px solid #466980;border-radius:3px;font:600 12px/1.35 "Microsoft YaHei UI",sans-serif;background:#0f2235;color:#c7deeb}
 .manual {width:min(520px,94vw);line-height:1.7}
+.battle-menu .room-form{padding:22px;background:#10233a;color:#e6f4ff;box-shadow:none;border:none}
+.battle-menu .room-form .room-form-heading h2{flex-basis:auto}
+.battle-menu .room-id,.battle-menu li {display:flex;align-items:center;gap:10px;padding:10px 0;font-size:14px}
+.battle-menu .room-id button,.battle-menu li span {margin-left:auto;font-size:12px}
+.battle-menu .room-id b {font:700 16px monospace;letter-spacing:1px}
+.battle-menu ul {list-style:none;padding:0;margin:0 0 18px}
+.battle-menu li {border-top:1px solid #31516e;color:#bed6eb}
+.battle-menu li b {color:var(--seat)}
+.battle-menu .controls button {flex:1;padding:9px}
+.battle-menu [data-close-room]{background:#69e1f9;color:#06192a}
 .manual h3 {font-size:15px;margin:16px 0 4px;color:#75e4f6}
 .manual p,.manual #objectives,.manual #notice {padding:0;margin:5px 0;color:#d3e5ef;font-size:14px}
 .manual #guardOptions {display:flex;gap:20px;margin:8px 0 12px}

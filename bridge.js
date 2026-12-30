@@ -46,7 +46,18 @@
   mission.append($('warnings'));
   const key=place(nav,'details','map-symbols','<summary>图例</summary>');
   scene.append($('artZoom'));
-  key.append(scene.querySelector('.legend'));
+  const symbols=scene.querySelector('.legend');
+  // Already running WEB-15 hosts keep the original inline renderer in memory.
+  // It needs this exact node inside the stage for the duration of its draw.
+  if (!symbols.id && window.renderReturn) {
+    const draw=window.renderReturn;
+    window.renderReturn=(...args)=>{
+      scene.append(symbols);
+      try { return draw(...args); }
+      finally { key.append(symbols); }
+    };
+  }
+  key.append(symbols);
   key.querySelector('.legend span:nth-child(5) b').innerHTML =
     '<svg width="18" height="18" viewBox="-10 -10 20 20"><use href="#beta-question"/></svg>';
   key.querySelector('.legend span:nth-child(6)').lastChild.textContent = '野怪血量';
@@ -92,8 +103,31 @@
   controls.append($('restart'),$('save'));
   const invite=controls.querySelector('[data-copy-room]');
   invite.hidden=!frontierRoom;
-  invite.onclick=()=>copy(invite,new URL('./?room='+encodeURIComponent(frontierRoom),location.href).href,'已复制链接');
-  controls.querySelector('[data-lobby]').onclick=()=>location.href=frontierRoom?'./?room='+encodeURIComponent(frontierRoom):'./';
+  const copyInvite=button=>copy(button,new URL('./?room='+encodeURIComponent(frontierRoom),location.href).href,'已复制链接');
+  invite.onclick=()=>copyInvite(invite);
+  // The lobby treats a valid seat on ?room=... as a request to rejoin.
+  // Stay in this document until the player explicitly leaves the table.
+  controls.querySelector('[data-lobby]').onclick=()=>{
+    const f=state;
+    const rows=f?.players?.filter(q=>q.id!==4).map(q=>{
+      const i=q.seat, mine=i===f.me;
+      const roles=[mine?'你':'',i===(f.hostSeat??0)&&frontierRoom?'房主':'',f.humans.includes(i)?'真人':'电脑'];
+      return '<li style="--seat:'+colors[q.race]+'"><b>'+pad(i+1)+'　'+esc(races[q.race])+'</b><span>'+
+        roles.filter(Boolean).join(' · ')+'</span></li>';
+    }).join('')||'';
+    const menu=details('room-lobby battle-menu','<section class="room-form">'+
+      '<header class="room-form-heading"><h2 id="room-menu-title">房间菜单</h2><button data-close data-close-room>继续对局</button></header>'+
+      '<div class="room-id">'+(frontierRoom?'房间码　<b data-room-code>'+esc(frontierRoom)+'</b>':'单人试玩')+
+      (frontierRoom?'<button data-invite>复制邀请链接</button>':'')+'</div>'+
+      (rows?'<ul>'+rows+'</ul>':'')+
+      '<div class="controls"><button data-reload>重新连接</button><button data-home>返回大厅</button></div>'+
+      '</section>');
+    menu.setAttribute('aria-labelledby','room-menu-title');
+    const send=menu.querySelector('[data-invite]');
+    if(send)send.onclick=()=>copyInvite(send);
+    menu.querySelector('[data-reload]').onclick=()=>location.reload();
+    menu.querySelector('[data-home]').onclick=()=>location.assign('./');
+  };
   header.querySelector('.brand').onclick=()=>location.href='./';
   original.remove();
   left.remove();

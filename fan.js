@@ -128,6 +128,15 @@
   }
 
   function face(info) {
+    const id=({free:'shoot',freeBig:'enhancedShoot'})[info.key]||info.key;
+    if(Object.hasOwn(tips,id)&&id!=='jump'&&id!=='clone'){
+      const template=document.createElement('template');
+      template.innerHTML=BetaUI.printCard(id,info.cost,info.name,info.text);
+      const print=template.content.firstElementChild;
+      print.removeAttribute('title');
+      if(info.raw.startsWith('~'))print.querySelector('.face-head small').textContent='亚稳态';
+      return print;
+    }
     const node = window.legacyFace(info.raw);
     node.classList.add('print-face');
     node.append(make('b', 'fan-cost', info.cost));

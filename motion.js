@@ -30,7 +30,8 @@
       const owner = 'p' + (pilot.seat + 1);
       players[id] = {id, ownerId:id !== owner ? owner : undefined, civ:civOf(pilot),
         name:pad(pilot.seat+1)+' '+races[pilot.race]+(pilot.id===4?' B':''),
-        position:String(pilot.pos), altitude:pilot.altitude || 0, eliminated:!pilot.hp, hand:[]};
+        position:String(pilot.pos), altitude:pilot.altitude || 0, flipped:pilot.planarSide==='B',
+        eliminated:!pilot.hp, hand:[]};
     }
     return {seat:'p'+(f.me+1), shipId:idOf(p), revision:f.revision, handCounts:{},
       state:{players, log:[]}, settings:{botStepMs:1550}, roomMusic:{serverNow:Date.now()}};
@@ -296,6 +297,13 @@
       const start = ship(f,a), end = ship(f,b);
       if (start.hp && end.hp) emit('tetherBreak',start.pos,end.pos);
     }
+    const sounds = [];
+    if (logs.some(line=>line[2]==='沉没')) sounds.push('death');
+    if (f.done && !prev.done) sounds.push('victory');
+    if (logs.some(line=>line[2]==='斗转星移') ||
+        f.players.some(q=>q.planarSide && q.planarSide!==ship(prev,q.id).planarSide)) sounds.push('skill');
+    if (Object.entries(f.deals||{}).some(([i,n])=>n.some((v,j)=>v>(prev.deals?.[i]?.[j]||0)))) sounds.push('draw');
+    ui.soundAction(ui.soundsForFrame({cues,sounds}));
     ui.playEffects(cues);
   }
   let last;
@@ -317,6 +325,8 @@
     }
     const plays = (f.plays || []).filter(([seq])=>seq>(prev.plays?.at(-1)?.[0] || 0));
     const logs = newLines(prev.logs,f.logs);
+    ui.syncAttention(f.prompt && f.options.length ? {key:'response'+f.revision,sound:'responseNeeded'} :
+      f.actor===f.me && prev.actor!==f.me ? {key:'turn'+f.round,sound:'yourTurn'} : undefined);
     orbit(f,prev,logs.findLast(line=>line[2]==='斗转星移'));
     showPlay(f,p,plays,prev);
     battle(f,prev,plays,logs);

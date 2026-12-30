@@ -1,51 +1,15 @@
 'use strict';
 (() => {
-  const $ = id => document.getElementById(id);
-  const art = race => './assets/civ-' + (race === 'devoted' ? 'devout' : race) + '.webp';
-  document.querySelector('.brand').insertAdjacentHTML('afterbegin', window.BetaUI.orbitMark);
-
-  // Beta portraits and ship cutouts, with the current Frontier abilities.
-  const races = {
-    machine: {
-      name:'智械文明', title:'永恒的侍奉者', color:'#83c6ff',
-      story:'人类早已把一切工作交给了智械。如今智械想用神器改写热力学定律，好让自己永远有电可用，永远照顾人类。',
-      ability:'能源调配', description:'行动时可用 1 点生命换 1 点能量，至少保留 1 点生命。'
-    },
-    cloud: {
-      name:'云海生命', title:'风之子民', color:'#ffcd75',
-      story:'在一次模拟中，引力常数只变了一点，数千座浮城就沉进了母星的大气深处。它们打算永远关闭神器的修改功能。',
-      ability:'星海浮游', description:'回合结束时可用剩余能量升高，最多 2 层。归轨时可免费横移。'
-    },
-    hive: {
-      name:'蜂巢意识', title:'万众一心', color:'#62eab3',
-      story:'无数种生物共享同一个意识。只要能借神器让信息在星系间瞬时传递，整个银河系都可以成为它的身体。',
-      ability:'万众一心', description:'两艘飞船共享科技，同格时可以合体，损失一舰后可以再生。'
-    },
-    planar: {
-      name:'二维生命', title:'第三个方向', color:'#c09aff',
-      story:'密闭区域里凭空出现了一个点。它扩大成圆，又缩小消失。数百年后，研究者才明白，有一颗球穿过了它们的世界。',
-      ability:'双面世界', description:'翻面可切换装备，回合结束时可布置维度壁垒，阻挡对手。'
-    },
-    devoted: {
-      name:'奉神者', title:'第一道神谕', color:'#ff776b',
-      story:'数千年来，神殿第一次向信徒提出要求。登上圣殿，取回圣物。它曾是一艘工程船，至今仍能改变行星的轨道。',
-      ability:'斗转星移', description:'选择一圈轨道，每花 1 点能量转动 1 格，最多 3 格。舰船和设施随之移动。'
-    }
-  };
-  function shipSprite(id) {
-    const view = {machine:'256 256 256 256', devoted:'0 512 256 256', cloud:'0 0 256 256',
-      planar:'0 0 1024 1024', hive:'0 -152 1232 1232'};
-    const half = (side, tone) => `<g clip-path="url(#hive-${side})">
-      <use href="#vessel-hive" filter="url(#hive-${tone})"/>
-      <use href="#vessel-hive" clip-path="url(#hive-eye-${side})"/></g>`;
-    const picture = id === 'machine' ? '<use href="#sector-objects"/>'
-      : id === 'devoted' ? '<use href="#sector-objects" filter="url(#vermilion)"/>'
-      : id === 'hive' ? half('a','violet') + half('b','light') : `<use href="#vessel-${id}"/>`;
-    return `<svg aria-hidden="true" viewBox="${view[id]}" overflow="hidden">${picture}</svg>`;
-  }
-  const valid = code => /^[A-Z0-9]{8}$/.test(code || '');
-  const roomUrl = code => './?room=' + encodeURIComponent(code);
+  const {syncRoomLobby, t, setLanguage, isEnglish, orbitMark, civilizationIds, civName, profiles, shipSprite} = BetaLobby;
+  const $ = selector => document.querySelector(selector);
+  const params = new URLSearchParams(location.search);
+  const standalone = document.documentElement.hasAttribute('data-static');
+  const valid = id => /^[A-Z0-9]{8}$/.test(id || '');
   const key = code => 'frontier.room.' + code;
+  const roomUrl = code => './?room=' + encodeURIComponent(code);
+  const race = pick => pick === 'devout' ? 'devoted' : pick;
+  const civ = race => race === 'devoted' ? 'devout' : race;
+  const pilot = index => 'p' + (index+1);
   function read(k) {
     try { return localStorage.getItem(k); } catch { return null; }
   }
@@ -53,56 +17,18 @@
     try {
       localStorage.setItem(key(code), token);
       localStorage.setItem('frontier.lastRoom', code);
-    } catch { /* The current tab can still reconnect with its fragment. */ }
+    } catch { /* Restricted storage can still use a fragment in this tab. */ }
   }
-  let code = (new URLSearchParams(location.search).get('room') || '').trim().toUpperCase();
-  let token = location.hash.slice(1) || (valid(code) && read(key(code))) || '';
-  let selected = 'machine', busy = false, loading = false, leaving = false, state;
-  const cards = {};
-  for (const [id, {name,color}] of Object.entries(races)) {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'race';
-    button.dataset.race = id;
-    button.style.setProperty('--tint',color);
-    button.innerHTML = shipSprite(id) + '<span>' + name + '</span><i class="badge" aria-hidden="true"></i>';
-    button.onclick = () => { selected = id; renderSelection(); };
-    cards[id] = button;
-    $('races').append(button);
-  }
-  function renderSelection() {
-    const used = state?.seats || [];
-    if (used.includes(selected)) selected = Object.keys(races).find(r => !used.includes(r));
-    for (const [id, button] of Object.entries(cards)) {
-      const chosen = id === selected, taken = used.includes(id);
-      button.disabled = taken || busy;
-      button.setAttribute('aria-pressed', chosen);
-      button.setAttribute('aria-label', races[id].name + (taken ? '，已选走' : ''));
-      const badge = button.querySelector('.badge');
-      badge.classList.toggle('taken',taken);
-      badge.textContent = taken ? '已选走' : chosen ? '✓' : '';
-    }
-    if (!selected) return;
-    const {name,title,color,story,ability,description} = races[selected];
-    const index = Object.keys(races).indexOf(selected) + 1;
-    $('picker').style.setProperty('--civ',color);
-    if ($('scene').getAttribute('src') !== art(selected)) $('scene').src = art(selected);
-    $('subtitle').textContent = '0' + index + '　/　' + title;
-    $('civilization').textContent = name;
-    $('story').textContent = story;
-    $('ability').textContent = ability;
-    $('description').textContent = description;
-    $('join').textContent = '以' + name + '加入房间';
-  }
-  function error(msg = '') {
-    $('error').textContent = msg;
-    $('error').hidden = !msg;
-  }
-  function lock(wait) {
-    busy = wait;
-    for (const id of ['solo','create','submit','join','start','code']) $(id).disabled = wait;
-    renderSelection();
-  }
+  const requested = (params.get('room') || '').trim().toUpperCase();
+  const code = !standalone && valid(requested) ? requested : '';
+  let token = code && (read(key(code)) || location.hash.slice(1));
+  const last = read('frontier.lastRoom');
+  const solo = read('frontier.solo.12.last');
+  const canResumeSolo = /^\.\/game\.html\?race=(machine|cloud|hive|planar|devoted)&seed=\d{1,10}$/.test(solo || '');
+  let leaving = false, polling = false, waiting, previousDialog, failed = false;
+  let version = 0;
+  $('.brand').insertAdjacentHTML('afterbegin', orbitMark);
+
   async function request(action, body, auth) {
     const headers = {'Content-Type':'application/json'};
     if (auth) headers['X-Game'] = auth;
@@ -112,159 +38,298 @@
       const resp = await fetch('./api/room', {method:'POST',headers,cache:'no-store',
         body:JSON.stringify({action,...body}),signal:abort.signal});
       const data = await resp.json();
-      if (data.error || !resp.ok) throw new Error(data.error || '房间暂时不可用。');
+      if (data.error || !resp.ok) throw new Error(data.error || t('房间暂时不可用。','Room unavailable.'));
       return data;
     } catch (e) {
       if (e.name === 'AbortError' || e instanceof TypeError || e instanceof SyntaxError)
-        throw new Error('连接中断，请检查网络后重试。');
+        throw new Error(t('连接中断，请检查网络后重试。','Connection lost. Check your network and try again.'));
       throw e;
     } finally { clearTimeout(timer); }
   }
+
+  function roster(data) {
+    const seats = data.seats.map(civ);
+    const free = civilizationIds.filter(c => !seats.includes(c));
+    return {
+      code:data.code, seat:pilot(data.me), hostSeat:pilot(data.hostSeat ?? 0),
+      occupied:seats.flatMap((c,i) => c ? [pilot(i)] : []),
+      civilizations:Object.fromEntries(seats.map((c,i) => [pilot(i),c || free.shift()]))
+    };
+  }
+  function navigate(url) {
+    leaving = true;
+    location.assign(url);
+  }
   function enterRoom(id, credential) {
     if (credential) remember(id, credential);
+    const dest = roomUrl(id) + (credential && read(key(id))!==credential ? '#' + credential : '');
+    if (code !== id) return navigate(dest);
+    // The original invite page may be identical except for the credential.
     leaving = true;
-    const destination = roomUrl(id) + (credential && read(key(id))!==credential ? '#' + credential : '');
-    if (code === id) {
-      // Invited guests remain on the same path. Changing a fragment alone
-      // would keep the old unauthenticated polling state in this document.
-      history.replaceState(null, '', destination);
-      location.reload();
-    } else location.assign(destination);
+    history.replaceState(null,'',dest);
+    location.reload();
   }
-  async function play(action, id) {
-    if (busy || leaving) return;
-    lock(true);
-    error();
-    try {
-      if (document.documentElement.hasAttribute('data-static')) {
-        if(location.protocol==='file:') throw Error('请启动文件夹中的网页服务后再打开游戏。');
-        const seed=crypto.getRandomValues(new Uint32Array(1))[0];
-        const url='./game.html?race='+selected+'&seed='+seed;
-        location.assign(url);
+  function show(data) {
+    if (data.me != null && token) {
+      remember(code,token);
+      if (location.hash && read(key(code))===token) history.replaceState(null,'',roomUrl(code));
+      if (data.started) {
+        leaving = true;
+        location.replace('./game?room=' + code + (read(key(code))===token ? '' : '#' + token));
         return;
       }
-      if (action === 'start') {
-        show(await request('start',{code},token));
-      } else {
-        const stored = id && read(key(id));
-        if (stored && !code) return enterRoom(id,stored);
-        if (id && !code) {
-          const info = await request('status',{code:id});
-          if (info.started || info.seats.includes(selected)) return enterRoom(id,null);
-        }
-        const data = await request(action,id ? {code:id,race:selected} : {race:selected});
-        if (!valid(data.code) || !data.token) throw new Error('未能取得席位，请重新进入。');
-        enterRoom(data.code,data.token);
+      room.view = roster(data);
+      room.resumable = undefined;
+    } else {
+      room.view = undefined;
+      if (token) {
+        // Stale credentials must not permanently lock the picker in resume mode.
+        try { localStorage.removeItem(key(code)); } catch { /* unavailable */ }
+        room.resumable = undefined;
+        token = '';
+        history.replaceState(null,'',roomUrl(code));
       }
-    } catch (e) { error(e.message); }
-    finally { if (!leaving) lock(false); }
-  }
-  $('solo').onclick = () => play('solo');
-  $('create').onclick = () => play('create');
-  $('join').onclick = () => play('join',code);
-  $('start').onclick = () => play('start');
-  $('enter').onsubmit = e => {
-    e.preventDefault();
-    const id = $('code').value.trim().toUpperCase();
-    if (valid(id)) play('join',id);
-  };
-  $('invite').onclick = async () => {
-    const url = new URL(roomUrl(code),location.href).href;
-    try {
-      await navigator.clipboard.writeText(url);
-      $('invite').textContent = '已复制链接';
-      setTimeout(() => { $('invite').textContent = '复制邀请链接'; },1800);
-    } catch {
-      $('link').value = url;
-      $('link').hidden = false;
-      $('link').select();
+      if (data.started) room.notice = t('对局已开始，无法加入。','Match already started.');
     }
+    waiting = data;
+    render();
+  }
+  async function run(fn) {
+    if (room.busy || leaving) return;
+    version++;
+    room.busy = true;
+    room.notice = '';
+    render();
+    try { await fn(); }
+    catch (e) { room.notice = e.message; }
+    finally {
+      room.busy = false;
+      if (!leaving) render();
+    }
+  }
+  function play(action, seat, choice, id) {
+    if (action === 'join') {
+      const saved = read(key(id));
+      if (saved) return enterRoom(id,saved);
+    }
+    const input = $('#seed');
+    if (action !== 'join' && !input.reportValidity()) return;
+    const seed = input.disabled || input.value === '' ? undefined : input.valueAsNumber;
+    return run(async () => {
+      if (standalone) {
+        if (location.protocol === 'file:') throw Error(t('请启动网页服务后再打开游戏。','Open this page through a web server.'));
+        const value = seed ?? crypto.getRandomValues(new Uint32Array(1))[0];
+        return navigate('./game.html?race='+race(choice)+'&seed='+value);
+      }
+      const data = await request(action, {code:id,seat:Number(seat.slice(1))-1,race:race(choice),
+        seed:action === 'join' ? undefined : seed});
+      if (!valid(data.code) || !data.token) throw Error(t('未能取得席位。','Could not take this seat.'));
+      enterRoom(data.code,data.token);
+    });
+  }
+
+  // OnlineRoom-shaped adapter. The only authoritative roster is the server's
+  // four-slot projection. Draft picks and translated labels remain local.
+  const room = {
+    lobby:true, busy:false, lobbyCode:code, view:undefined,
+    notice:!standalone && requested && !code ? t('请输入 8 位房间码。','Enter an 8-character room code.') : '',
+    resumable:!standalone && valid(last) && read(key(last)) ? last : undefined,
+    async seats(id) {
+      const info = code === id && waiting ? waiting : await request('status',{code:id});
+      if (id === code && $('#submit')) $('#submit').id = 'join';
+      return roster(info);
+    },
+    savedSeatFor(id) {
+      if (room.view && id === code) return room.view.seat;
+      return valid(id) && read(key(id)) ? 'p1' : undefined;
+    },
+    join(seat,id,choice) { return play(id ? 'join' : 'create',seat,choice,id); },
+    resume() {
+      if (standalone && canResumeSolo) return navigate(solo);
+      if (room.resumable) enterRoom(room.resumable,read(key(room.resumable)));
+    },
+    chooseCivilization(choice) {
+      return run(async () => show(await request('choose',{code,race:race(choice)},token)));
+    },
+    // The waiting room itself stays open after a successful change.
+    closeLobby() {}
   };
-  function show(data) {
-    if (data.started && data.me != null && token) {
-      leaving = true;
-      remember(code,token);
-      location.replace('./game?room=' + encodeURIComponent(code) + (read(key(code))===token ? '' : '#' + token));
+
+  function injectControls(dialog) {
+    const form = $('[data-seating-form]');
+    const field = form.elements.code;
+    field.id = 'code';
+    $('[data-create]').id = 'create';
+    $('[data-resume]').id = 'resume';
+    form.querySelector('[type=submit]').id = 'submit';
+    if (room.view) {
+      form.hidden = true;
+      $('[data-close-room]').onclick = () => navigate('./');
+      form.insertAdjacentHTML('beforebegin',`
+        <p><b data-room-code id="roomCode"></b></p>
+        <div id="seats"></div><p id="status" role="status"></p>
+        <div class="controls">
+          <button id="invite" data-copy-room></button>
+          <button id="start" data-fill-bots></button>
+        </div><input readonly id="link" hidden>`);
+      $('#roomCode').textContent = code;
+      $('#start').onclick = () => run(async () => show(await request('start',{code},token)));
+      $('#invite').onclick = async () => {
+        const url = new URL(roomUrl(code),location.href).href;
+        try {
+          await navigator.clipboard.writeText(url);
+          $('#invite').textContent = t('已复制链接','Invite link copied');
+          setTimeout(() => { $('#invite').textContent = t('复制邀请链接','Copy Invite'); },1800);
+        } catch {
+          $('#link').value = url;
+          $('#link').hidden = false;
+          $('#link').select();
+        }
+      };
+    } else {
+      form.hidden = standalone;
+      form.insertAdjacentHTML('afterend',`
+        <div class="solo-settings">
+          <div class="controls"><button id="solo" type="button"></button></div>
+          <label><span></span><input id="seed" type="number" min="0" max="4294967295" step="1" inputmode="numeric"></label>
+        </div>`);
+      if (/^\d{1,10}$/.test(params.get('seed') || '')) $('#seed').value = params.get('seed');
+      $('#solo').onclick = () => play('solo',standalone ? 'p1' : form.elements.seat.value || 'p1',
+        $('[data-pick][aria-pressed=true]').dataset.pick);
+      field.oninput = () => {
+        $('#solo').disabled = !!field.value.trim();
+        $('#seed').disabled = !!field.value.trim();
+      };
+    }
+    dialog.addEventListener('click',event => {
+      if (event.target.closest('[data-language-toggle]')) {
+        setLanguage(isEnglish()?'zh':'en');
+        render();
+      }
+      if (event.target.closest('[data-planar-preview]')) inspectPlanar();
+      if (event.target.closest('.rulebook-link')) {
+        event.preventDefault();
+        rules();
+      }
+    });
+  }
+
+  function inspectPlanar() {
+    const panel = document.createElement('dialog');
+    panel.className = 'room-lobby planar-inspect';
+    panel.innerHTML = `<section class="room-form">
+      <header class="room-form-heading"><h2>${civName('planar')}</h2><button type="button">${t('关闭','Close')}</button></header>
+      <button type="button" data-flip-planar aria-pressed="false">
+        <img src="./assets/section-a.png" alt=""><img src="./assets/section-b.png" alt="">
+        <span></span>
+      </button></section>`;
+    const flip = panel.querySelector('[data-flip-planar]');
+    const show = back => {
+      flip.setAttribute('aria-pressed',String(back));
+      flip.querySelector('span').textContent = back ? t('反面 B · 点击翻面','Side B · Flip') : t('正面 A · 点击翻面','Side A · Flip');
+    };
+    show(false);
+    flip.onclick = () => show(flip.getAttribute('aria-pressed')!=='true');
+    panel.querySelector('header button').onclick = () => panel.close();
+    panel.onclose = () => panel.remove();
+    document.body.append(panel);
+    panel.showModal();
+    flip.focus();
+  }
+
+  function rules() {
+    const panel = document.createElement('dialog');
+    panel.className = 'room-lobby quick-rules';
+    panel.innerHTML = `<section class="room-form">
+      <header class="room-form-heading"><h2>${t('试玩规则','Playtest Rules')}</h2><button>${t('关闭','Close')}</button></header>
+      <p>${t('击毁中央守护者后，神器会洗入高级牌堆。持有神器并完成一轮同步后，在第 12 圈花 1 能量撤离。成为最后的幸存者也能获胜。','Defeat the Guardian to shuffle the Artifact into the premium deck. Hold it for one full round, then spend 1 energy to escape from ring 12. The last surviving pilot also wins.')}</p>
+      <p>${t('点绿色格移动，经过问号会触发事件。指向野怪查看预告。击毁后驶入掉落格拾取战利品。','Click a green hex to move. Entering a question mark triggers an event. Inspect enemies for warnings. Move onto their wreckage to claim loot.')}</p>
+      <p>${t('拖动手牌到目标出牌，按 Esc 取消。可用两张实体手牌制造装备。基础装备栏数等于生命上限，蜂巢每舰、二维生命每面各自计算。','Drag cards onto targets. Esc cancels. Craft equipment with two physical hand cards. Each ship or planar face has one base slot per point of maximum HP.')}</p>
+      <p>${t('用滚轮缩放，拖动地图或按 WASD 平移。点顶部席位定位舰船。回合和响应操作在右侧。','Scroll to zoom. Drag or use WASD to pan. Click a pilot to find their ship. Turn actions and responses appear on the right.')}</p>
+      </section>`;
+    panel.querySelector('button').onclick = () => panel.close();
+    panel.onclose = () => panel.remove();
+    document.body.append(panel);
+    panel.showModal();
+  }
+
+  function render() {
+    syncRoomLobby(room);
+    const dialog = $('.room-lobby');
+    if (previousDialog !== dialog) {
+      previousDialog = dialog;
+      injectControls(dialog);
+    }
+    $('.wordmark h1').textContent = t('黑洞神器','Black Hole Artifact');
+    document.title = $('.wordmark h1').textContent + ' · Frontier';
+    $('.rulebook-link').removeAttribute('target');
+    $('.rulebook-link').href = '#rules';
+    $('.rulebook-link').title = t('查看试玩规则','View playtest rules');
+    if (!room.view) {
+      if (standalone) {
+        $('#room-lobby-title').textContent = t('单人试玩','Solo Play');
+        $('.room-form-heading + p').textContent = t('选择文明，与三名电脑对战。你坐 01 席。','Choose a civilization and play against three bots from seat 01.');
+        $('#resume').hidden = !canResumeSolo;
+        $('#resume').textContent = t('继续上局','Resume Game');
+      }
+      const disabled = room.busy || !!$('#code').value.trim();
+      $('#solo').disabled = $('#seed').disabled = disabled;
+      $('#solo').textContent = t('单人开局','Play Solo');
+      $('#seed').previousElementSibling.textContent = t('地图种子（可选）','Seed (optional)');
+      $('#seed').placeholder = t('随机','Random');
       return;
     }
-    if (data.me != null && token) remember(code,token);
-    const guest = data.me == null;
-    const count = data.seats.filter(Boolean).length;
-    $('picker').hidden = data.started || !guest || count === 4;
-    $('join').hidden = $('picker').hidden;
-    $('start').hidden = !data.host || data.started;
-    $('invite').hidden = data.started;
-    if (data.started) $('link').hidden = true;
-    if (JSON.stringify(data) === JSON.stringify(state)) return;
-    state = data;
-    $('seats').replaceChildren(...data.seats.map((race,i) => {
-      const box = document.createElement('div');
-      const own = i === data.me;
-      box.className = 'seat' + (own ? ' me' : '') + (race ? '' : ' empty');
-      const panel = document.createElement('div');
-      const title = document.createElement('small');
-      title.textContent = '0' + (i+1) + ' 席' + (!i ? ' · 房主' : '') + (own ? ' · 你' : '');
-      panel.append(title,race ? races[race].name : '等待加入');
-      if (race) {
-        box.style.setProperty('--tint',races[race].color);
-        box.innerHTML = shipSprite(race);
+    $('[data-close-room]').textContent = t('返回大厅','Lobby');
+    $('#invite').textContent = t('复制邀请链接','Copy Invite');
+    $('#start').hidden = !waiting.host;
+    $('#start').disabled = room.busy;
+    $('#start').textContent = t('用电脑补齐并开局','Fill with Bots');
+    $('#status').textContent = waiting.host
+      ? t('四人到齐自动开局。现在开始会用电脑补齐空位。','Start now with bots or wait for all four pilots.')
+      : t('等待房主开局。四人到齐后会自动开始。','Waiting for the host or all four pilots.');
+    $('#seats').replaceChildren(...waiting.seats.map((pick,i) => {
+      const row = document.createElement('div');
+      const own = i === waiting.me;
+      row.className = 'seat' + (own?' me':'') + (pick?'':' empty');
+      row.textContent = '0'+(i+1)+'　';
+      if (pick) {
+        const id = civ(pick);
+        row.style.color = profiles[id].color;
+        row.insertAdjacentHTML('beforeend',shipSprite(id));
       }
-      box.append(panel);
-      return box;
+      row.append(pick ? civName(civ(pick)) : t('等待加入','Open'));
+      if (own) row.append(t(' · 你',' · You'));
+      if (pilot(i)===room.view.hostSeat) row.append(t(' · 房主',' · Host'));
+      return row;
     }));
-    $('status').textContent = data.started ? '对局已开始，无法加入。' :
-      count === 4 ? '四席已满，即将进入对局。' :
-      guest ? '选择一个尚未被选走的文明，加入这场对局。' :
-      data.host ? '四人到齐自动开局。现在开始将由电脑补齐 ' + (4-count) + ' 个空位。' :
-      '等待房主开始对局。四人到齐后将自动开始。';
-    renderSelection();
   }
-  let failed = false;
+
   async function poll() {
-    if (leaving || busy || loading) return;
-    loading = true;
+    if (leaving || polling || room.busy) return;
+    const started = version;
+    polling = true;
     try {
       const data = await request('status',{code},token);
-      if (busy || leaving) return;
-      if (failed) error();
+      if (leaving || room.busy || started!==version) return;
+      if (!failed && JSON.stringify(data)===JSON.stringify(waiting)) return;
       failed = false;
+      room.notice = '';
       show(data);
+      if (!room.view && $('#code').value===code) $('#code').dispatchEvent(new Event('input'));
     } catch (e) {
-      if (!leaving && !busy) { failed = true; error(e.message); }
-    } finally { loading = false; }
+      if (!leaving && !room.busy && started===version) {
+        failed = true;
+        room.notice = e.message;
+        render();
+      }
+    } finally { polling = false; }
   }
-  renderSelection();
-  if(document.documentElement.hasAttribute('data-static')){
-    $('create').hidden=$('enter').hidden=true;
-    const last=read('frontier.solo.12.last');
-    if (last && /^\.\/game\.html\?race=(machine|cloud|hive|planar|devoted)&seed=\d+$/.test(last)){
-      $('resume').href=last;
-      $('resume').textContent='继续上局 ↗';
-      $('resume').hidden=false;
-    }
-    window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
-    return;
-  }
-  if (code && !valid(code)) {
-    error('房间号应为 8 位字母或数字，请重新输入。');
-    code = '';
-  }
+
+  render();
   if (code) {
-    document.body.classList.add('in-room');
-    $('roomCode').textContent = code;
-    $('back').hidden = $('room').hidden = false;
-    $('home').hidden = $('picker').hidden = true;
-    $('status').textContent = '正在连接房间…';
     poll();
     setInterval(() => { if (!document.hidden) poll(); },2200);
     document.addEventListener('visibilitychange',() => { if (!document.hidden) poll(); });
-  } else {
-    const last = read('frontier.lastRoom');
-    if (valid(last) && read(key(last))) {
-      $('resume').href = roomUrl(last);
-      $('resume').textContent = '重返 ' + last + ' ↗';
-      $('resume').hidden = false;
-    }
   }
   window.addEventListener('pageshow',e => { if (e.persisted) location.reload(); });
 })();

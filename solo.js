@@ -5,7 +5,10 @@
   const race=params.get('race'),seed=params.get('seed');
   const valid=['machine','cloud','hive','planar','devoted'].includes(race)&&/^\d{1,10}$/.test(seed||'');
   const url='./game.html?race='+race+'&seed='+seed;
-  const key='frontier.solo.12.'+race+'.'+seed;
+  // The old action transcript may include mandatory replacements that would
+  // be illegal with more slots. Resume it with the original rules.
+  const currentKey='frontier.solo.15.'+race+'.'+seed, oldKey='frontier.solo.12.'+race+'.'+seed;
+  let key=currentKey;
   const overlay=document.createElement('div');
   overlay.id='loadingGame';
   overlay.innerHTML='<div><b>黑洞神器</b><p role="status">正在载入星图与舰队…</p><a href="./">返回大厅</a></div>';
@@ -35,8 +38,11 @@
     if(done)done(new Response(data.payload,{status:data.status,headers:{'Content-Type':data.type}}));
   };
   let history=[];
-  try{ history=JSON.parse(localStorage.getItem(key)||'[]'); }catch{}
-  if(valid)worker.postMessage({race,seed:Number(seed),history});else fail();
+  try{
+    if(!localStorage.getItem(currentKey) && localStorage.getItem(oldKey)) key=oldKey;
+    history=JSON.parse(localStorage.getItem(key)||'[]');
+  }catch{}
+  if(valid)worker.postMessage({race,seed:Number(seed),history,legacySlots:key===oldKey});else fail();
   window.soloTurn=({body})=>new Promise(resolve=>{
     if(failed||waiting){resolve(new Response('{"error":"操作尚未完成。"}',{status:409}));return}
     waiting=resolve;

@@ -6,14 +6,21 @@
   <meta name="theme-color" content="#050c23">
   <meta name="referrer" content="no-referrer">
   <title>黑洞神器 · Frontier 玩法测试</title>
+  <link rel="stylesheet" href="./lobby-ui.css">
   <link rel="stylesheet" href="./lobby.css">
-  <script src="./beta-ui.js" defer></script>
+  <script src="./lobby-ui.js" defer></script>
   <script src="./lobby.js" defer></script>
 </head>
 <body>
-  <svg class="art-library" aria-hidden="true"><defs>
-<!-- BHA masks -->
-<image id="sector-objects" href="./assets/sector-objects.webp" width="1024" height="768" style="image-rendering:pixelated" />
+    <img class="space-backdrop" src="./assets/accretion-field.webp" alt="" aria-hidden="true" draggable="false" />
+    <svg aria-hidden="true" width="0" height="0" class="art-library"><defs>
+      <filter id="ship-outline" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB">
+        <feMorphology in="SourceAlpha" operator="dilate" radius="1" result="silhouette"/>
+        <feFlood flood-color="#eaffff"/>
+        <feComposite in2="silhouette" operator="in"/>
+        <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+      </filter>
+      <image id="sector-objects" href="./assets/sector-objects.webp" width="1024" height="768" style="image-rendering:pixelated" />
       <!-- Hive D. Preserve the eye cutouts and raise the midtones on both sides of the joint. -->
       <filter id="hive-light" color-interpolation-filters="sRGB">
         <feColorMatrix values=".96 0 0 0 0  0 1.52 0 0 0  0 0 .98 0 0  0 0 0 1 0"/>
@@ -39,9 +46,6 @@
         <feComposite in="paint" in2="mask" operator="in"/>
         <feComposite in2="spine" operator="over"/>
       </filter>
-      <clipPath id="planar-hull" clip-rule="evenodd">
-        <path clip-rule="evenodd" d="M510 12 Q564 276 896 450 Q638 527 562 801 L531 797 L548 838 L512 1012 L471 838 L490 797 L454 801 Q370 528 124 450 Q455 280 510 12Z M337 346 L239 422 L337 445Z M684 346 L684 445 L782 422Z"/>
-      </clipPath>
       <clipPath id="hive-a"><path d="M618 44 C616 70 620 92 630 113 C643 140 632 150 612 165 C595 174 588 186 603 197 C614 204 635 208 644 226 C648 237 649 243 646 254 C644 261 645 273 646 283 C648 303 647 321 640 333 C634 344 618 348 622 352 C636 364 649 378 649 399 C649 418 619 392 610 395 C604 397 615 404 621 412 C627 419 631 430 628 435 Q627 437 625 438 C614 438 599 439 598 445 C596 455 619 465 634 481 C642 490 639 499 627 502 C609 506 596 510 599 528 C600 544 621 548 630 569 C640 582 606 575 599 586 C592 601 597 625 608 650 C620 677 643 721 624 743 C615 753 598 762 599 777 Q600 783 601 788 L605 812 L618 928 H0 V0 H618Z"/></clipPath>
       <clipPath id="hive-b"><path d="M618 44 C616 70 620 92 630 113 C643 140 632 150 612 165 C595 174 588 186 603 197 C614 204 635 208 644 226 C648 237 649 243 646 254 C644 261 645 273 646 283 C648 303 647 321 640 333 C634 344 618 348 622 352 C636 364 649 378 649 399 C649 418 619 392 610 395 C604 397 615 404 621 412 C627 419 631 430 628 435 Q627 437 625 438 C614 438 599 439 598 445 C596 455 619 465 634 481 C642 490 639 499 627 502 C609 506 596 510 599 528 C600 544 621 548 630 569 C640 582 606 575 599 586 C592 601 597 625 608 650 C620 677 643 721 624 743 C615 753 598 762 599 777 Q600 783 601 788 L605 812 L618 928 H1232 V0 H618Z"/></clipPath>
       <clipPath id="hive-eye-a"><ellipse cx="617" cy="295" rx="19" ry="38"/></clipPath>
@@ -50,69 +54,24 @@
         <path d="M618 44 L690 207 L733 269 L777 351 L841 482 L858 532 L976 617 L1067 683 L1185 825 Q1072 769 817 862 L745 801 L665 876 L616 779 L566 877 L514 793 L416 862 Q168 761 51 826 L162 696 L267 612 L360 523 L421 445 L486 321 L564 141Z"/>
       </clipPath>
       <image id="vessel-hive" href="./assets/vessel-hive.webp" width="1232" height="928" clip-path="url(#hive-hull)"/>
-      <image id="vessel-planar" href="./assets/vessel-planar.webp" width="1024" height="1024" clip-path="url(#planar-hull)"/>
+      <image id="vessel-planar" href="./assets/section-a.png" width="1024" height="1024"/>
+      <image id="vessel-planar-b" href="./assets/section-b.png" width="1024" height="1024"/>
       <image id="vessel-cloud" href="./assets/vessel-cloud.webp" width="256" height="256"/>
-  </defs></svg>
-  <header class="topbar">
-    <a class="brand" href="./" aria-label="黑洞神器，返回大厅">
-      <div class="wordmark"><h1>黑洞神器</h1><span lang="en">BLACK HOLE ARTIFACT</span></div>
-    </a>
-    <span class="edition">Frontier 玩法测试</span>
-    <a id="resume" hidden></a>
-    <a id="back" href="./" hidden>← 返回大厅</a>
-  </header>
-  <main>
-    <p role="alert" id="error" hidden></p>
-    <div class="choosing-civ">
-      <section id="picker" class="civ-picker" aria-labelledby="selectTitle">
-        <header class="civ-heading">
-          <h2 id="selectTitle">选择文明</h2>
-          <span>每个文明限一席</span>
-        </header>
-        <div class="civ-view">
-          <img id="scene" class="civ-scene" alt="" src="./assets/civ-machine.webp">
-          <div class="civ-bio" aria-live="polite">
-            <small id="subtitle"></small>
-            <h2 id="civilization"></h2>
-            <p id="story"></p>
-          </div>
-        </div>
-        <div id="races" class="civ-fleet" role="group" aria-labelledby="selectTitle"></div>
-        <footer id="detail" class="civ-foot" aria-live="polite">
-          <b id="ability"></b><span id="description"></span>
-        </footer>
-      </section>
-      <section class="room-form" id="home" aria-labelledby="room-lobby-title">
-        <header class="room-form-heading">
-          <h2 id="room-lobby-title">开始对局</h2>
-          <span>单人试玩 · 四席对战</span>
-        </header>
-        <p>击毁守护者后，神器会洗入高级牌堆。<br>同步神器后，花 1 点能量从最外圈撤离。</p>
-        <button id="solo" class="primary" type="button">单人开局</button>
-        <small>你坐 01 席，与 3 名电脑对战。</small>
-        <form id="enter" hidden>
-          <label for="code">房间号</label>
-          <input id="code" name="code" placeholder="8 位房间号" aria-label="8 位房间号" required pattern="[a-zA-Z0-9]{8}" maxlength="8" autocomplete="off" spellcheck="false" autocapitalize="characters" title="请输入 8 位字母或数字">
-          <div class="controls">
-            <button type="button" id="create" hidden>创建房间</button>
-            <button type="submit" id="submit">加入房间</button>
-          </div>
-          <small>创建房间后可邀请好友，空位可由电脑补齐。</small>
-        </form>
-      </section>
-      <section id="room" class="room-form" hidden>
-        <header class="room-form-heading">
-          <h2>房间 <span id="roomCode"></span></h2>
-          <button type="button" id="invite">复制邀请链接</button>
-        </header>
-        <input readonly aria-label="邀请链接" id="link" hidden>
-        <div id="seats"></div>
-        <p id="status" role="status"></p>
-        <button id="start" class="primary" hidden>开始对局</button>
-        <button id="join" class="primary" hidden>加入房间</button>
-      </section>
-    </div>
-    <noscript>开启 JavaScript 后即可选择文明并进入对局。</noscript>
-  </main>
+      <image id="wreck-sprite" href="./assets/ship-wreck.webp" width="96" height="96" style="image-rendering:pixelated" />
+      <image id="resource-token-plate" href="./assets/resource-tokens.png" width="384" height="64" />
+    </defs></svg>
+    <template id="civ-art">
+      <img alt="" data-cg="machine" src="./assets/civ-machine.webp" />
+      <img alt="" data-cg="cloud" src="./assets/civ-cloud.webp" />
+      <img alt="" data-cg="hive" src="./assets/civ-hive.webp" />
+      <img alt="" data-cg="planar" src="./assets/civ-planar.webp" />
+      <img alt="" data-cg="devout" src="./assets/civ-devout.webp" />
+    </template>
+  <div id="app">
+    <div class="lobby-shell"><header class="topbar">
+      <div class="brand"><div class="wordmark"><h1>黑洞神器</h1><span lang="en">BLACK HOLE ARTIFACT</span></div></div>
+    </header></div>
+  </div>
+  <noscript>开启 JavaScript 后即可选择文明并进入对局。</noscript>
 </body>
 </html>

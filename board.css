@@ -22,7 +22,29 @@
 #map[data-art] > g > path[fill-opacity=".83"] {fill-opacity:.74}
 #map .artSprite,#map .artShip {pointer-events:none}
 #map .artSprite {overflow:hidden}
+/* Beta centres HTML markers with percentages. The SVG chart has already
+   translated each marker to its hex in map coordinates. */
+#map .artShip.ship-art,#map use.question-marker {position:static;transform:none;width:auto;height:auto}
+#map .artShip.ship-art .artSprite {width:var(--sprite-size);height:var(--sprite-size)}
+#map [data-planar-side] image {transform-box:fill-box;transform-origin:center;filter:drop-shadow(0 0 .5px #080d28) drop-shadow(0 0 .6px #070b1f) saturate(1.5)}
+#map .section-mark text {font:800 6.5px Arial,sans-serif;fill:inherit;stroke:none}
+#map:not(.tactical) .section-mark {display:none}
+#map .section-back {opacity:0}
+@media(prefers-reduced-motion:no-preference){
+  /* Fold around SECTION's long axis. The face changes only edge-on. */
+  #map .section-flip image {
+    animation:section-turn 600ms cubic-bezier(.42,0,.58,1) var(--flip-delay) both;
+  }
+  #map .section-flip .section-back {animation-direction:reverse;animation-delay:var(--flip-delay)}
+  @keyframes section-turn {
+    0%,49.9% {transform:rotate(-20deg) rotateX(90deg) rotate(20deg);opacity:0}
+    50% {transform:rotate(-20deg) rotateX(89deg) rotate(20deg);opacity:1}
+    100% {transform:rotate(-20deg) rotateX(0deg) rotate(20deg);opacity:1}
+  }
+}
 #map text.artMob {font:700 13px "Microsoft YaHei","PingFang SC",sans-serif}
+#map text.artMob.short-name {font-size:15px;fill:#fff9eb}
+#map.overview text.artMob {paint-order:stroke;stroke:#280d0b;stroke-width:1}
 .stage .legend b {display:grid;place-items:center;line-height:1}
 .stage .legend {color:#d1deef}
 .stage .row,#tip,.stage .legend {text-shadow:0 1px 3px #030617}
@@ -94,6 +116,7 @@
 .turnSteps button {flex:1;padding:7px 2px;min-width:0}
 .turnSteps [aria-pressed="true"] {color:#ffdfa2;border-color:#f1bc69;background:#443322;opacity:1}
 #orbit11 {margin-top:9px}
+#orbit11 .orbit-title {display:flex;align-items:center;justify-content:space-between;font-weight:700}
 #orbit11>button {width:100%}
 #orbit11 label {display:block;margin-bottom:8px}
 #plane>.heading {margin-top:12px}

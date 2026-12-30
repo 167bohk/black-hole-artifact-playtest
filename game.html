@@ -806,7 +806,7 @@ async function act(action){
    if(data.error)message(data.error,true);
    else if(action==='guard:on'||action==='guard:off')message(state.guard?'下次起自选防御。':'后续自动抵挡单发射击与野怪。');
    else if(action.startsWith('watch:'))message('旁观提示设置已更新，从下一次新反制起生效。');
-   else tableMessage(state);
+   else tableMessage(state);return res.ok && !data.error;
  }catch(e){message(e instanceof TypeError?'连接中断，请刷新页面重试或返回大厅。':e.message,true)}
  finally{busy=false;$('recordPlay').disabled=!state;tick()}
 }
@@ -1079,7 +1079,7 @@ async function poll(){
    if(!res.ok)throw Error('offline');
    const f=(await res.json()).state;
    if(busy||state!==before||f.revision<state.revision)return;
-   if(f.revision===before.revision&&f.locked===before.locked&&f.watch===before.watch&&f.guard===before.guard){
+   window.refreshPings?.(f);if(f.revision===before.revision&&f.locked===before.locked&&f.watch===before.watch&&f.guard===before.guard){
      if(failures>=2)tableMessage(f);
      failures=0;return;
    }

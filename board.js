@@ -30,9 +30,14 @@
   // Position it once when entering zoom, not on each incoming turn update.
   const small=matchMedia('(max-width: 780px)');
   const port=document.createElement('div');
-  port.className='artViewport';
+  port.className='artViewport map-overview';
   map.before(port);
-  port.append(map);
+  const frame=document.createElement('div');
+  frame.className='map-frame';
+  port.append(frame);
+  frame.append(map);
+  map.classList.add('map');
+  map.setAttribute('aria-label','对战地图');
   const zoom=document.createElement('button');
   zoom.type='button';
   zoom.id='artZoom';
@@ -83,9 +88,6 @@
         <feComposite in="paint" in2="mask" operator="in"/>
         <feComposite in2="spine" operator="over"/>
       </filter>
-      <clipPath id="planar-hull" clip-rule="evenodd">
-        <path clip-rule="evenodd" d="M510 12 Q564 276 896 450 Q638 527 562 801 L531 797 L548 838 L512 1012 L471 838 L490 797 L454 801 Q370 528 124 450 Q455 280 510 12Z M337 346 L239 422 L337 445Z M684 346 L684 445 L782 422Z"/>
-      </clipPath>
       <clipPath id="hive-a"><path d="M618 44 C616 70 620 92 630 113 C643 140 632 150 612 165 C595 174 588 186 603 197 C614 204 635 208 644 226 C648 237 649 243 646 254 C644 261 645 273 646 283 C648 303 647 321 640 333 C634 344 618 348 622 352 C636 364 649 378 649 399 C649 418 619 392 610 395 C604 397 615 404 621 412 C627 419 631 430 628 435 Q627 437 625 438 C614 438 599 439 598 445 C596 455 619 465 634 481 C642 490 639 499 627 502 C609 506 596 510 599 528 C600 544 621 548 630 569 C640 582 606 575 599 586 C592 601 597 625 608 650 C620 677 643 721 624 743 C615 753 598 762 599 777 Q600 783 601 788 L605 812 L618 928 H0 V0 H618Z"/></clipPath>
       <clipPath id="hive-b"><path d="M618 44 C616 70 620 92 630 113 C643 140 632 150 612 165 C595 174 588 186 603 197 C614 204 635 208 644 226 C648 237 649 243 646 254 C644 261 645 273 646 283 C648 303 647 321 640 333 C634 344 618 348 622 352 C636 364 649 378 649 399 C649 418 619 392 610 395 C604 397 615 404 621 412 C627 419 631 430 628 435 Q627 437 625 438 C614 438 599 439 598 445 C596 455 619 465 634 481 C642 490 639 499 627 502 C609 506 596 510 599 528 C600 544 621 548 630 569 C640 582 606 575 599 586 C592 601 597 625 608 650 C620 677 643 721 624 743 C615 753 598 762 599 777 Q600 783 601 788 L605 812 L618 928 H1232 V0 H618Z"/></clipPath>
       <clipPath id="hive-eye-a"><ellipse cx="617" cy="295" rx="19" ry="38"/></clipPath>
@@ -94,23 +96,73 @@
         <path d="M618 44 L690 207 L733 269 L777 351 L841 482 L858 532 L976 617 L1067 683 L1185 825 Q1072 769 817 862 L745 801 L665 876 L616 779 L566 877 L514 793 L416 862 Q168 761 51 826 L162 696 L267 612 L360 523 L421 445 L486 321 L564 141Z"/>
       </clipPath>
       <image id="vessel-hive" href="./assets/vessel-hive.webp" width="1232" height="928" clip-path="url(#hive-hull)"/>
-      <image id="vessel-planar" href="./assets/vessel-planar.webp" width="1024" height="1024" clip-path="url(#planar-hull)"/>
+      <image id="vessel-planar" href="./assets/section-a.png" width="1024" height="1024"/>
+      <image id="vessel-planar-b" href="./assets/section-b.png" width="1024" height="1024"/>
       <image id="vessel-cloud" href="./assets/vessel-cloud.webp" width="256" height="256"/>
       <image id="wreck-sprite" href="./assets/ship-wreck.webp" width="96" height="96" style="image-rendering:pixelated" />
 <!-- end masks -->
 `);
   function sprite(view, picture, size, y=0) {
-    return `<svg class="artSprite" x="${-size/2}" y="${y-size/2}" width="${size}" height="${size}"
+    return `<svg class="artSprite" x="${-size/2}" y="${y-size/2}" width="${size}" height="${size}" style="--sprite-size:${size}px"
       viewBox="${view}" overflow="hidden" aria-hidden="true">${picture}</svg>`;
   }
   const use=(name,filter='')=>`<use href="#${name}"${filter ? ' filter="url(#'+filter+')"' : ''}/>`;
   const tile=(i,size,filter='',y=0)=>sprite([i%4*256,Math.floor(i/4)*256,256,256].join(' '),use('sector-objects',filter),size,y);
-  const features={station:3,relay:4,industry:0,research:1};
-  for (const [name,index] of Object.entries(features)) symbols[name]=tile(index,31);
+  // Reuse Beta's 469-cell board, including the core silhouette, dashed rim,
+  // and exact chart proportions. Keep Frontier's hit paths in their original
+  // coordinates. The orbit renderer moves features inside #objects, so put
+  // the original sprites there, leaving only the stationary grid in this SVG.
+  const ui=window.BetaUI, image=ui.MAP_IMAGE;
+  const scale=xy([1,0])[0]/image.columnStep;
+  const width=image.width*scale, height=image.height*scale;
+  map.setAttribute('viewBox',[-width/2,-height/2,width,height].join(' '));
+  const features={station:'station',relay:'orbital',industry:'geological',research:'ruin'};
+  const board={hexes:{}};
+  for(const cell of map.querySelectorAll('.hit')){
+    const [q,r]=cell.dataset.cell.split(',').map(Number);
+    board.hexes[cell.dataset.cell]={q,r,terrain:!q&&!r?'blackHoleCore':ring([q,r])===1?'blackHole':'space'};
+  }
+  let core, gridReady=false;
+  function sector(f){
+    for(const [pos,t] of f.terrain)board.hexes[pos].terrain=features[t];
+    const art=ui.createSectorBoard(board);
+    art.id='sector-grid';
+    for(const [k,v] of Object.entries({x:-width/2,y:-height/2,width,height}))art.setAttribute(k,v);
+    art.setAttribute('pointer-events','none');
+    for(const sprite of art.querySelectorAll('[data-feature-hex]')){
+      const kind=board.hexes[sprite.dataset.featureHex].terrain;
+      const drawing='<g class="sector-feature" transform="scale('+scale+')">'+sprite.innerHTML+'</g>';
+      if(kind==='blackHoleCore')core=drawing;
+      else symbols[Object.keys(features).find(k=>features[k]===kind)]=drawing;
+      sprite.remove();
+    }
+    art.querySelector('polygon').remove(); // Relays turn with their orbit.
+    map.querySelectorAll(':scope > circle').forEach(el=>el.remove());
+    map.querySelectorAll(':scope > g > path[fill-opacity=".83"]').forEach(el=>el.parentNode.remove());
+    map.querySelector('defs').after(art);
+    gridReady=true;
+  }
   const legends = document.querySelectorAll('.stage .legend b');
   [3,4,0,1].forEach((index,i)=>{
     if (legends[i]) legends[i].innerHTML=`<svg width="18" height="18" viewBox="-15 -15 30 30" aria-hidden="true">${tile(index,30)}</svg>`;
   });
+  // Both faces are renders of Fleet-18's SECTION. Keep the inactive face
+  // loaded, and continue a flip across redraws without replaying it.
+  let lastSide, flippedAt=-Infinity;
+  function planarShip(p){
+    const side=p.planarSide || 'A';
+    const now=performance.now();
+    if(lastSide && lastSide!==side)flippedAt=now;
+    lastSide=side;
+    const elapsed=now-flippedAt;
+    const image=id=>`<image class="${id===side?'section-front':'section-back'}" href="./assets/section-${id.toLowerCase()}.png" x="-17" y="-17" width="34" height="34"/>`;
+    return `<g data-planar-side="${side}" transform="translate(0 -1)"${elapsed<600?' class="section-flip" style="--flip-delay:-'+elapsed+'ms"':''}>
+      <title>二维生命 · ${side} 面</title>${image(side)}${image(side==='A'?'B':'A')}
+      <g class="section-mark" transform="translate(6.5 9.5)" fill="${side==='A'?'#c9bcff':'#79ffe6'}">
+        <circle r="4.3" stroke="currentColor" stroke-width=".6" fill="#0c1532"/>
+        <text text-anchor="middle" y="2.25">${side}</text>
+      </g></g>`;
+  }
   const shipIcon = p => {
     if (p.race==='machine') return tile(5,26,'',-2);
     if (p.race==='devoted') return tile(8,26,'vermilion',-2);
@@ -119,12 +171,13 @@
       const image=`<g clip-path="url(#hive-${side})">${use("vessel-hive","hive-"+tone)}<use href="#vessel-hive" clip-path="url(#hive-eye-${side})"/></g>`;
       return sprite(side==='a'?'0 -45 824 1050':'408 -45 824 1050',image,30,-2);
     }
-    return sprite(p.race==='planar'?'0 0 1024 1024':'0 0 256 256',use('vessel-'+p.race),24,-2);
+    if (p.race==='planar') return planarShip(p);
+    return sprite('0 0 256 256',use('vessel-cloud'),24,-2);
   };
   vessel=(p,active)=>{
     const color=p.race==='hive'?(p.id===4?'#87ee98':'#d3a3ff'):colors[p.race];
     const border=p.artifact?'#ffd279':color;
-    const tag=p.race==='hive'?'<g transform="translate(10 10)"><circle r="6.5" stroke="#131a35" fill="'+border+'"/>'+
+    const tag=p.race==='hive'?'<g class="hive-label" transform="translate(10 10)"><circle r="6.5" stroke="#131a35" fill="'+border+'"/>'+
       text(p.id===4?'B':'A',3.2,10,'#061832')+'</g>':'';
     return `<g class="artShip">
       ${active?'<circle r="14" fill="'+border+'" fill-opacity=".20"/>':''}
@@ -150,13 +203,30 @@
     <path fill="#ffdb6d" d="M7 3h6v1h2v6h-2v1h-2v2H8v-3h2V9h2V6H8v2H5V5h2ZM8 14h3v3H8Z"/>
   </g>`);
   chart=f=>{
+    if(!gridReady)sector(f);
     draw(f);
     const objects=$('objects');
+    // The generic stack spreads ships across the edges of the hex. Two
+    // Hive halves instead sit side by side, with both labels inside it.
+    const pair=f.players.filter(p=>p.race==='hive' && (p.hp>0 || p.pendingBackup));
+    if(pair.length===2 && String(pair[0].pos)===String(pair[1].pos) &&
+       !f.players.some(q=>q.race!=='hive' && (q.hp>0 || q.pendingBackup) && String(q.pos)===String(pair[0].pos))){
+      const [x,y]=xy(pair[0].pos);
+      for(const p of pair){
+        const hull=objects.querySelector('[data-star-hull="'+p.id+'"]');
+        if(!hull)continue;
+        const sign=p.id===4?1:-1;
+        hull.parentNode.setAttribute('transform',`translate(${x+6.5*sign} ${y-2}) scale(.82)`);
+        hull.dataset.joined='true';
+        hull.querySelector('.hive-label').setAttribute('transform',`translate(${sign*3.5} 13)`);
+        if(p.id===f.active && f.me===p.seat)hull.querySelector('.hive-label circle').setAttribute('stroke','#00fff5');
+      }
+    }
     for(const mark of objects.querySelectorAll('text[fill="#a7c4df"]')){
       if(mark.textContent==='?') mark.outerHTML='<use href="#beta-question" class="question-marker"/>';
     }
     const center=objects.querySelector('circle[fill="url(#halo)"]');
-    if(center) center.parentNode.innerHTML=`<circle r="31" fill="url(#halo)"/>${tile(2,43)}`;
+    if(center) center.parentNode.innerHTML=core;
     const all=f.mobs.filter(m=>m[2]!=='boss');
     f.mobs.forEach(([pos],i)=>{
       if (f.mob_info[i]) descriptions[pos].push(f.mob_info[i]);
@@ -167,6 +237,11 @@
     const counts=new Map(),drawn=new Set();
     for(const [pos] of all)counts.set(String(pos),(counts.get(String(pos))||0)+1);
     const occupied=new Set(f.players.filter(p=>p.hp>0||p.pendingBackup).map(p=>String(p.pos)));
+    for(const [pos] of f.terrain){
+      if(!occupied.has(String(pos)))continue;
+      const [x,y]=xy(pos);
+      objects.querySelector('g[transform="translate('+x+' '+y+') scale(1)"] > .sector-feature')?.setAttribute('opacity','.22');
+    }
     cells.forEach((path,i)=>{
       const [pos,name,tier,hp]=all[i], key=String(pos), count=counts.get(key);
       const node=path.parentNode;
@@ -175,14 +250,13 @@
       const outline=({small:'#d99563',medium:'#ffaf70',large:'#ffdd9a',summon:'#ffa4c6'})[tier]||'#ffbd7d';
       const label=count>1?count+'只':(glyph[name]||name.slice(0,1))+hp;
       const [x,y]=xy(pos), above=occupied.has(key);
-      node.setAttribute('transform',`translate(${x} ${y-(above?13:0)}) scale(${above?.75:tier==="small"?.9:1})`);
+      node.setAttribute('transform',`translate(${x} ${y-(above?16:0)}) scale(${above?.76:tier==="large"?1.08:1})`);
       const detailed=!above && count===1;
       node.innerHTML=`<rect x="-14" y="-10.5" width="28" height="21" rx="4" stroke="${outline}" stroke-width="${tier==="large"?1.6:1}" fill="${tier==="large"?"#733524":"#351d22"}"/>
-      <text class="artMob${detailed?' compact-mob':''}" fill="#fff3d8" y="4.5" text-anchor="middle">${esc(label)}</text>`;
+      <text class="artMob${detailed?' compact-mob':''}${label.length===2?' short-name':''}" fill="#fff3d8" y="4.8" text-anchor="middle">${esc(label)}</text>`;
       if(detailed) node.insertAdjacentHTML('beforeend',`<g class="mob-label" text-anchor="middle">
         <text y="-1.4" fill="#fff4e0">${esc(names[name]||name.slice(0,4))}</text>
         <text y="6.7" fill="#ffcb88">生命 ${hp}</text></g>`);
-      if(above) objects.append(node);
     });
   };
 
@@ -289,7 +363,7 @@
     const key=n=>'orbit:'+o.r+':'+n;
     const dual=choices.includes(key(1)+':dual');
     const command=key(o.n)+(dual&&o.dual?':dual':'');
-    root.innerHTML='<div class="heading">斗转星移<button data-plan="off">取消</button></div>'+
+    root.innerHTML='<div class="orbit-title">斗转星移<button data-plan="off">取消</button></div>'+
       '<p class="sbox">在星图上沿同一圈拖动，或点选轨道后选择格数。</p>'+
       '<div class="turnSteps">'+[-3,-2,-1,1,2,3].map(n=>
        '<button data-plan="'+n+'" aria-pressed="'+(n===o.n)+'" '+(choices.includes(key(n))?'':'disabled')+'>'+(n<0?'↶':'↷')+Math.abs(n)+'</button>').join('')+'</div>'+

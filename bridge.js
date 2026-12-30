@@ -2,85 +2,153 @@
 (() => {
   'use strict';
   const ui = window.BetaUI;
-  const main = document.querySelector('main');
-  const side = $('sidebar');
-  const scene = $('stage');
-  const left = main.querySelector('aside');
-  const header = document.querySelector('header');
-  const place = (parent, tag, cls, html) => {
-    const el = document.createElement(tag);
-    el.className = cls;
-    el.innerHTML = html || '';
-    parent.append(el);
-    return el;
+  const template=document.createElement('template');
+  template.innerHTML=ui.battleScreen(frontierRoom || '单人');
+  const shell=template.content.firstElementChild;
+  const frame=shell.querySelector('.battlefield');
+  const header=shell.querySelector('.topbar');
+  const original=document.querySelector('header');
+  const side=$('sidebar'), main=document.querySelector('main'), scene=$('stage');
+  const hand=$('hand').parentElement, heading=$('size').parentElement;
+  const gear=$('gear').parentElement, vitals=$('self').parentElement;
+  const watch=$('scope'), guard=$('guardScope'), left=main.querySelector('aside');
+  document.body.append(shell);
+  const slot=(query)=>frame.querySelector(query);
+  const place=(parent,tag,cls,html='')=>{
+    const node=document.createElement(tag);
+    node.className=cls;node.innerHTML=html;parent.append(node);return node;
   };
-  document.body.classList.add('app-shell', 'battle-screen');
-  main.className = 'battlefield';
-  scene.classList.add('table');
-  main.style.setProperty('--sector-sky', 'url("' + ui.createStarfield() + '")');
-  header.className = 'hud-bar';
-  const brand = header.querySelector('.title');
-  brand.replaceChildren($('station'));
-  brand.insertAdjacentHTML('afterbegin', '<a href="./" aria-label="返回大厅" title="回到大厅，可重返本局">' +
-    ui.orbitMark + '<strong>黑洞神器</strong></a>');
-  const guide = place(document.body,'dialog','manual',
-    '<div class="row"><h2>操作说明</h2><button>关闭</button></div>' +
-    '<h3>如何取胜</h3><div id="goalCopy"></div><h3>星图与手牌</h3>' +
-    '<p>点绿色格移动，点橙框目标射击，点蓝框格跃迁。击毁野怪后，驶入掉落格拾取战利品。经过问号会触发事件。</p>' +
-    '<p>桌面可用滚轮缩放、拖动星图或按 WASD 平移。点上方席位名定位舰船。指向手牌查看效果，点选或拖到高亮目标，按 Esc 取消选牌。</p>' +
-    '<h3>响应设置</h3><div id="guardOptions"></div>');
-  guide.querySelector('button').onclick = () => guide.close();
-  $('goalCopy').append($('objectives'));
-  $('guardOptions').append($('scope'));
-  $('guardOptions').insertAdjacentHTML('afterend','<p>顶栏的「自选防御」默认开启。关闭后，系统代你应对单发射击、部分技能和野怪攻击。切换只影响后续响应。</p>');
-  guide.append($('notice'), $('shieldNote'));
-  const openGuide = place(header.querySelector('.meta'),'button','guide-button','操作说明');
-  openGuide.onclick = () => guide.showModal();
-  openGuide.after($('restart'));
-  const pilots = place(main,'section','pilots sidebar');
-  pilots.setAttribute('aria-label','四席舰队');
-  let deck = place(main,'section','draw-piles');
-  const feed = place(main,'section','sidebar log',
-    '<div class="log-toolbar"><button aria-expanded="true">战斗日志 ▾</button></div>');
+  // Keep the bound viewport, target buttons and drag anchors while mounting
+  // them into the exact table, rail, log and hand slots used in Beta.
+  const pilots=slot('.pilots'), rail=slot('.battle-rail');
+  let deck=slot('.draw-piles');
+  const feed=slot('.log'), toolbar=feed.querySelector('.test-controls');
   $('log').previousElementSibling.remove();
-  feed.firstChild.append($('recordPlay'));
-  feed.append($('log'));
-  feed.querySelector('button').onclick = e => {
-    $('log').hidden = !$('log').hidden;
-    e.currentTarget.textContent = '战斗日志 ' + ($('log').hidden ? '▸' : '▾');
-    e.currentTarget.setAttribute('aria-expanded', String(!$('log').hidden));
+  $('recordPlay').textContent='保存记录';
+  toolbar.append($('recordPlay'));
+  feed.querySelector('ol').append($('log'));
+  const history=feed.querySelector('ol');
+  feed.querySelector('[data-toggle-log]').onclick=e=>{
+    history.hidden=!history.hidden;
+    e.currentTarget.setAttribute('aria-expanded',String(!history.hidden));
+    e.currentTarget.querySelector('i').textContent=history.hidden?'▴':'▾';
   };
-  const hand = $('hand').parentElement;
-  hand.classList.add('hand-zone');
-  main.append(hand);
-  const energy = place(main,'section','hand-energy meter-energy');
-  const rail = place(main,'div','battle-rail');
-  rail.append(side);
-  side.className = 'decision-dock';
-  const head = place(side,'div','turn-line',
-    '<span class="round-stamp"><b id="roundNumber"></b>轮次</span>' +
-    '<div><span id="phaseText"></span><strong id="pilotName"></strong></div><div id="finish"></div>');
-  side.prepend(head, $('message'));
-  const gear = $('gear').parentElement;
-  gear.classList.add('loadout');
-  side.append(gear, $('orders'));
-  const vitals = $('self').parentElement;
-  vitals.classList.add('fleet-state');
-  side.insertBefore(vitals, $('availableOrders'));
-  side.insertBefore($('allies'), $('availableOrders'));
-  const mission = place(main,'section','mission',
-    '<button id="objective" title="定位目标"></button>' +
-    '<div class="map-key"><span>移动</span><span>射击</span><span>跃迁</span></div>');
+  async function copy(button,text,success) {
+    const label=button.textContent;
+    try{await navigator.clipboard.writeText(text);button.textContent=success;}
+    catch {window.prompt('复制以下内容',text);return}
+    setTimeout(()=>button.textContent=label,1800);
+  }
+  toolbar.querySelector('[data-copy-log]').onclick=e=>copy(e.currentTarget,$('log').innerText,'已复制');
+  const nav=slot('.board-heading'), legend=slot('.map-legend');
+  nav.append(scene.querySelector('.map-camera'));
+  const mission=place(nav,'section','mission','<button id="objective" title="定位目标"></button>');
   mission.append($('warnings'));
-  left.remove();
-  const key = place(scene, 'details', 'map-symbols','<summary>图例</summary>');
+  const key=place(nav,'details','map-symbols','<summary>图例</summary>');
   scene.append($('artZoom'));
   key.append(scene.querySelector('.legend'));
   key.querySelector('.legend span:nth-child(5) b').innerHTML =
     '<svg width="18" height="18" viewBox="-10 -10 20 20"><use href="#beta-question"/></svg>';
   key.querySelector('.legend span:nth-child(6)').lastChild.textContent = '野怪血量';
-  key.querySelector('.legend span:nth-child(6) b').textContent = '矿2';
-  document.querySelector('footer').hidden = true;
+  key.querySelector('.legend span:nth-child(6) b').textContent='矿2';
+  scene.classList.add('table');
+  slot('.table').replaceWith(scene);
+  side.className='decision-dock';
+  rail.querySelector('.decision-dock').replaceWith(side);
+  const turnTemplate=document.createElement('template');
+  turnTemplate.innerHTML=ui.commandHeader(0,'','');
+  const title=turnTemplate.content.firstElementChild;
+  title.querySelector('.phase-label').id='phaseText';
+  title.querySelector('.turn-line strong').id='pilotName';
+  title.querySelector('.round-stamp b').id='roundNumber';
+  side.prepend(title,$('message'));
+  gear.classList.add('loadout');
+  side.append(gear,$('orders'));
+  vitals.classList.add('fleet-state');
+  side.insertBefore(vitals, $('availableOrders'));
+  side.insertBefore($('allies'), $('availableOrders'));
+  $('availableOrders').classList.add('turn-actions');
+  const zone=slot('.hand-zone'),fan=slot('.hand-row'),energy=slot('.hand-energy');
+  slot('.hand-heading').replaceWith(heading);
+  slot('.hand-options').replaceWith($('hand'));
+  zone.append($('peek'));
+  hand.className='hand-zone';
+  hand.replaceChildren(...zone.childNodes);
+  zone.replaceWith(hand);
+  const guide=place(document.body,'dialog','manual',
+    '<div class="row"><h2>试玩规则</h2><button>返回星图 ×</button></div>'+
+    '<h3>如何取胜</h3><div id="goalCopy"></div><h3>星图与手牌</h3>'+
+    '<p>单击预览航线，双击移动。经过问号会停航并触发事件。击毁野怪后，驶入掉落格拾取战利品。</p>'+
+    '<p>用滚轮缩放、拖动星图或按 WASD 平移。点击席位名定位舰船，点击种族名查看技能。把手牌拖到目标格或角色面板，按 Esc 取消选牌。</p>'+
+    '<h3>装备栏</h3><p id="slotRule"></p><h3>响应设置</h3><div id="guardOptions"></div>');
+  guide.querySelector('button').onclick=()=>guide.close();
+  $('goalCopy').append($('objectives'));
+  $('guardOptions').append(watch);
+  guide.append($('notice'),$('shieldNote'));
+  header.querySelector('.guide-button').onclick=()=>guide.showModal();
+  const controls=header.querySelector('.controls'), eyebrow=header.querySelector('.eyebrow');
+  eyebrow.replaceChildren($('metaSeat'),document.createTextNode(' · '),$('station'));
+  controls.insertBefore(guard,header.querySelector('.guide-button'));
+  controls.append($('restart'),$('save'));
+  const invite=controls.querySelector('[data-copy-room]');
+  invite.hidden=!frontierRoom;
+  invite.onclick=()=>copy(invite,new URL('./?room='+encodeURIComponent(frontierRoom),location.href).href,'已复制链接');
+  controls.querySelector('[data-lobby]').onclick=()=>location.href=frontierRoom?'./?room='+encodeURIComponent(frontierRoom):'./';
+  header.querySelector('.brand').onclick=()=>location.href='./';
+  original.remove();
+  left.remove();
+  document.querySelector('footer').remove();
+  main.className='battlefield';
+  main.replaceChildren(...frame.childNodes);
+  frame.replaceWith(main);
+  main.style.setProperty('--sector-sky','url("'+ui.createStarfield()+'")');
+  document.documentElement.lang='zh-CN';
+  ui.wireQuickControls(shell);
+  ui.syncRoomMusic('local');
+  ui.wireMusicControls(shell);
+  ui.wireSoundControls(shell);
+  window.addEventListener('keydown',e=>{
+    if(e.code!=='Space'||e.repeat||e.defaultPrevented||e.altKey||e.metaKey||e.ctrlKey||
+       e.target.closest('button,input,textarea,select')||document.querySelector('dialog[open]')||busy||aiming)return;
+    if(document.querySelector('[data-helm]')){e.preventDefault();return}
+    const end=$('finish').querySelector('button:enabled');
+    if(end){e.preventDefault();end.click();}
+  });
+  const overlay=scene.querySelector('.map-frame');
+  overlay.style.setProperty('--hex-width',100*ui.MAP_IMAGE.columnStep/ui.MAP_IMAGE.width+'%');
+  overlay.style.setProperty('--hex-height',200*ui.MAP_IMAGE.hexRadius/ui.MAP_IMAGE.height+'%');
+  const board={hexes:Object.fromEntries(Array.from($('map').querySelectorAll('.hit'),cell=>{
+    const id=cell.dataset.cell,[q,r]=id.split(',').map(Number);
+    return [id,{q,r}];
+  }))};
+  const pings=new ui.MapPings(shell,()=>pings.draw(board));
+  let wired=false;
+  const syncLayer=()=>{
+    const layer=overlay.querySelector('.map-pings');
+    if(layer)layer.style.transform=$('map').style.transform;
+  };
+  new MutationObserver(syncLayer).observe($('map'),{attributes:true,attributeFilter:['style']});
+  async function sendPing(id,hex){
+    if(!frontierRoom){pings.placeLocal(id,hex);return}
+    try{
+      const res=await fetch('./turn?room='+encodeURIComponent(frontierRoom),{method:'POST',
+        headers:{'Content-Type':'application/json','X-Game':token},body:JSON.stringify({action:'ping:'+hex,revision:state.revision})});
+      if(res.ok)window.refreshPings((await res.json()).state);
+    }catch{message('标点发送失败，请重试。',true)}
+  }
+  window.refreshPings=f=>{
+    if(!wired){
+      pings.attach(overlay,'p'+(f.me+1),true,sendPing);
+      syncLayer();wired=true;
+    }
+    if(frontierRoom)pings.draw(board,(f.pings||[]).map(([i,q,r])=>({playerId:'p'+(i+1),hexId:q+','+r})));
+  };
+  shell.addEventListener('click',e=>{
+    const cell=e.target.closest('[data-cell]');
+    if(!cell)return;
+    const marking=pings.takeArmedSeat();
+    if(marking){e.preventDefault();e.stopImmediatePropagation();sendPing(marking,cell.dataset.cell);}
+  },true);
 
   // Connect a shortcut to its actual hex, even if two targets share a name.
   const highlight = e => {
@@ -103,52 +171,100 @@
     if (q.race === 'cloud') return '第 '+q.altitude+' 层';
     return '';
   }
-  function hull(q) {
-    const body = document.createElement('span');
-    body.innerHTML = ui.hullMeters({hp:q.hp, maxHp:q.max_hp, energy:q.energy, maxEnergy:q.max_energy}) +
-      ui.damageMeter(q.damage_points);
-    if (q.energy > q.max_energy) {
-      const track = body.querySelector('.meter-energy .token-track');
-      track.innerHTML = ui.energyTokens(q.energy,q.energy);
-      Array.from(track.children).slice(q.max_energy).forEach(t => t.classList.add('artOverflow'));
+  const civ=q=>q.race==='devoted'?'devout':q.race;
+  const idOf=q=>'p'+(q.seat+1)+(q.id===4?'b':'');
+  function renderCrew(f,p) {
+    const occupied=['p1','p2','p3','p4'], seatId=occupied[f.me];
+    const room={seat:seatId,hostSeat:occupied[f.hostSeat??0],occupied,botSeats:occupied.filter((_,i)=>!f.humans.includes(i)),
+      state:{players:{},activePlayerId:null},equipmentCounts:{},handCounts:{}};
+    for(const q of f.players) {
+      const id=idOf(q),mine=q.seat===f.me;
+      const name=ui.profiles[civ(q)].colorName[0]+' '+pad(q.seat+1);
+      room.state.players[id]={id,name,civ:civ(q),ownerId:q.id===4?occupied[q.seat]:undefined,
+        hp:q.hp,maxHp:q.max_hp,energy:q.energy,maxEnergy:q.max_energy,reach:q.reach,
+        status:q.planarSide?q.planarSide+' 面':statusOf(q),linked:q.connected??(seat(f,q.seat).every(h=>h.hp)&&ringDiff(seat(f,q.seat))<=5),
+        damagePoints:q.id===4?0:q.damage_points,capacity:q.capacity,
+        eliminated:!q.hp&&!q.pendingBackup,deathCountdown:f.reserves?.[q.seat]??'—',
+        switchable:mine&&q.id!==p.id&&f.options.some(o=>o.key==='next'),
+        equipment:(q.gear||[]).map((item,i)=>({instanceId:q.id+'-'+i,cardId:q.labels[i]||item}))};
+      room.handCounts[id]=q.handCount;
+      room.equipmentCounts[id]=q.gearCount;
+      if(q.artifact)room.state.artifactCarrierId=id;
+      if(!f.done&&f.actor===q.seat&&(q.id===f.active || (!mine&&q.id!==4)))room.state.activePlayerId=id;
     }
-    if (q.damage_points > 4) body.querySelector('.meter-damage b').firstChild.nodeValue = q.damage_points;
-    return body.innerHTML;
+    pilots.innerHTML='<h2>驾驶员</h2>'+ui.roster(room);
+    pilots.querySelectorAll('.pilot').forEach((panel,i)=>{
+      const crew=seat(f,i), first=crew.find(x=>x.hp)||crew[0];
+      panel.querySelector('.pilot-select').dataset.locate=first.id;
+      panel.querySelector('.pilot-civ').dataset.fleet=i;
+      panel.querySelectorAll('.hive-unit').forEach((button,j)=>{
+        button.classList.add('hull-row');
+        const q=crew[j];
+        if(room.state.players[idOf(q)].switchable)button.dataset.command='next';
+        else button.dataset.locate=q.id;
+      });
+      if(first.planarSide) {
+        const role=panel.querySelector('.pilot-role');
+        role.textContent=role.textContent.replace(/ · [AB] 面/,'');
+        role.insertAdjacentHTML('beforeend',' <b class="face-state" data-side="'+first.planarSide+
+          '"><img alt="" src="./assets/section-'+first.planarSide.toLowerCase()+'.png">'+first.planarSide+' 面</b>');
+      }
+      for(const q of crew){
+        if(q.energy<=q.max_energy)continue;
+        const el=panel.querySelector(crew.length===1?'.meter-energy .token-track':'[data-unit="'+idOf(q)+'"] .meter-unit-energy .token-track');
+        if(el){el.innerHTML=ui.energyTokens(q.energy,q.energy);[...el.children].slice(q.max_energy).forEach(t=>t.classList.add('artOverflow'));}
+      }
+    });
   }
-  function renderSeat(f, i, p) {
-    const crew = seat(f,i), mine = i === f.me;
-    const q = crew.find(x => x.hp) || crew[0];
-    const active = i === f.actor && !f.done;
-    const role = mine ? '你' : f.humans.includes(i) ? '玩家' : '电脑';
-    const status = crew.length === 1 ? statusOf(q) : '';
-    const select = '<button class="pilot-select" data-locate="'+q.id+'" title="定位舰船"><strong>' +
-      pad(i+1) + ' ' + races[q.race] + '</strong></button>';
-    const top = '<span class="pilot-head">' + select + '<span class="pilot-role">' +
-      [role,status].filter(Boolean).join(' · ') + '</span></span>';
-    const summary = mine ? p.hand.length + ' 张手牌　' + $('slots').textContent :
-      (q.tech || []).join(' · ') || '尚未学习科技';
-    const stores = '<span class="pilot-sub" title="' + esc(summary) + '">' + esc(summary) + '</span>';
-    let readout;
-    if (crew.length === 2) {
-      readout = crew.map(h => {
-        const swap = mine && h.id !== p.id && f.options.some(o => o.key === 'next');
-        const cmd = swap ? 'data-command="next"' : 'data-locate="'+h.id+'"';
-        return '<button '+cmd+' class="hull-row'+(mine && h.id === p.id ? ' chosen' : '')+
-          '" title="'+(swap?'切换控制':'定位')+'"><b>'+(h.id===4?'B':'A')+'</b>' +
-          meter('生命',h.hp,h.max_hp,'#75e8cc') + meter('能量',h.energy,h.max_energy,'#75e8cc') +
-          '<span>'+(statusOf(h) || (mine ? '牌 '+h.hand.length : ''))+'</span></button>';
-      }).join('') + '<span class="hive-foot">' +
-        (mine ? (p.connected ? '已连接' : '未连接') : stores) +
-        '<span>伤害点 ' + q.damage_points + '/4</span></span>';
-    } else {
-      readout = '<span class="pilot-meters">'+hull(q)+
-        (mine ? ui.rangeMeter(p.reach) : '<span class="public-tech">科技　'+(q.tech || []).length+'</span>') +
-        '</span>' + stores;
+  function ringDiff([a,b]){
+    if(!b)return 0;
+    const [q,r]=a.pos.map((x,i)=>x-b.pos[i]);
+    return Math.max(Math.abs(q),Math.abs(r),Math.abs(q+r));
+  }
+  function details(cls,html) {
+    const dlg=place(document.body,'dialog',cls,html);
+    dlg.querySelector('[data-close]').onclick=()=>dlg.close();
+    dlg.onclose=()=>dlg.remove();
+    dlg.onclick=e=>{if(e.target===dlg)dlg.close()};
+    dlg.showModal();
+    return dlg;
+  }
+  function planarTabs(q) {
+    const current=q.planarSide, opposite=current==='A'?'B':'A';
+    return '<div class="face-pair">'+[current,opposite].map((s,i)=>
+      '<div data-side="'+s+'" data-current="'+!i+'"><img alt="" src="./assets/section-'+s.toLowerCase()+'.png">'+
+      '<div><b>'+s+' 面</b><small>'+(i?'翻面后':'当前')+'</small></div></div>').join('')+'</div>';
+  }
+  function showFleet(i){
+    const crew=seat(state,i),q=crew[0],id=civ(q),profile=ui.profiles[id];
+    const rows=profile.skills.map(([name,,rule],j)=>{
+      const known=!j||q.tech.includes(name);
+      return '<li data-talent="'+j+'" data-unlocked="'+known+'"><div><strong>'+esc(name)+'</strong><p>'+esc(rule)+'</p></div>'+
+        '<span>'+(!j?'基础':known?'已学习':'未学习')+'</span></li>';
+    }).join('');
+    const dlg=details('ability-sheet','<article><aside><div class="ability-cover"><img alt="" src="./assets/civ-'+id+'.webp">'+
+      '<div><small>'+pad(i+1)+' 席 · 种族技能</small><h2>'+races[q.race]+'</h2></div></div><div class="ability-tools">'+
+      (q.planarSide?planarTabs(q):'')+crew.map(h=>'<p><b>'+who(h)+' 舰</b> · 装备 '+h.gearCount+'/'+h.capacity+
+        '<br>'+esc(h.gear?.join(' · ')||(h.gearCount?'未公开':'空'))+
+        (h.face?'<br>背面 · '+esc(h.face.join(' · ')||'空'):'')+'</p>').join('')+
+      (id==='cloud'?'<button data-tether-demo>▷ 磁力链 · 高度演示</button>':'')+'</div></aside>'+
+      '<div class="ability-list"><header><strong>技能与天赋</strong><button class="ability-close" data-close>返回 ×</button></header><ol>'+rows+'</ol></div></article>');
+    dlg.style.setProperty('--civ',colors[q.race]);
+    if(id==='cloud')dlg.querySelector('[data-tether-demo]').onclick=()=>ui.showTetherDemo();
+  }
+  pilots.addEventListener('click',e=>{
+    const fleet=e.target.closest('[data-fleet]');
+    if(fleet)return showFleet(+fleet.dataset.fleet);
+    const item=e.target.closest('[data-inspect-equipment]');
+    if(item){
+      const [id,i]=item.dataset.inspectEquipment.split('-').map(Number);
+      const q=ship(state,id),name=q.gear[i];
+      const dlg=details('equipment-detail','<div class="equipment-art"></div><div class="equipment-copy">'+
+        '<p class="equipment-owner">'+who(q)+' 舰 · 装备 '+q.gearCount+'/'+q.capacity+'</p><h2>'+esc(name)+'</h2>'+
+        name.split(' · ').map(n=>'<p>'+esc(notes[n]||n)+'</p>').join('')+'<button data-close>关闭</button></div>');
+      dlg.querySelector('.equipment-art').append(window.legacyFace('eq:'+name));
     }
-    return '<article class="pilot'+(active?' active':'')+(q.hp?'':' eliminated')+
-      '" style="--pilot:'+colors[q.race]+'">' + (active?'<b class="turn-flag">当前回合</b>':'') +
-      top + readout + '</article>';
-  }
+  });
   pilots.addEventListener('click', e => {
     const node = e.target.closest('[data-locate]');
     if (!node) return;
@@ -182,6 +298,10 @@
     mission.classList.toggle('danger',!!$('alerts').querySelector(':scope > :not(details)'));
   }
   function turn(f,p) {
+    const rule=f.slotsByHP?'每艘舰船的基础装备栏数等于生命上限。每提升 1 点上限，立即多 1 格。':
+      '旧存档沿用原来的装备栏规则。生命上限升到 4、6、8 时各增加 1 格。新局的基础装备栏数等于生命上限。';
+    $('slotRule').textContent=rule+'受伤不减格。蜂巢两舰分开计算。二维生命每面各有相同格数。智械每次机械飞升额外增加 1 格。';
+    $('slots').title=rule;
     const acting = f.actor < 0 ? null : seat(f, f.actor)[0];
     $('roundNumber').textContent = pad(f.round);
     $('phaseText').textContent = f.done ? '对局结束' : f.locked ? '等待揭晓' :
@@ -201,7 +321,9 @@
     if (auto) {auto.textContent='托管本回合'; auto.title='让电脑处理本回合剩余操作并结束回合';}
     const pooled = p.connected ? seat(f,f.me).filter(x=>x.hp) : [p];
     const max = pooled.reduce((s,q)=>s+q.max_energy,0), n = p.energy_pool;
-    energy.innerHTML = '<div>' + (pooled.length>1?'共享能量':'剩余能量') +
+    energy.style.setProperty('--charge-count',Math.max(n,max));
+    energy.dataset.empty=String(!n);
+    energy.innerHTML = '<span>' + (pooled.length>1?'共享能量':'剩余能量') + '</span><div class="hand-energy-value">'+
       '<b>'+n+' <small>/ '+max+'</small></b></div><span class="token-track">'+
       ui.energyTokens(n, Math.max(n,max))+'</span>';
     energy.querySelectorAll('.resource-token').forEach((el,i)=>el.classList.toggle('artOverflow',i>=max));
@@ -213,7 +335,7 @@
       const walk = f.options.some(o=>o.key.startsWith('walk:'));
       const loot = f.loot.some(([pos])=>f.options.some(o=>o.key.startsWith('walk:') && String(o.pos)===String(pos)));
       const advice = loot ? '驶入掉落格拾取战利品。' : shot ? '点橙框目标射击。击毁野怪后驶入该格拾取掉落。' :
-        walk ? '点绿色格移动，进入问号格探索事件。' : '查看手牌和可用技能，或结束回合。';
+        walk ? '单击预览航线，双击移动。经过问号会停航。' : '查看手牌和可用技能，或结束回合。';
       $('orderHelp').firstChild.textContent = aiming ? '点选高亮格确定范围。' : advice;
     }
   }
@@ -228,7 +350,19 @@
     }
   };
   window.renderBattle = (f,p) => {
-    pilots.innerHTML = [0,1,2,3].map(i=>renderSeat(f,i,p)).join('');
+    renderCrew(f,p);
+    window.refreshPings(f);
+    legend.innerHTML='<span class="question-key"><b>?</b> 事件 ×'+f.events.length+'</span><span>移动范围</span>';
+    if(p.planarSide){
+      const btn=$('plane').querySelector('[data-command="plane:flip"]');
+      if(btn){
+        btn.innerHTML=planarTabs(p)+'<span>翻面</span>';
+        btn.title='当前 '+p.planarSide+' 面，翻面后启用 '+(p.face.join('、')||'空装备栏');
+      }else if(!$('plane').querySelector('.face-pair'))$('plane').insertAdjacentHTML('afterbegin',planarTabs(p));
+    }
+    fan.style.setProperty('--hand-count',Math.max(p.hand.length,1));
+    if(!p.connected && p.race!=='hive')heading.firstChild.textContent=races[p.race]+'的手牌';
+    else heading.firstChild.textContent='手牌';
     piles(f,p);
     turn(f,p);
     goal(f,p);

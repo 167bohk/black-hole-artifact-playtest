@@ -31,7 +31,8 @@
     '<h3>响应设置</h3><div id="guardOptions"></div>');
   guide.querySelector('button').onclick = () => guide.close();
   $('goalCopy').append($('objectives'));
-  $('guardOptions').append($('guardScope'), $('scope'));
+  $('guardOptions').append($('scope'));
+  $('guardOptions').insertAdjacentHTML('afterend','<p>顶栏的「自选防御」默认开启。关闭后，系统代你应对单发射击、部分技能和野怪攻击。切换只影响后续响应。</p>');
   guide.append($('notice'), $('shieldNote'));
   const openGuide = place(header.querySelector('.meta'),'button','guide-button','操作说明');
   openGuide.onclick = () => guide.showModal();
@@ -233,5 +234,7 @@
     goal(f,p);
     window.fanTurn(f,p);
     window.reportTurn(f,p);
+    window.renderResponses?.(f,p);
+    window.renderMotion?.(f,p);
   };
 })();

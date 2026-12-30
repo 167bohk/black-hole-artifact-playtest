@@ -1,5 +1,5 @@
-/* Frontier adapter for Beta's stable hand slots, enlarged faces and pointer drag.
-   The current seat projection supplies every command, including Hive transfers. */
+/* Supply Frontier commands to Beta's HandHover, bindHandDrag and hand-aim.
+   Never infer legal card targets or handoffs from terrain or another seat. */
 (() => {
   'use strict';
   const hand = $('hand'), map = $('map');
@@ -11,7 +11,11 @@
     if (text != null) el.textContent = text;
     return el;
   };
-  const preview = make('div', 'fan-preview');
+  // A manual popover stays a child of the real card for HandHover and drag.
+  // Its paint escapes the horizontally scrollable fan, without a second handle.
+  const preview = make('span', 'fan-preview');
+  const popover = typeof preview.showPopover === 'function';
+  if (popover) preview.popover = 'manual';
   preview.setAttribute('aria-hidden', 'true');
   const cancel = make('button', 'fan-cancel', '取消瞄准');
   cancel.type = 'button';
@@ -46,6 +50,7 @@
     remoteControl: '射伤敌舰后，可用对方剩余的能量与移动额度逐格操纵它。',
     supplyCrate: '选择摸 3 张基础牌或 1 张高级牌。'
   };
+  window.frontierTips = tips;
   const reactions = {
     dodge: '响应牌 · 受到可闪避的攻击时使用',
     enhancedDodge: '响应牌 · 受到可闪避的攻击时使用',
@@ -55,7 +60,7 @@
   const premium = new Set(['enhancedShoot','enhancedDodge','enhancedRepair',
     'energyDrain','remoteControl','supplyCrate','clone']);
   const details = new WeakMap();
-  let hover, aim, drag, suppressClick = false;
+  let hover, aim;
 
   function describe(f, p, active, payment, raw, i) {
     const clean = raw.replace(/^~/, ''), key = clean.replace(/^(adv|eq):/, '');
@@ -83,7 +88,13 @@
     if (shots.some(o => o.control)) info.text += '火控目标优先用免牌次数。';
     if (shots.some(o => !o.hp)) info.text += '也可弃射击免费清雷。';
     if (raw.startsWith('~')) info.deck += ' · 亚稳态';
-    if (f.done) info.hint = '对局已结束';
+    const answer = window.handResponse?.(f, p, type);
+    if (answer) {
+      info.command = answer.key;
+      info.cost = 0;
+      info.hint = answer.hint;
+      info.response = true;
+    } else if (f.done) info.hint = '对局已结束';
     else if (payment) {
       if (payment.selected.includes(i)) info.hint = '已选作再生材料';
       else if (f.options.some(o => o.key === 'pay:' + i)) {
@@ -97,12 +108,16 @@
     } else if (equipment) {
       info.fit = f.options.some(o => o.install && o.index === i);
       info.command = 'fit:' + i;
-      info.hint = info.fit ? '选择安装位置' : '暂时无法安装 · 点击查看条件';
+      info.hint = info.fit ? '拖到星图中央安装，或点击查看可用栏位' : '暂时无法安装 · 点击查看条件';
     } else if (shots.length) {
-      info.hint = direct ? '点击瞄准，或拖到高亮目标' : '可免费清雷 · 选择高亮水雷';
+      info.hint = direct ? '拖到目标格或上方玩家面板，或点击瞄准' : '可免费清雷 · 拖到高亮水雷';
     } else if (f.options.some(o => o.skill === key)) {
+      info.skills = f.options.filter(o => o.skill === key);
       info.command = 'select:' + key;
-      info.hint = f.options.some(o => o.key === 'skill:' + key) ? '点击立即使用' : '点击选择目标或效果';
+      const first = info.skills[0];
+      info.hint = first.victim != null ? '拖到目标格或上方玩家面板，或点击选择' :
+        first.pair ? '拖到第一座空间站，再选择连线' : first.aim ? '拖到目标格预览范围，或点击瞄准' :
+        first.key === 'skill:' + key ? '拖到星图中央或点击使用' : '拖到星图中央或点击选择效果';
     } else if (cost > p.energy_pool) {
       info.hint = '能量不足 · 当前可用 ' + p.energy_pool;
     } else if (key === 'repair' && p.hp >= p.max_hp) info.hint = '本舰生命已满';
@@ -119,7 +134,8 @@
     return node;
   }
   function row(f, p, active, split, payment) {
-    const section = make('section', 'hand-row');
+    const section = make('fieldset', 'hand-row');
+    section.dataset.view = 'hull-' + p.id;
     const side = p.id === 4 ? 'b' : 'a', mate = side === 'a' ? 'B' : 'A';
     const can = key => active && f.options.some(o => o.key === key);
     if (split) {
@@ -135,14 +151,17 @@
     if (!p.hand.length) cards.append(make('span', 'hive-empty', '暂无手牌'));
     p.hand.forEach((raw, i) => {
       const info = describe(f, p, active, payment, raw, i);
-      const slot = make('div', 'fan-slot'), button = make('button', 'card artCard');
+      const button = make('button', 'card artCard fan-slot');
       const center = (p.hand.length - 1) / 2;
-      slot.style.setProperty('--fan-position', (i - center) / Math.max(3, center));
+      button.style.setProperty('--fan-position', (i - center) / Math.max(3, center));
+      if (i === p.hand.length - 1) button.classList.add('fan-last');
+      if (split) button.dataset.hiveSide = side;
       button.type = 'button';
       button.dataset.card = p.id + '-' + i;
       button.dataset.face = info.key;
       button.dataset.handTitle = info.name;
       button.classList.toggle('premium', info.deck.startsWith('高级'));
+      button.classList.toggle('ready-response', !!info.response);
       button.setAttribute('aria-label', [info.name, info.cost + ' 能量', info.text, info.hint].join('。'));
       if (info.command) {
         button.dataset.command = info.command;
@@ -157,51 +176,69 @@
       label.append(make('span', '', (payment?.selected.includes(i) ? '✓ ' : '') + info.name));
       button.append(face(info), label);
       details.set(button, info);
-      slot.append(button);
+      cards.append(button);
       if (split && can('pass:' + i)) {
+        info.pass = 'pass:' + i;
+        const anchor = make('span', 'fan-transfer');
         const send = make('button', 'send', side === 'a' ? '→' : '←');
         send.type = 'button';
-        send.dataset.command = 'pass:' + i;
+        send.dataset.command = info.pass;
         send.title = '转交「' + info.name + '」给 ' + mate + ' 舰';
         send.setAttribute('aria-label', send.title);
-        slot.append(send);
+        anchor.append(send);
+        cards.append(anchor);
       }
-      cards.append(slot);
     });
     section.append(cards);
     return section;
   }
 
   function inspectCard(button, touch = false) {
+    if (button && (aim || aiming || map.classList.contains('pickOrbit') ||
+      document.querySelector('dialog[open]'))) button = null;
     if (button === hover) return;
-    hover?.removeAttribute('data-hand-hover');
     hover = button;
     preview.remove();
     if (!button) return;
     const info = details.get(button);
-    button.setAttribute('data-hand-hover', '');
-    const note = make('div', 'fan-note');
+    if (!info) return;
+    const note = make('span', 'fan-note');
     note.append(make('b', '', info.deck + ' · ' + info.cost + ' 能量'),
-      make('div', '', info.text), make('strong', '', info.hint));
+      make('span', '', info.text), make('strong', '', info.hint));
+    if (info.pass) note.append(make('small', '', '拖到另一侧手牌区可转交'));
     if (touch && (info.command || info.shots.length)) note.append(make('small', '', '再点一次手牌确认'));
     preview.replaceChildren(face(info), note);
-    document.body.append(preview);
+    if (popover) {
+      button.append(preview);
+      preview.showPopover();
+    } else document.body.append(preview);
     const box = button.getBoundingClientRect();
     preview.style.left = Math.max(5, Math.min(innerWidth - preview.offsetWidth - 5,
       box.left + box.width / 2 - preview.offsetWidth / 2)) + 'px';
     preview.style.top = Math.max(5, Math.min(innerHeight - preview.offsetHeight - 5,
       (touch ? box.top - 4 : box.bottom - 29) - preview.offsetHeight)) + 'px';
+    // Only the active slot owns the lower region. Its neighbours stay grabbable.
+    preview.style.setProperty('--fan-slot-width', box.width + 'px');
+    preview.style.setProperty('--fan-cover', Math.max(0,
+      preview.getBoundingClientRect().bottom - hand.getBoundingClientRect().top) + 'px');
+    preview.style.setProperty('--fan-clear', Math.max(0, preview.getBoundingClientRect().bottom - box.top) + 'px');
   }
-  hand.addEventListener('pointermove', e => {
-    if (e.pointerType !== 'touch' && !e.buttons) inspectCard(e.target.closest('[data-card]'));
+  const hoverSlots = new BetaUI.HandHover(hand);
+  // Keep the enlarged art and the current rules text in sync with Beta's slot.
+  new MutationObserver(() => inspectCard(hand.querySelector('[data-hand-hover]')))
+    .observe(hand, {subtree:true, attributes:true, attributeFilter:['data-hand-hover']});
+  // After Esc the same slot can still be selected by HandHover. Only show
+  // its face again when the pointer actually moves back over it.
+  hand.addEventListener('pointermove', event => {
+    if (!hover && !event.buttons && event.pointerType !== 'touch') {
+      inspectCard(event.target.closest('[data-hand-hover]'));
+    }
   });
-  hand.addEventListener('pointerleave', e => { if (e.pointerType !== 'touch') inspectCard(null); });
-  hand.addEventListener('focusin', e => {
-    if (e.target.matches(':focus-visible')) inspectCard(e.target.closest('[data-card]'));
-  });
-  hand.addEventListener('focusout', () => inspectCard(null));
   window.addEventListener('scroll', () => inspectCard(null), true);
   window.addEventListener('resize', () => inspectCard(null));
+  window.addEventListener('keydown', event => {
+    if (event.key === 'Escape') inspectCard(null);
+  }, true);
 
   function clearAim() {
     if (!aim) return;
@@ -225,19 +262,15 @@
     button.classList.add('selected');
     zone.classList.add('fan-aiming');
     cancel.hidden = false;
-    hint.textContent = info.name + ' · 选择橙色格';
+    hint.textContent = info.name + ' · 选择橙色格或玩家面板';
     map.classList.add('fan-aim');
     const cells = new Set(info.shots.map(o => String(o.pos)));
     for (const cell of map.querySelectorAll('.hit')) {
       if (cells.has(cell.dataset.cell)) cell.classList.add('fan-target');
     }
   }
-  function shoot(cell) {
-    if (!aim) return;
-    const {info, frame} = aim;
+  function shoot(info, choices) {
     clearAim();
-    if (busy || frame !== state || document.querySelector('dialog[open]')) return;
-    const choices = info.shots.filter(o => String(o.pos) === cell);
     if (choices.length === 1) act(choices[0].key);
     else if (choices.length > 1) {
       $('cellTitle').textContent = info.name + ' · 选择目标';
@@ -245,10 +278,19 @@
       $('cellMenu').showModal();
     }
   }
-  map.addEventListener('click', e => {
+  document.addEventListener('click', e => {
     if (!aim) return;
+    const cell = e.target.closest('.hex[data-hex]')?.dataset.hex;
+    const panel = e.target.closest('.pilots [data-unit],.pilots .pilot[data-player]');
+    if (!cell && !panel) return;
     e.stopImmediatePropagation();
-    shoot(e.target.dataset.cell);
+    if (busy || aim.frame !== state || document.querySelector('dialog[open]')) return;
+    const {info} = aim;
+    const choices = info.shots.filter(o => panel ?
+      targetId(o) === (panel.dataset.unit ?? panel.dataset.player) :
+      String(o.pos) === cell);
+    if (choices.length) shoot(info, choices);
+    else message('请选择橙色格或射程内的敌舰。');
   }, true);
   cancel.onclick = clearAim;
   window.fanAiming = () => !!aim;
@@ -262,6 +304,12 @@
     }
     const info = details.get(button);
     if (busy || !info) return;
+    if (preview.contains(e.target)) {
+      e.stopImmediatePropagation();
+      inspectCard(null);
+      button.click();
+      return;
+    }
     if (e.pointerType === 'touch' && hover !== button) {
       e.stopImmediatePropagation();
       inspectCard(button, true);
@@ -279,65 +327,121 @@
   }, true);
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape') { clearAim(); inspectCard(null); return; }
-    if (busy || e.repeat || e.ctrlKey || e.altKey || e.metaKey || !/^[1-9]$/.test(e.key) ||
+    if (busy || handDrag.holding() || e.repeat || e.ctrlKey || e.altKey || e.metaKey || !/^[1-9]$/.test(e.key) ||
         e.target.closest('input,textarea,select,[contenteditable]') || document.querySelector('dialog[open]')) return;
     const button = hand.querySelector('[aria-keyshortcuts="' + e.key + '"]');
     if (button) { e.preventDefault(); button.click(); }
   });
 
-  // As in hand-drag.ts, capture only after crossing 8 px. A rejected drop
-  // must never turn into a click on the map or an unrelated action.
-  const ghost = make('div', 'fan-ghost');
-  function finishDrag() {
-    if (!drag) return;
-    if (hand.hasPointerCapture(drag.id)) hand.releasePointerCapture(drag.id);
-    drag = null;
-    ghost.remove();
-    clearAim();
+  // Bridge legal option addresses to the Beta target protocol. A monster or
+  // mine has no pilot panel, but can share a hex with a ship or another mob.
+  const targetId = o => o.victim != null ? String(o.victim) :
+    o.ship != null && !o.target ? String(o.ship) : o.key;
+  function aimSpec(info) {
+    const first = info.skills?.[0];
+    const spec = {title:info.name, legend:'', pilots:[], range:new Set()};
+    if (info.shots.length || first?.victim != null) {
+      spec.kind = 'player';
+      const choices = info.shots.length ? info.shots : info.skills;
+      const units = new Map();
+      for (const o of choices) {
+        const id = targetId(o);
+        const q = ship(state, Number(id));
+        const position = String(o.pos ?? q.pos);
+        const name = q ? who(q)+' '+races[q.race] : o.target || '水雷';
+        units.set(id, {id, name, position});
+        spec.range.add(position);
+      }
+      spec.pilots = [...units.values()];
+      if (info.key !== 'voidPhase') {
+        const caster = ship(state, state.active);
+        spec.excludedCaster = {id:String(caster.id), position:String(caster.pos)};
+      }
+    } else if (first?.aim) {
+      spec.kind = 'hex';
+      spec.range = new Set(info.skills.map(o => String(o.aim)));
+      spec.pilots = state.players.filter(q => q.hp && spec.range.has(String(q.pos)))
+        .map(q => ({id:String(q.id), name:who(q)+' 舰', position:String(q.pos)}));
+      spec.area = hex => {
+        const [a,b] = hex.split(',').map(Number);
+        const cells = new Set();
+        for (let q=-2;q<=2;q++) for (let r=-2;r<=2;r++) {
+          if (ring([q,r]) <= 2) cells.add(String([a+q,b+r]));
+        }
+        return cells;
+      };
+    } else if (first?.pair) {
+      spec.kind = 'beam';
+      spec.range = new Set(info.skills.flatMap(o => o.pair.map(String)));
+    } else return;
+    return spec;
   }
-  window.addEventListener('pointerdown', () => { suppressClick = false; }, true);
-  hand.addEventListener('pointerdown', e => {
-    const button = e.target.closest('[data-card]');
-    if (!e.isPrimary || e.button || e.pointerType === 'touch' || !details.get(button)?.shots.length) return;
-    drag = {id:e.pointerId, button, x:e.clientX, y:e.clientY};
-  });
-  window.addEventListener('pointermove', e => {
-    if (!drag || drag.id !== e.pointerId) return;
-    if (!(e.buttons & 1)) { finishDrag(); return; }
-    if (!ghost.isConnected) {
-      if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 8) return;
-      suppressClick = true;
-      startAim(drag.button);
-      if (!aim) { finishDrag(); return; }
-      hand.setPointerCapture(drag.id);
-      document.body.append(ghost);
+
+  function release(button, spot) {
+    const info = details.get(button);
+    if (!info || busy) return;
+    if (!spot) {
+      // Reuse the same checks and dialogs as a normal click, including the
+      // irreversible anchor confirmation and the choice of replacement slot.
+      if (info.fit) {
+        const options = state.options.filter(o => o.install && o.index === Number(info.command.slice(4)));
+        if (options.length === 1 && options[0].replace == null && options[0].recipient == null &&
+          !options[0].modify && options[0].install !== anchor) return act(options[0].key);
+      }
+      button.click();
+      return;
     }
-    const cell = document.elementFromPoint(e.clientX, e.clientY)?.closest('.fan-target');
-    ghost.textContent = cell ? '松开确认' : '拖到橙色格';
-    ghost.classList.toggle('valid', !!cell);
-    ghost.style.transform = 'translate(' + (e.clientX - 43) + 'px,' + (e.clientY + 20) + 'px)';
-  }, true);
-  window.addEventListener('pointerup', e => {
-    if (drag?.id !== e.pointerId) return;
-    if (!ghost.isConnected) { drag = null; return; }
-    const cell = document.elementFromPoint(e.clientX, e.clientY)?.closest('.fan-target');
-    if (cell) shoot(cell.dataset.cell);
-    finishDrag();
-  }, true);
-  window.addEventListener('click', e => {
-    if (!suppressClick || !e.detail) return;
-    suppressClick = false;
-    e.preventDefault();
-    e.stopImmediatePropagation();
-  }, true);
-  window.addEventListener('pointercancel', finishDrag);
-  window.addEventListener('blur', finishDrag);
-  window.addEventListener('keydown', e => { if (e.key === 'Escape') finishDrag(); });
+    if (info.shots.length) return shoot(info, info.shots.filter(o => spot.players.includes(targetId(o))));
+    if (info.skills[0].aim) {
+      const o = info.skills.find(o => String(o.aim) === spot.hexId);
+      if (o) swarmMenu(o);
+      return;
+    }
+    const beam = !!info.skills[0].pair;
+    const choices = info.skills.filter(o => beam ? o.pair.some(pos => String(pos) === spot.hexId)
+      : spot.players.includes(targetId(o)));
+    if (!choices.length) return;
+    if (!beam && choices.length === 1) return act(choices[0].key);
+    $('cellTitle').textContent = info.name + (beam ? ' · 选择另一座空间站' : ' · 选择目标');
+    $('cellChoices').innerHTML = choices.map(skillTarget).join('');
+    $('cellMenu').showModal();
+  }
+
+  map.classList.add('map');
+  const playReady = () => !busy && !aiming && !map.classList.contains('pickOrbit');
+  const handDrag = BetaUI.bindHandDrag(document.querySelector('main'), {
+    context: () => [state.revision,state.active,state.locked].join('/'),
+    intent: button => {
+      const info = details.get(button);
+      if (!playReady() || !info || !(info.response || info.shots.length || info.skills || info.fit || info.command?.startsWith('pay:'))) return;
+      return info.name + (info.response ? ' · 松开打出响应' : info.fit ? ' · 松开安装' : info.skills?.[0].level != null ?
+        ' · 松开选择牌堆' : info.command?.startsWith('pay:') ? ' · 松开选作材料' : ' · 松开出牌');
+    },
+    canTransfer: button => playReady() && !!details.get(button)?.pass,
+    transfer: button => act(details.get(button).pass),
+    aim: button => {
+      clearAim();
+      return aimSpec(details.get(button));
+    },
+    drop: release
+  });
 
   window.fanTurn = (f, p) => {
-    finishDrag();
+    handDrag.refresh();
     clearAim();
     inspectCard(null);
+    for (const cell of map.querySelectorAll('.hit')) {
+      cell.classList.add('hex');
+      cell.dataset.hex = cell.dataset.cell;
+    }
+    document.querySelectorAll('.pilots .pilot').forEach((panel, i) => {
+      const units = seat(f, i);
+      panel.dataset.player = units.length === 1 ? units[0].id : 'pair-' + i;
+      panel.querySelectorAll('.hull-row').forEach((row, j) => {
+        row.dataset.unit = units[j].id;
+        row.classList.add('hive-unit');
+      });
+    });
     const payment = f.options.find(o => o.material != null);
     const crew = seat(f, f.me);
     if (p.seat !== f.me) { hand.replaceChildren(); return; }
@@ -346,5 +450,6 @@
     zone.classList.toggle('hive-hand', split);
     hint.textContent = payment ? '在 ' + point(payment.dest) + ' 再生 · 2 能量' : '';
     hand.replaceChildren(...(split ? crew : [p]).map(q => row(f, q, q.id === p.id, split, payment)));
+    hoverSlots.refreshPointer();
   };
 })();

@@ -1,0 +1,69 @@
+/* The Beta layer is a nested SVG and moves with the live chart. */
+#map > .battle-fx {
+  width:auto;
+  height:auto;
+  pointer-events:none;
+}
+#map .fx-caption {font-family:Consolas,"Microsoft YaHei",monospace}
+#map .fx-jump-outline {filter:drop-shadow(1px 1px 1px #f6ffff)}
+#map .battle-fx .fx-shot {--fx-ink:#ff9f60}
+#map .battle-fx .fx-doubleShot {--fx-ink:#ff6889}
+#map .battle-fx .fx-impact {--fx-ink:#ff6859}
+#map .battle-fx .fx-move {--fx-ink:#63efcd}
+#map .battle-fx .fx-impact .fx-mark {animation-delay:140ms}
+#map:has(.orbit-track) #starMark {visibility:hidden}
+/* A quick first action should take precedence over the opening banner.
+   Keep its original timer running so it cannot replay when the FX end. */
+body:has(#map .battle-fx, #map .orbit-track) #turn-announcement {visibility:hidden}
+#map .tether-overlay {pointer-events:none;width:auto;height:auto}
+.battle-screen .battlefield>.log {overflow:visible}
+.battle-screen .last-play {
+  position:absolute;
+  bottom:calc(100% + 10px);
+  width:100%;
+  z-index:2;
+  pointer-events:none;
+  border:1px solid #43698c;
+  border-radius:5px;
+  background:var(--panel);
+  box-shadow:0 5px 14px #00142a60;
+}
+.battle-screen .played-heading {height:auto;min-height:0;justify-content:start}
+.battle-screen .last-play .played-face {width:min(43cqw,11dvh)}
+.battle-screen .last-play .played-source {width:min(17cqw,5dvh)}
+.battle-screen .last-play .played-parties {padding:4px 4px 6px}
+.battle-screen .last-play .played-ship b {font-size:10px}
+.battle-screen .played-face .artName {
+  inset:73% 15% 7%;
+  height:auto;
+  display:block;
+  color:white;
+  text-align:left;
+  font:750 6.3cqw/1.12 "Microsoft YaHei",sans-serif;
+  overflow:hidden;
+}
+.battle-screen .played-face .artName br {display:none}
+.battle-screen .played-face .face-text {display:block;padding-top:.65cqw;font:500 4.15cqw/1.15 "Microsoft YaHei",sans-serif}
+.battle-screen .played-face[data-face=droneSwarm] .face-text {font-size:3.6cqw}
+.battle-screen .beta-pending .played-heading {display:none}
+.battle-screen .beta-pending .played-face:not(.played-source) {width:min(38cqw,10.5dvh,116px)}
+.battle-screen .beta-pending .played-ship b {font-size:clamp(10px,4.2cqw,12px)}
+.battle-screen .beta-pending .lock-target small {margin-bottom:1px}
+.battle-screen .beta-pending .locked-parties {--portrait:min(17cqw,4.8dvh,52px);padding:4px 6px}
+.battle-screen .beta-pending .other-targets {flex-wrap:wrap}
+.battle-screen .beta-pending .other-targets .played-ship svg {display:none}
+.battle-screen .hand-deal .print-face {width:100%;height:100%}
+.battle-screen .hand-deal .print-face:not(.artMissing) .artName {display:none}
+@media(max-height:820px) {
+  .battle-screen .last-play .played-art {padding:3px}
+  .battle-screen .last-play .played-face {width:min(40cqw,8dvh)}
+  .battle-screen .last-play .played-origin,.battle-screen .last-play .played-heading {display:none}
+}
+
+body.battle-screen>.standoff-result {
+  position:fixed;z-index:45;top:clamp(159px,24vh,245px);left:50%;transform:translateX(-50%);
+  padding:11px 22px;color:#e0f2ff;box-shadow:0 4px 19px #0008
+}
+body.battle-screen>.standoff-result strong:last-child {color:#ffda8b;font-size:14px}
+body.battle-screen>.standoff-result b {display:inline-flex;align-items:center;gap:3px}
+body.battle-screen>.standoff-result .resource-token {width:19px;height:19px}

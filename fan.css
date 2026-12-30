@@ -97,29 +97,27 @@
   scrollbar-color: #4896ad #0b1d32;
   scrollbar-width: thin;
 }
-.battle-screen #hand .hand-options:has(.fan-slot:only-child) {
+.battle-screen #hand .hand-options:has(.fan-slot:only-of-type) {
   --fan-card-width: calc(var(--fan-card-height) * 448 / 615);
 }
 /* In a crowded fan the scrollbar itself must receive pointer events. */
-.battle-screen #hand .hand-options:has(.fan-slot:nth-child(9)),
-.battle-screen #hand.hands .hand-options:has(.fan-slot:nth-child(4)) { pointer-events: auto }
+.battle-screen #hand .hand-options:has(.fan-slot:nth-of-type(9)),
+.battle-screen #hand.hands .hand-options:has(.fan-slot:nth-of-type(4)),
+body:has([data-card-drop-zone]) #hand.hands .hand-options { pointer-events: auto }
 .battle-screen #hand .fan-slot {
   --fan-offset: calc(var(--fan-position) * var(--fan-spread));
   --fan-drop: calc(var(--fan-offset) * var(--fan-offset) * var(--fan-depth));
-  position: relative;
   flex: 0 0 var(--fan-step);
-  min-width: 0;
-  height: calc(100% - var(--fan-drop));
   pointer-events: auto;
 }
-.battle-screen #hand .fan-slot:last-child { flex-basis: var(--fan-card-width) }
+.battle-screen #hand .fan-slot.fan-last { flex-basis: var(--fan-card-width) }
 .battle-screen #hand button.card {
   --card-edge: #75d6e5;
   position: relative;
   display: block;
   width: 100%;
   min-width: 0;
-  height: 100%;
+  height: calc(100% - var(--fan-drop));
   margin: 0;
   padding: 0;
   border: 0;
@@ -135,7 +133,7 @@
 }
 .battle-screen #hand .card.premium { --card-edge: #d3a3ff }
 .battle-screen #hand .card.fit { --card-edge: #ffcc77 }
-.battle-screen #hand .card .print-face {
+.battle-screen #hand .card > .print-face {
   position: absolute;
   top: 5px;
   left: 0;
@@ -148,8 +146,8 @@
   transition: transform 130ms ease-out, box-shadow 130ms ease-out;
   pointer-events: none;
 }
-.battle-screen #hand .card .print-face:not(.artMissing) .artName { visibility: hidden }
-.battle-screen #hand .card .artMissing .artName {
+.battle-screen #hand .card > .print-face:not(.artMissing) .artName { visibility: hidden }
+.battle-screen #hand .card > .artMissing .artName {
   inset: 18% auto auto 12%;
   width: 3em;
   color: #d3e7ff;
@@ -157,7 +155,7 @@
   text-align: left;
   text-wrap: wrap;
 }
-.battle-screen #hand .card .artMissing .artName:has(br) { width: 4em }
+.battle-screen #hand .card > .artMissing .artName:has(br) { width: 4em }
 .print-face .fan-cost {
   position: absolute;
   left: 9%;
@@ -191,9 +189,9 @@
 .fan-caption span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
 .fan-caption kbd { font: 700 11px/1 Arial, sans-serif; color: #92effd }
 .battle-screen #hand .card[aria-disabled=true] { cursor: help }
-.battle-screen #hand .card[aria-disabled=true] .print-face { filter: saturate(.58) brightness(.78) }
+.battle-screen #hand .card[aria-disabled=true] > .print-face { filter: saturate(.58) brightness(.78) }
 .battle-screen #hand .card[aria-disabled=true] .fan-caption { color: #b4c4d1; border-color: #647788 }
-.battle-screen #hand .card:is(.selected, [data-hand-hover], :focus-visible) .print-face {
+.battle-screen #hand .card:is(.selected, [data-hand-hover], :focus-visible) > .print-face {
   outline: 2px solid #92f7ff;
   box-shadow: 0 0 0 4px #19577a, 0 5px 14px #041322bc;
   transform: translateY(calc(-1px - var(--fan-drop)));
@@ -235,13 +233,20 @@
   border-radius: 4px;
   font-size: 12px;
 }
-.battle-screen #hand .fan-slot .send {
+.battle-screen #hand .fan-transfer {
+  position: relative;
+  flex: 0 0 0;
+  pointer-events: auto;
+  --slot-width: var(--fan-step);
+}
+.battle-screen #hand .fan-last + .fan-transfer { --slot-width: var(--fan-card-width) }
+.battle-screen #hand .fan-transfer .send {
   position: absolute;
   z-index: 3;
   bottom: calc(var(--fan-caption) + 2px);
-  left: 50%;
+  left: calc(var(--slot-width) * -.5);
   transform: translateX(-50%);
-  width: min(96%, 62px);
+  width: min(calc(var(--slot-width) - 6px), 62px);
   padding: 0;
   font: 750 18px/20px Arial, sans-serif;
   color: #b1ffe7;
@@ -256,6 +261,12 @@
 }
 .fan-preview {
   position: fixed;
+  inset: auto;
+  margin: 0;
+  display: block;
+  color: #e6f1fa;
+  white-space: normal;
+  user-select: none;
   z-index: 500;
   width: min(258px, 78vw, 42vh);
   padding: 5px;
@@ -266,35 +277,57 @@
   pointer-events: none;
   text-align: center;
 }
+.fan-preview[popover]:not(:popover-open) { display:none }
+.fan-preview[popover]::before,.fan-preview[popover]::after {
+  content:"";
+  position:absolute;
+  pointer-events:auto;
+}
+.fan-preview[popover]::before { inset:0 0 var(--fan-cover) }
+.fan-preview[popover]::after { inset:0 auto var(--fan-clear) 50%; width:var(--fan-slot-width); transform:translateX(-50%) }
 .fan-preview .print-face { width: min(100%, 32vh); margin: auto }
 .fan-preview .artName { font-size: 11cqi; line-height: 1.08 }
 .fan-preview .artLong .artName { font-size: 9cqi }
-.fan-note { padding: 6px 8px; color: #e2f2ff; font: 14px/1.45 "Microsoft YaHei UI", sans-serif }
+.fan-note { display:block; padding: 6px 8px; color: #e2f2ff; font: 14px/1.45 "Microsoft YaHei UI", sans-serif }
 .fan-note b, .fan-note strong { display: block; font-size: 13px; color: #8aebff }
 .fan-note strong { color: #ffd597 }
-.fan-note div { margin-block: 4px }
+.fan-note span { display:block; margin-block: 4px }
 #map.fan-aim .hit:not(.fan-target) { cursor: default; stroke: none; fill: transparent }
 #map.fan-aim .hit.fan-target { cursor: crosshair; stroke: #ffb45d; stroke-width: 3; fill: #ff864335 }
 #map.fan-aim .hit.fan-target:hover { stroke: #fff1be; fill: #ff9b5b66 }
-.fan-ghost {
-  position: fixed;
-  inset: 0 auto auto 0;
-  z-index: 500;
-  pointer-events: none;
-  color: #ffdc9e;
-  background: #271906;
-  padding: 4px 8px;
-  font-size: 13px;
-  border: 1px solid currentColor;
-  border-radius: 4px;
+/* Hand targeting uses Beta's drag zone and animated guide. On Frontier only
+   the SVG hit paths receive the temporary range and area classes. */
+body:has([data-card-drop-zone]) :is(#tip,.fan-preview) { display:none }
+body:has([data-card-drop-zone][data-aim]) #map .hit.hex { fill: transparent; stroke: none }
+body:has([data-card-drop-zone][data-aim]) #map .hit.hex.attack-range { stroke:#bc5418; stroke-width:1.5; fill:#ff7e2736 }
+body:has([data-card-drop-zone][data-aim]) #map .hit.hex.effect-range { fill:#f5442780 }
+body:has([data-card-drop-zone][data-aim]) #map .hit.hex.selected-hex { stroke:#973109; stroke-width:3; fill:#ffbd347a }
+.battle-screen #hand .card[data-drag-source] { opacity:.4 }
+.battle-screen #hand .card:not([aria-disabled=true]) { cursor:grab }
+.battle-screen #hand .card[data-hive-side][aria-disabled=true]:has(+ .fan-transfer) { cursor:grab }
+.battle-screen .hive-hand[data-receiving=a] .hand-row[data-hive-side=a],
+.battle-screen .hive-hand[data-receiving=b] .hand-row[data-hive-side=b] {
+  outline:2px solid #7bffde;
+  background:#124656ab;
 }
-.fan-ghost.valid { color: #76ffdd; background: #052c30 }
+/* Non-targeted cards may be released anywhere inside the unobscured chart.
+   The original drag controller also rejects overlays and camera controls. */
+.battle-screen [data-card-drop-zone]:not([data-aim],[data-transfer]) {
+  inset: max(18vh, calc(var(--bar-height) + 120px)) var(--rail-width) var(--hand-height) var(--side-width);
+}
+.battle-screen:has(#hand .card[data-drag-source][aria-disabled=true])
+  [data-card-drop-zone]:not([data-aim]) { background:transparent; border:none }
+.battle-screen [data-card-drop-zone] { z-index:506 }
+.battle-screen .hand-drag-ghost { z-index:505 }
+.hand-drag-ghost .artName { font-size:11cqi; text-align:center }
+.hand-drag-ghost .artLong .artName { font-size:9cqi }
+#map .hit.hex[class="hit hex"] { cursor:grab }
 @media (max-width: 900px) {
   .battle-screen .hand-zone { --fan-card-height: 122px; padding-block: 8px; pointer-events: auto }
   .battle-screen .hand-zone.hive-hand { --fan-card-height: 103px }
   .battle-screen .hand-zone .hand-heading { flex-wrap: wrap; gap: 3px 7px }
   .battle-screen .hand-zone #peek { position: static; grid-row: 1 }
-  .battle-screen #hand .fan-slot .send { line-height: 26px }
+  .battle-screen #hand .fan-transfer .send { line-height: 26px }
   .battle-screen #hand .hand-options { --natural-step: calc(var(--fan-card-width) * .72) }
   .battle-screen #hand.hands .hand-options { --fan-card-width: min(46cqi, 108px) }
   .fan-caption kbd { display: none }

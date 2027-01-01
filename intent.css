@@ -22,16 +22,6 @@
 .map-symbols[open] .legend {gap:2px}
 .map-symbols[open] summary {position:sticky;top:0;z-index:1}
 .intent-key span {white-space:nowrap}
-#map .mob-order text {fill:#fff;font-size:6.2px}
-#map .mob-order text:nth-child(2) {font-size:5.3px;fill:#e0ebf5}
-#map .mob-order path {fill:var(--signal)}
-#map .mob-order text:last-child {fill:#081322;font:900 5.3px "Microsoft YaHei UI",sans-serif}
-#map .mob-order .mid-order,#map.intent-zoom [data-order] .compact-mob,
-#map.intent-zoom .mob-order text:nth-child(-n+2) {display:none}
-#map.intent-zoom .mob-label.mob-order,#map.intent-zoom .mob-order .mid-order {display:block}
-#map.intent-zoom .mob-order .mid-order {font-size:6.4px}
-#map.intent-zoom .mob-order path {transform:translateY(-4px) scaleY(1.4)}
-#map.intent-zoom .mob-order text:last-child {font-size:6.2px;transform:translateY(-1.4px)}
 #intentRange .scan-cell {fill:var(--field);fill-opacity:.32;stroke:var(--field);stroke-width:1.45}
 #intentRange .scan-arrow {fill:var(--field);stroke:#fff;stroke-width:1;paint-order:stroke}
 #intentRange .scan-origin,#intentRange .scan-lock {

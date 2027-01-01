@@ -190,10 +190,6 @@
     轨道肃清者:'肃清者',行星戍卫机:'戍卫机',星门封锁者:'封锁者',战场回收者:'回收者',自律维修母舰:'维修母舰',自律布雷舰:'布雷舰',
     恒星采掘阵列:'采掘阵列',战争铸造母舰:'铸造母舰',因果校正装置:'因果校正',永航号战略运输舰:'永航号',铸造无人机:'无人机',追踪机:'追踪机'
   };
-  const shortNames={
-    自律采集蜂群:'蜂群',游离蓄能单元:'蓄能',自律维修母舰:'医疗舰',
-    恒星采掘阵列:'阵列',战争铸造母舰:'铸造舰',因果校正装置:'因果仪'
-  };
   const glyph={
     自律采集蜂群:'蜂',游离蓄能单元:'能',自律深核采掘机:'矿',轨道运输舰:'运',失控维修舰:'修',
     轨道肃清者:'扫',行星戍卫机:'卫',星门封锁者:'锁',战场回收者:'收',自律维修母舰:'医',自律布雷舰:'雷',
@@ -261,15 +257,7 @@
       if(plan)node.dataset.order=plan.kind;
       node.innerHTML=`<rect x="-14" y="-10.5" width="28" height="21" rx="4" stroke="${outline}" stroke-width="${tier==="large"?1.6:1}" fill="${tier==="large"?"#733524":"#351d22"}"/>
       <text class="artMob${detailed?' compact-mob':''}${label.length===2?' short-name':''}" fill="#fff3d8" y="4.8" text-anchor="middle">${esc(label)}</text>`;
-      if(detailed && plan) {
-        const title=names[name]||name.slice(0,4);
-        node.insertAdjacentHTML('beforeend',`<g class="mob-label mob-order" text-anchor="middle">
-          <text y="-4.3">${esc(title)}</text>
-          <text y="2.2">生命 ${hp}</text>
-          <text class="mid-order" y="-1.1">${esc(shortNames[name]||title)} ${hp}</text>
-          <path d="M-13 3.8H13V8Q13 10 10 10H-10Q-13 10 -13 8Z"/>
-          <text y="9.2">${esc(plan.short)}</text></g>`);
-      }else if(detailed) node.insertAdjacentHTML('beforeend',`<g class="mob-label" text-anchor="middle">
+      if(detailed) node.insertAdjacentHTML('beforeend',`<g class="mob-label" text-anchor="middle">
         <text y="-1.4" fill="#fff4e0">${esc(names[name]||name.slice(0,4))}</text>
         <text y="6.7" fill="#ffcb88">生命 ${hp}</text></g>`);
     });

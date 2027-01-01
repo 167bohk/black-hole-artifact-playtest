@@ -15,9 +15,9 @@
 #starCircuit {fill:none;stroke:#ad96df;stroke-width:1.7;stroke-dasharray:5 3;pointer-events:none}
 #objects,#r4Routes {pointer-events:none}
 #map .artShip {filter:drop-shadow(0 1px 1px #17305ca6)}
-#map:not(.tactical) .mob-label,#map.tactical .compact-mob {display:none}
+#map:not(.show-mob-names) .mob-label,#map.show-mob-names .compact-mob {display:none}
 #map .mob-label text {font:700 6.3px "Microsoft YaHei UI",sans-serif}
-#map .mob-label text+text {font-size:5.8px}
+#map .mob-label text+text {font-size:6.1px}
 #zones path[stroke-opacity=".52"] {stroke-opacity:.92;fill-opacity:.35}
 #map .hit:hover {stroke:#195c89;fill:#195c8912}
 #map .hit.move-range,#map .hit.walk {cursor:pointer;stroke:#1b866f;stroke-width:.85;fill:url(#helm-range)}

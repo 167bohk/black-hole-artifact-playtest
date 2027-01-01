@@ -266,7 +266,7 @@ aside{padding:16px}.heading{margin:0 0 9px}
  #station{font-size:11px}
 }
 </style>
-<link rel="stylesheet" href="./beta-ui.css"><link rel="stylesheet" href="./board.css"><link rel="stylesheet" href="./starview.css"><link rel="stylesheet" href="./report.css"><link rel="stylesheet" href="./equipment.css"><link rel="stylesheet" href="./fan.css"><link rel="stylesheet" href="./bridge.css"><link rel="stylesheet" href="./motion.css"><link rel="stylesheet" href="./responses.css"><link rel="stylesheet" href="./encounters.css"><link rel="stylesheet" href="./playback.css"><style>
+<link rel="stylesheet" href="./beta-ui.css"><link rel="stylesheet" href="./board.css"><link rel="stylesheet" href="./starview.css"><link rel="stylesheet" href="./report.css"><link rel="stylesheet" href="./equipment.css"><link rel="stylesheet" href="./fan.css"><link rel="stylesheet" href="./bridge.css"><link rel="stylesheet" href="./motion.css"><link rel="stylesheet" href="./responses.css"><link rel="stylesheet" href="./encounters.css"><link rel="stylesheet" href="./playback.css"><link rel="stylesheet" href="./intent.css"><style>
 #loadingGame{position:fixed;inset:0;z-index:99999;display:grid;place-items:center;text-align:center;background:linear-gradient(#0514265e,#030a19ef),url('./assets/accretion-field.webp') center/cover}
 #loadingGame b{font-size:34px;letter-spacing:.14em}#loadingGame p{color:#d4eafa;margin:18px 0 32px}
 #loadingGame a{color:#ffc782}#loadingGame a:hover{color:white}
@@ -537,7 +537,7 @@ function inspect(key){
    parts.push(`<p style="--shade:${colors[p.race]}"><b>${who(p)}　${races[p.race]}${p.artifact?' · 持有神器':''}</b>生命 ${p.hp}/${p.max_hp}　能量 ${p.energy}/${p.max_energy}${detail?'<br>'+detail:''}<br>公开科技 · ${esc(p.tech.join('、')||'暂无')}</p>`);
  }
  f.mobs.forEach(([pos,t,tier,hp],i)=>{
-   if(here(pos))parts.push(`<p style="--shade:#ffbc87"><b>${esc(t)} · ${hp} 生命</b>${traits[t]||''}<br><strong>${esc(f.mob_info[i])}</strong>${f.plans[i]?'<br>当前指令 · '+esc(f.plans[i]):''}</p>`);
+   if(here(pos) && f.mob_intents?.[i] && window.mobDetail)parts.push(window.mobDetail(f,i));else if(here(pos))parts.push(`<p style="--shade:#ffbc87"><b>${esc(t)} · ${hp} 生命</b>${traits[t]||''}<br><strong>${esc(f.mob_info[i])}</strong>${f.plans[i]?'<br>当前指令 · '+esc(f.plans[i]):''}</p>`);
  });
  for(const [pos,t] of f.terrain)if(here(pos))parts.push('<p>'+terrain[t]+(t==='research'?' · 回合开始时满足换牌条件，可换取高级牌。':'')+'</p>');
  for(const [pos,relic] of f.loot)if(here(pos))parts.push('<p>'+(relic?'神器残骸':'可拾取掉落')+'</p>');
@@ -1618,4 +1618,4 @@ window.machinePanel=(f,p,has)=>{
  panel.hidden=false;
 };
 </script>
-<div id="turn-announcement" aria-live="polite"></div><script src="./beta-ui.js"></script><script src="./board.js"></script><script src="./starview.js"></script><script src="./report.js"></script><script src="./equipment.js"></script><script src="./fan.js"></script><script src="./bridge.js"></script><script src="./motion.js"></script><script src="./responses.js"></script><script src="./encounters.js"></script><script src="./playback.js"></script><script>act('view');</script></body></html>
+<div id="turn-announcement" aria-live="polite"></div><script src="./beta-ui.js"></script><script src="./board.js"></script><script src="./starview.js"></script><script src="./report.js"></script><script src="./equipment.js"></script><script src="./fan.js"></script><script src="./bridge.js"></script><script src="./motion.js"></script><script src="./responses.js"></script><script src="./encounters.js"></script><script src="./playback.js"></script><script src="./intent.js"></script><script>act('view');</script></body></html>

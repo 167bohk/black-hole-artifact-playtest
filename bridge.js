@@ -91,6 +91,7 @@
     '<h3>如何取胜</h3><div id="goalCopy"></div><h3>星图与手牌</h3>'+
     '<p>单击预览航线，双击移动。经过问号会停航并触发事件。击毁野怪后，驶入掉落格拾取战利品。</p>'+
     '<p>用滚轮缩放、拖动星图或按 WASD 平移。点击席位名定位舰船，点击种族名查看技能。把手牌拖到目标格或角色面板，按 Esc 取消选牌。</p>'+
+    '<p>悬停野怪查看机制和预告范围，右键固定，Esc 收起。左上「野怪意图」可定位全图任一单位。格子高亮表示影响范围或触发区域，箭头表示攻击方向或航线。锁定舰船的攻击不会因移动落空。</p>'+
     '<h3>装备栏</h3><p>制造的装备先加入手牌。点击装备牌选择安装，也可以留到以后。满栏时由你选择替换哪件装备。</p>'+
     '<p id="slotRule"></p><h3>响应设置</h3><div id="guardOptions"></div>');
   guide.querySelector('button').onclick=()=>guide.close();
@@ -417,5 +418,6 @@
     window.reportTurn(f,p);
     window.renderResponses?.(f,p);
     window.renderMotion?.(f,p);
+    window.renderIntents?.(f,p);
   };
 })();

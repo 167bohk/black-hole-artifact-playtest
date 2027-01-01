@@ -1,0 +1,85 @@
+/* Shared palette for intent badges, the map footprint and the dossier. */
+[data-order=attack]   {--signal:#ff9886;--field:#ed4936;--shade-bg:#4c1d27}
+[data-order=control]  {--signal:#c2afff;--field:#7945dc;--shade-bg:#312053}
+[data-order=reaction] {--signal:#ffd080;--field:#d67600;--shade-bg:#472a19}
+[data-order=support]  {--signal:#7ef4c4;--field:#109f77;--shade-bg:#093334}
+[data-order=passive]  {--signal:#9dd2ff;--field:#2888d5;--shade-bg:#122d4a}
+[data-order=idle]     {--signal:#c4d4e4;--field:#507398;--shade-bg:#223449}
+#map [data-order]>rect {stroke:var(--signal);fill:var(--shade-bg)}
+#map .mob-order text {fill:#fff;font-size:6.2px}
+#map .mob-order text:nth-child(2) {font-size:5.3px;fill:#e0ebf5}
+#map .mob-order path {fill:var(--signal)}
+#map .mob-order text:last-child {fill:#081322;font:900 5.3px "Microsoft YaHei UI",sans-serif}
+#map .mob-order .mid-order,#map.intent-zoom [data-order] .compact-mob,
+#map.intent-zoom .mob-order text:nth-child(-n+2) {display:none}
+#map.intent-zoom .mob-label.mob-order,#map.intent-zoom .mob-order .mid-order {display:block}
+#map.intent-zoom .mob-order .mid-order {font-size:6.4px}
+#map.intent-zoom .mob-order path {transform:translateY(-4px) scaleY(1.4)}
+#map.intent-zoom .mob-order text:last-child {font-size:6.2px;transform:translateY(-1.4px)}
+#intentRange .scan-cell {fill:var(--field);fill-opacity:.32;stroke:var(--field);stroke-width:1.45}
+#intentRange .scan-arrow {fill:var(--field);stroke:#fff;stroke-width:1;paint-order:stroke}
+#intentRange .scan-origin,#intentRange .scan-lock {
+  fill:none;stroke:#062f4a;stroke-width:2.5;filter:drop-shadow(0 0 1px #fff)
+}
+#intentRange .scan-lock {stroke:#aa0f33;stroke-dasharray:4 1.5}
+
+.board-heading #intentToggle {
+  width:max-content;pointer-events:auto;display:flex;align-items:center;gap:6px;
+  color:#b4f6ff;background:linear-gradient(102deg,#123a54,#0d2037);
+  border:1px solid #45819d;border-radius:4px;padding:4px 9px;
+  font:700 13px/1.35 "Microsoft YaHei UI",sans-serif
+}
+#intentToggle svg {width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.7}
+#intentToggle span {color:#effaff;font-variant-numeric:tabular-nums}
+#intentToggle i {border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);padding:2.5px;margin:-3px 2px 0 4px}
+#intentToggle[aria-expanded=true] i {transform:rotate(225deg);margin-top:3px}
+.board-heading #intentToggle:is([aria-expanded=true],:hover,:focus-visible) {border-color:#71f0ff;background:#174868}
+#intentList,#intentCard {
+  position:fixed;left:var(--gutter);z-index:8;padding:0;
+  background:linear-gradient(122deg,#102942fc,#071527fc);border:1px solid #436783;
+  border-radius:6px;box-shadow:0 12px 32px #020a19a8;overflow:auto;
+  scrollbar-color:#487494 #0c1b2b;scrollbar-width:thin;
+  font:13px/1.5 "Microsoft YaHei UI",sans-serif;color:#eaf3ff;
+}
+#intentList {top:191px;width:316px;max-height:calc(100dvh - 211px);overscroll-behavior:contain}
+#intentList .scan-head {display:flex;position:sticky;top:0;align-items:center;background:#12304c;
+  padding:8px 10px 8px 13px;gap:12px;border-bottom:1px solid #3d607c;z-index:1}
+.scan-head strong {font-size:16px}
+.scan-head span {color:#aed0e6;font-size:12px;flex:1}
+#intentList .scan-head button,#intentCard button {background:#10243b;color:#b7e5ff;border:1px solid #446782;
+  font-size:12px;line-height:20px;padding:1px 8px;border-radius:3px}
+#intentList .scan-head button {font-size:18px}
+#intentList .scan-rows button {
+  display:grid;grid-template-columns:auto 1fr;align-items:center;gap:2px 8px;width:100%;
+  background:none;text-align:left;border:0;border-radius:0;border-bottom:1px solid #294259;
+  border-left:3px solid var(--signal);padding:7px 10px;color:#f1f6ff;
+  font:13px/1.4 "Microsoft YaHei UI",sans-serif;scroll-margin:46px 0
+}
+#intentList .scan-rows button:is(:hover,:focus-visible) {background:#1d3e5d;outline-offset:-2px}
+.scan-rows em {justify-self:end;font-weight:700;font-style:normal;color:var(--signal)}
+.scan-rows small {color:#adcadf;font-size:11px}
+.scan-rows small+small {text-align:right}
+.scan-rows button>span {grid-column:span 2;color:#ffb291;font-size:12px}
+#intentCard {width:326px;top:50%;transform:translateY(-43%);max-height:78dvh;pointer-events:none}
+#intentCard.opposite {left:auto;right:var(--gutter)}
+#intentCard.fixed {pointer-events:auto}
+.mob-detail {border-top:3px solid var(--signal);padding:12px 14px 9px;font:13px/1.55 "Microsoft YaHei UI",sans-serif}
+#cellChoices .mob-detail {background:#0b1929;border-radius:4px;margin:6px 0}
+.scan-title,.scan-position,.scan-move>div,.scan-foot,.scan-hp {display:flex;align-items:center;justify-content:space-between;gap:6px}
+.scan-title strong {font-size:17px;color:#f5f9ff}
+.scan-title .resource-token {display:block;width:16px;height:16px}
+.scan-hp {color:#a6f5ff;font-weight:700;font-variant-numeric:tabular-nums}
+.scan-position {color:#adc6dc;font-size:12px;margin-top:1px}
+.scan-position em {color:#ffb291;font-style:normal}
+.scan-move {border:1px solid #ffffff24;background:var(--shade-bg);color:#fff;border-radius:4px;padding:8px 10px;margin:10px 0}
+.scan-move>div {color:var(--signal);font-size:12px;margin-bottom:3px}
+.scan-move strong {font-size:15px;white-space:nowrap}
+.scan-move span {text-align:right}
+.scan-line {display:grid;grid-template-columns:34px 1fr;color:#c9d9e8;gap:5px;margin-top:5px}
+.scan-line span {font-weight:700;color:#9eb6d0}
+.scan-move+.scan-line,.scan-move+.scan-line span {color:#85efcd}
+.scan-line:last-child,.scan-line:last-child span {color:#ffdb98}
+.scan-foot {border-top:1px solid #2a445c;justify-content:flex-end;padding:6px 14px;color:#aacbdd;font-size:12px}
+.scan-foot span:first-child:not(:last-child) {margin-right:auto}
+#intentCard button:hover,#intentList .scan-head button:hover {background:#235274}
+body:has(dialog[open],[data-card-drop-zone]) :is(#intentCard,#intentList) {display:none}

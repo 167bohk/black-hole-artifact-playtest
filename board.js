@@ -195,6 +195,44 @@
     轨道肃清者:'扫',行星戍卫机:'卫',星门封锁者:'锁',战场回收者:'收',自律维修母舰:'医',自律布雷舰:'雷',
     恒星采掘阵列:'星',战争铸造母舰:'铸',因果校正装置:'因',永航号战略运输舰:'航',铸造无人机:'机',追踪机:'追'
   };
+  // Fixed to the chart, outside the object layer moved by orbit effects.
+  const gates=document.createElementNS(map.namespaceURI,'g');
+  gates.id='homeGates';
+  gates.setAttribute('pointer-events','none');
+  map.append(gates);
+  const spiral=[0,120,240].map(angle=>`<g transform="rotate(${angle})">
+    <path fill="currentColor" d="M-14 3C-16-10-3-15 4-9C10-4 6 3 2 4C8-4-7-13-14 3Z"/>
+    <path fill="#f0ffff" d="M-14 3Q-13-11-1-10Q-11-8-14 3Z"/></g>`).join('');
+  map.querySelector('defs').insertAdjacentHTML('beforeend',`<g id="gate-swirl">
+    <circle r="15" fill="#06112b"/>${spiral}
+    <circle r="3.6" fill="#020716" stroke="#dafaff" stroke-width="1"/>
+  </g>`);
+  function drawGates(f){
+    const carrier=f.players.find(p=>p.artifact);
+    gates.innerHTML=(f.homeGates||[]).map((pos,seat)=>{
+      const [x,y]=xy(pos),owner=f.players.find(p=>p.seat===seat);
+      const target=carrier?.seat===seat,number=pad(seat+1);
+      const name=number+' 席出生虫洞'+(target?' · 神器返航目标':'');
+      (descriptions[pos]??=[]).push(name);
+      // A monster's intent sits above its cell. On the two north gates
+      // move the tag into the empty corner, clear of the damage number.
+      const offset=y<0 && f.mobs.some(([cell])=>String(cell)===String(pos))?Math.sign(x)*62:0;
+      // Reserve the outward margin for the tag. The local hull's pointer
+      // occupies the horizontal margin, and the ship can cover the vortex.
+      return `<g class="home-gate${target?' gate-target':''}" data-seat="${seat}"
+          role="img" aria-label="${name}" color="${colors[owner.race]}" transform="translate(${x} ${y})">
+        <use href="#gate-swirl"/>
+        <circle class="gate-rim" r="15" fill="none" stroke="currentColor" stroke-width="1.5"/>
+        ${offset?`<path d="M0 0L${offset} -26" stroke="currentColor" stroke-width="1.5"/>`:''}
+        <g transform="translate(${offset} ${Math.sign(y)*26})">
+          <rect class="gate-tag" x="-26" y="-10" width="52" height="20" rx="10"
+                fill="#06112b" stroke="currentColor" stroke-width="1.5"/>
+          <use href="#gate-swirl" transform="translate(-14 0) scale(.6)"/>
+          <text x="9" y="6.5" text-anchor="middle">${number}</text>
+          ${target?'<path fill="#ffda76" d="M-39-7L-29 0 -39 7Z M39-7L29 0 39 7Z"/>':''}
+        </g></g>`;
+    }).join('');
+  }
   const draw=chart;
   // The same event token as web_client/src/main.ts. Keep path coordinates
   // inside the existing SVG group so dragging and click targets do not move.
@@ -205,6 +243,7 @@
   chart=f=>{
     if(!gridReady)sector(f);
     draw(f);
+    drawGates(f);
     const objects=$('objects');
     // The generic stack spreads ships across the edges of the hex. Two
     // Hive halves instead sit side by side, with both labels inside it.

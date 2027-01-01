@@ -43,6 +43,9 @@
   const nav=slot('.board-heading'), legend=slot('.map-legend');
   nav.append(scene.querySelector('.map-camera'));
   const mission=place(nav,'section','mission','<button id="objective" title="定位目标"></button>');
+  const locateGate=place(mission,'button','locate-gate');
+  locateGate.id='locateGate';
+  locateGate.hidden=true;
   mission.append($('warnings'));
   const key=place(nav,'details','map-symbols','<summary>图例</summary>');
   scene.append($('artZoom'));
@@ -62,6 +65,8 @@
     '<svg width="18" height="18" viewBox="-10 -10 20 20"><use href="#beta-question"/></svg>';
   key.querySelector('.legend span:nth-child(6)').lastChild.textContent = '野怪血量';
   key.querySelector('.legend span:nth-child(6) b').textContent='矿2';
+  const gateKey=place(symbols,'span','gate-key',
+    '<b><svg viewBox="-16 -16 32 32" width="18" height="18" color="#69b5ff" aria-hidden="true"><use href="#gate-swirl"/></svg></b>出生虫洞');
   scene.classList.add('table');
   slot('.table').replaceWith(scene);
   side.className='decision-dock';
@@ -97,6 +102,8 @@
   guide.querySelector('button').onclick=()=>guide.close();
   window.gearBook?.guide($('slotRule'));
   $('goalCopy').append($('objectives'));
+  const oldGoal=$('objectives').firstChild.nodeValue;
+  const newGoal='击毁中央守护者后，先将神器洗入剩余高级牌堆，再发放击杀奖励。每次取得神器都需同步一轮。携带舰回到本席出生虫洞，同步完成后自动消耗 1 能量，向母星上传权限并获胜。敌舰同格不阻止上传。最后的幸存者也能获胜。';
   $('guardOptions').append(watch);
   guide.append($('notice'),$('shieldNote'));
   header.querySelector('.guide-button').onclick=()=>guide.showModal();
@@ -202,7 +209,7 @@
   function statusOf(q) {
     if (q.pendingBackup) return '待救援';
     if (!q.hp) return '阵亡';
-    if (q.artifact) return '持有神器';
+    // The Beta roster already labels the carrier, including Hive B.
     if (q.shield) return '护盾 '+q.shield;
     if (q.protected) return '受保护';
     if (q.race === 'cloud') return '第 '+q.altitude+' 层';
@@ -327,11 +334,28 @@
     const carrier = f.players.find(x => x.artifact);
     const sealed = f.artifact === 'sealed';
     const target = $('objective');
+    const owner = carrier || f.players.find(q=>q.seat===f.me);
+    const gate = f.homeGates?.[owner.seat];
+    const own = owner.seat === f.me;
+    gateKey.hidden = !gate;
+    $('objectives').firstChild.nodeValue = gate ? newGoal : oldGoal;
+    ending.escape = gate ? '已向母星上传神器权限' : '携带神器撤离';
+    locateGate.hidden = !gate || f.done;
+    if (gate && !f.done) {
+      const gap=ring([owner.pos[0]-gate[0],owner.pos[1]-gate[1]]);
+      const name=pad(owner.seat+1)+' 席出生虫洞';
+      locateGate.textContent=carrier ? '定位 '+pad(owner.seat+1)+' 虫洞 · '+(gap?'距 '+gap+' 格':'已抵达') : '定位 '+name;
+      locateGate.title=carrier ? who(owner)+' 舰距本席虫洞 '+gap+' 格（直线距离）' : '定位我方出生虫洞';
+      locateGate.style.color=colors[owner.race];
+      locateGate.onclick=()=>window.starview.focus(gate);
+    }
     const task = f.done ? $('phase').textContent : p.bound ? '成为最后的幸存者' : carrier ?
-      (carrier.seat === f.me ? '携神器前往最外圈' : '拦截 '+who(carrier)+' 舰') :
+      (own ? (gate ? who(carrier)+' 舰返航上传权限' : '携神器前往最外圈') : '拦截 '+who(carrier)+' 舰') :
       sealed ? '击毁中央守护者' : f.artifact === 'deck' ? '抽高级牌寻找神器' : '拾取掉落的神器';
-    const detail = p.bound ? '已锚定，无法获得神器' : sealed ? $('boss').textContent.split(' · ')[0] :
-      carrier?.seat === f.me ? (carrier.syncing?'同步中，留 1 能量撤离':'已同步，留 1 能量撤离') : $('core').textContent;
+    const detail = f.done ? ending[f.ending] : carrier && gate ?
+      (carrier.syncing?'神器同步中':'神器已同步')+(own?' · 预留 1 能量':' · 同格无法阻止上传') :
+      p.bound ? '已锚定，无法获得神器' : sealed ? $('boss').textContent.split(' · ')[0] :
+      carrier && own ? (carrier.syncing?'同步中，留 1 能量撤离':'已同步，留 1 能量撤离') : $('core').textContent;
     target.innerHTML = '<strong>'+esc(task)+'</strong><span>'+esc(detail)+'</span>';
     target.onclick = () => carrier ? window.starview.focus(carrier.pos) :
        sealed ? window.starview.focus([0,0]) : window.starview.fit();

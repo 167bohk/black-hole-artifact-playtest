@@ -9,22 +9,24 @@
   // Preserve both command boundaries. An unmarked WEB-16 transcript predates
   // PvE beams and manual fitting, but may already contain immediate echoes.
   function resume(){
-    for(const version of [16,15,12]){
+    // Bot routes diverge before the final move, so never switch an existing
+    // match to home gates halfway through its command history.
+    for(const version of [17,16,15,12]){
       let raw;
       try{raw=localStorage.getItem(key(version))}catch{break}
       if(raw===null)continue;
       const saved=JSON.parse(raw);
-      if(version===16){
+      if(version>=16){
         const {history,legacyCount,legacySlots}=saved;
         if(!Array.isArray(history)||!Number.isInteger(legacyCount)||typeof legacySlots!=='boolean')throw Error('Invalid save');
         const {patchCount=history.length}=saved;
         if(!Number.isInteger(patchCount)||legacyCount<0||legacyCount>patchCount||patchCount>history.length)throw Error('Invalid save');
-        return {history,legacyCount,legacySlots,patchCount};
+        return {history,legacyCount,legacySlots,patchCount,homeGate:version===17};
       }
       if(!Array.isArray(saved))throw Error('Invalid legacy save');
-      return {history:saved,legacyCount:saved.length,legacySlots:version===12,patchCount:saved.length};
+      return {history:saved,legacyCount:saved.length,legacySlots:version===12,patchCount:saved.length,homeGate:false};
     }
-    return {history:[],legacyCount:0,legacySlots:false,patchCount:0};
+    return {history:[],legacyCount:0,legacySlots:false,patchCount:0,homeGate:true};
   }
   const overlay=document.createElement('div');
   overlay.id='loadingGame';
@@ -48,7 +50,7 @@
       return;
     }
     if(data.history){
-      try{localStorage.setItem(key(16),JSON.stringify({...save,history:data.history}))}catch{}
+      try{localStorage.setItem(key(save.homeGate?17:16),JSON.stringify({...save,history:data.history}))}catch{}
     }
     const done=waiting;
     waiting=null;

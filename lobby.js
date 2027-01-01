@@ -242,7 +242,7 @@
     panel.className = 'room-lobby quick-rules';
     panel.innerHTML = `<section class="room-form">
       <header class="room-form-heading"><h2>${t('试玩规则','Playtest Rules')}</h2><button>${t('关闭','Close')}</button></header>
-      <p>${t('击毁中央守护者后，神器会洗入高级牌堆。持有神器并完成一轮同步后，在第 12 圈花 1 能量撤离。成为最后的幸存者也能获胜。','Defeat the Guardian to shuffle the Artifact into the premium deck. Hold it for one full round, then spend 1 energy to escape from ring 12. The last surviving pilot also wins.')}</p>
+      <p>${t('击毁中央守护者后，神器洗入高级牌堆。每次取得神器都需同步一轮。携带舰回到自己的出生虫洞，同步完成后自动花 1 能量向母星上传权限并获胜。敌舰同格不阻止上传。最后的幸存者也能获胜。','Defeat the Guardian to shuffle the Artifact into the premium deck. Each acquisition takes a full round to sync. Once synced, the carrier automatically spends 1 energy at its own starting wormhole to upload control to its homeworld and win. Enemies on that hex cannot block the upload. The last surviving pilot also wins.')}</p>
       <p>${t('点绿色格移动，经过问号会触发事件。指向野怪查看预告。击毁后驶入掉落格拾取战利品。','Click a green hex to move. Entering a question mark triggers an event. Inspect enemies for warnings. Move onto their wreckage to claim loot.')}</p>
       <p>${t('拖动手牌到目标出牌，按 Esc 取消。可用两张实体手牌制造装备。基础装备栏数等于生命上限，蜂巢每舰、二维生命每面各自计算。','Drag cards onto targets. Esc cancels. Craft equipment with two physical hand cards. Each ship or planar face has one base slot per point of maximum HP.')}</p>
       <p>${t('用滚轮缩放，拖动地图或按 WASD 平移。点顶部席位定位舰船。回合和响应操作在右侧。','Scroll to zoom. Drag or use WASD to pan. Click a pilot to find their ship. Turn actions and responses appear on the right.')}</p>

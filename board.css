@@ -21,6 +21,10 @@
 }
 #map[data-art] > g > path[fill-opacity=".83"] {fill-opacity:.74}
 #map .artSprite,#map .artShip {pointer-events:none}
+#map .home-gate text {font:800 18px Arial,sans-serif;fill:currentColor;stroke:none}
+#map .gate-target .gate-tag,#map .gate-target .gate-rim {stroke:#ffdb74;stroke-width:2.6}
+#map .gate-target .gate-tag {fill:#35220d}
+#map .gate-target text {fill:#fff3bd}
 #map .artSprite {overflow:hidden}
 /* Beta centres HTML markers with percentages. The SVG chart has already
    translated each marker to its hex in map coordinates. */

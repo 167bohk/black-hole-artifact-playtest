@@ -59,6 +59,10 @@ body.battle-screen dialog button {border-radius:3px}
 .mission button#objective{background:none;padding:0;gap:2px;display:grid;justify-content:start;border:0;text-align:left}
 .mission #objective strong{font-size:12px}
 .mission #objective span{color:#fdd697;font-size:11px}
+.mission .locate-gate {margin:5px 0 0;padding:4px 8px;background:#0c1b30ef;
+  border:1px solid #44677f;border-radius:4px;cursor:pointer;font:600 12px/1.4 "Microsoft YaHei UI",sans-serif}
+.mission .locate-gate:is(:hover,:focus-visible) {border-color:currentColor;background:#17314b}
+.map-symbols .gate-key[hidden],.mission .locate-gate[hidden] {display:none}
 .board-heading .map-legend span+span::before{content:'⬢';margin-right:4px;color:#81e9ce}
 #warnings {font-size:12px;background:#0b1b30e8;border:1px solid #35506a;padding:6px 9px;margin:8px 0;border-radius:4px}
 #warnings .heading,#warningKey {display:none}

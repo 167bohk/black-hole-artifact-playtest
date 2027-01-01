@@ -52,7 +52,8 @@
       case '接力修复': return `${pilot(a)} 用 ${Number(c)} 张修复救回 ${pilot(b)}`;
       case '沉没': return `${pilot(a)} 沉没${c ? '，神器掉落' : ''}`;
       case '神器': return `${pilot(a)} 取得神器，能量清零`;
-      case '神器同步': case '等待同步': return `${pilot(a)} 正在同步神器，暂不能撤离`;
+      case '神器同步': return `${pilot(a)} 正在同步神器，需要一整轮`;
+      case '等待同步': return `${pilot(a)} 已抵达，等待神器同步完成`;
       case '应急推进': return `${pilot(a)} 获得应急推进`;
       case '能量衰减': return `${pilot(a)} 能量衰减，可用能量 ${Number(b)}`;
       case '跳摸': return `${pilot(a)} 本回合跳过摸牌`;
@@ -75,6 +76,7 @@
       case '重返': return `${pilot(a)} 重返战场`;
       case '增援': return `${pilot(a,true)} 等待增援，跳过 ${Number(b)} 个回合`;
       case '撤离': return `${pilot(a)} 携神器撤离`;
+      case '权限上传': return `${pilot(a)} 消耗 1 能量，通过出生虫洞向母星上传了神器权限`;
       default: return '';
     }
   }

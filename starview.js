@@ -89,6 +89,7 @@
     mark.style.display = hull ? '' : 'none';
     locate.disabled = !hull || orbit();
     const scale = map.getScreenCTM()?.a || 1;
+    window.sizeIntentBadges?.(scale);
     map.classList.toggle('tactical',scale >= 1.75);
     map.classList.toggle('intent-zoom',scale >= 1.18 && scale < 1.75);
     map.classList.toggle('overview',scale < 1.05);

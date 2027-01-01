@@ -33,6 +33,62 @@
 #protocol.encounter.routeMap .encounter-hero {padding-block:15px}
 #protocol.encounter.routeMap .encounter-hero p {max-width:36em}
 #protocol.encounter.routeMap .encounter-hero h2 {font-size:24px;margin:7px 0}
+#protocol.encounter .encounter-map {
+  float:right;margin:0 0 8px 14px;color:#a5f5ff;background:#0a2138dc;border:1px solid #5897af;
+  font:600 14px/1.4 "Microsoft YaHei UI",sans-serif;padding:7px 14px;border-radius:4px;
+}
+#protocol.encounter .encounter-map:hover {background:#185275;color:white}
+#resume-encounter:not([hidden]) {
+  display:block;width:100%;white-space:normal;padding:10px 6px;
+  background:#fcd18b;color:#251800;font:700 14px/1.5 "Microsoft YaHei UI",sans-serif;
+  border:0;border-radius:0;
+}
+#resume-encounter:not([hidden]):hover {background:#ffe6b5}
+#sidebar:has(#resume-encounter:not([hidden])) #orderHelp {display:none}
+#protocol.encounter.simulation {width:min(835px,95vw);--pad:22px}
+#protocol.encounter.simulation.routeMap {width:min(1050px,96vw)}
+#protocol.encounter.simulation .encounter-hero {padding-block:17px;margin-bottom:15px}
+#protocol.encounter.simulation .encounter-hero h2 {font:26px var(--display-type);margin:7px 0}
+#protocol.encounter.simulation .encounter-hero p {max-width:38em;font-size:14px}
+#protocol.simulation:not(.route8) #protocolBody {
+  display:grid;grid-template-columns:minmax(330px,1fr) minmax(0,1.08fr);gap:20px;
+}
+#protocol.simulation .sim-options>p {margin-top:0;color:#c0d9ea}
+#protocol.simulation .sim-options>p b {color:#ffda92}
+#protocol.simulation .sim-options button {display:block;padding:12px 15px;white-space:normal}
+#protocol.simulation .sim-options button b {color:#8de6ef;font:17px var(--display-type)}
+#protocol.simulation .sim-options button small {line-height:1.55;color:#d7e7f4}
+#protocol.simulation .desk8:has(.opponent-preview) {
+  align-items:start;grid-template-columns:1fr .83fr minmax(325px,1.08fr);gap:13px;
+}
+#protocol.simulation #inset8 {height:clamp(200px,34vh,298px)}
+#protocol.simulation .menu8 button {padding:12px}
+#protocol.simulation .menu8:has(button:hover) button:focus-visible:not(.lit8) {
+  outline:none;background:#11283f;border-color:#3d647d;
+}
+#protocol .opponent-info {
+  display:grid;align-content:start;gap:9px;color:#cee1f5;font:14px/1.45 "Microsoft YaHei UI",sans-serif;
+  margin:0;padding:0;font-variant-numeric:tabular-nums;max-height:55dvh;overflow:auto;scrollbar-width:thin;
+}
+.opponent-title,.opponent-line {display:flex;align-items:center;justify-content:space-between;gap:8px}
+.opponent-title strong {font:19px var(--display-type);color:var(--fleet)}
+.opponent-title span {font-size:13px;color:var(--fleet)}
+.opponent-hull {background:#09192c;border:1px solid #2a445d;border-radius:4px;padding:10px 12px}
+.opponent-hull[data-primary=true] {border-color:var(--fleet);box-shadow:inset 3px 0 var(--fleet)}
+.opponent-line b {color:var(--fleet);font-size:14px}
+.opponent-line span,.opponent-load,.opponent-tech {color:#c4d8ea;font-size:13px}
+.opponent-tech b {color:white}
+.opponent-load strong {color:#ffd38a;margin-left:12px}
+.opponent-meters {display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:7px 0}
+#protocol .opponent-meters .pilot-meter {display:grid;grid-template-columns:1fr auto;gap:3px;align-items:center}
+#protocol .opponent-meters .meter-label {font-size:12px;color:#abcbdf}
+#protocol .opponent-meters .meter-reading,#protocol .opponent-meters .meter-reading small {font-size:14px;color:white}
+#protocol .opponent-meters .token-track {--token-size:16px;display:flex;justify-content:flex-start;gap:0;grid-column:1/-1}
+#protocol .opponent-meters .meter-energy .token-track {--token-size:18px}
+@media(max-width:930px) {
+  #protocol.simulation .desk8:has(.opponent-preview) {grid-template-columns:1fr 1.2fr}
+  #protocol.simulation .desk8:has(.opponent-preview) .inset8 {display:none}
+}
 #encounter-log {width:570px;max-width:90vw;max-height:78vh;padding:0 22px 22px}
 #encounter-log::backdrop {background:#01091ac4}
 #encounter-log .row {position:sticky;top:0;padding:16px 0;background:#122840;display:flex;justify-content:space-between;align-items:center}

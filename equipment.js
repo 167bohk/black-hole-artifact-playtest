@@ -66,7 +66,8 @@
     dlg.classList.toggle('with-rules',hasHelp);
     panel.hidden = !hasHelp;
     if (!picks.length) return;
-    dlg.querySelector('p').textContent = hasHelp ? '指向装备查看词条，点击选择。' : '点击选择装备。';
+    dlg.querySelector('p').textContent = (hasHelp ? '悬停查看词条。' : '') +
+      '点击一件加入手牌，想安装时再打出。';
     [...list.children].forEach((button,i)=>{
       const name = picks[i].gear;
       button.querySelector('small').innerHTML = mark(notes[name] || '');

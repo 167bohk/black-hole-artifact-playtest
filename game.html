@@ -266,7 +266,7 @@ aside{padding:16px}.heading{margin:0 0 9px}
  #station{font-size:11px}
 }
 </style>
-<link rel="stylesheet" href="./beta-ui.css"><link rel="stylesheet" href="./board.css"><link rel="stylesheet" href="./starview.css"><link rel="stylesheet" href="./report.css"><link rel="stylesheet" href="./equipment.css"><link rel="stylesheet" href="./fan.css"><link rel="stylesheet" href="./bridge.css"><link rel="stylesheet" href="./motion.css"><link rel="stylesheet" href="./responses.css"><link rel="stylesheet" href="./encounters.css"><style>
+<link rel="stylesheet" href="./beta-ui.css"><link rel="stylesheet" href="./board.css"><link rel="stylesheet" href="./starview.css"><link rel="stylesheet" href="./report.css"><link rel="stylesheet" href="./equipment.css"><link rel="stylesheet" href="./fan.css"><link rel="stylesheet" href="./bridge.css"><link rel="stylesheet" href="./motion.css"><link rel="stylesheet" href="./responses.css"><link rel="stylesheet" href="./encounters.css"><link rel="stylesheet" href="./playback.css"><style>
 #loadingGame{position:fixed;inset:0;z-index:99999;display:grid;place-items:center;text-align:center;background:linear-gradient(#0514265e,#030a19ef),url('./assets/accretion-field.webp') center/cover}
 #loadingGame b{font-size:34px;letter-spacing:.14em}#loadingGame p{color:#d4eafa;margin:18px 0 32px}
 #loadingGame a{color:#ffc782}#loadingGame a:hover{color:white}
@@ -313,7 +313,7 @@ aside{padding:16px}.heading{margin:0 0 9px}
 <div class="heading">战况记录<small>最近在上</small></div><div id="log"></div>
 </aside></main>
 <footer><span id="message" role="status">正在连接本地沙盒…</span><div id="orders"></div></footer>
-<dialog id="offers"><h2 id="offerTitle"></h2><p class="small">制造花费两张同级牌。有空栏时直接安装，满栏、改造或锚定时先放入手牌，再点选安装。</p><div id="offerList"></div></dialog>
+<dialog id="offers"><h2 id="offerTitle"></h2><p class="small">制造花费两张同级牌。选取一件装备，可从手牌中点选未安装的装备。</p><div id="offerList"></div></dialog>
 <dialog id="cellMenu"><div class="row"><h2 id="cellTitle"></h2><button id="cancel">取消</button></div><div id="cellChoices"></div></dialog>
 <dialog id="report" aria-labelledby="reportTitle">
 <div class="row"><h2 id="reportTitle">保存试玩记录</h2><button id="dismissPlay">关闭</button></div>
@@ -710,6 +710,11 @@ function fitMenu(index){
  window.gearBook?.explain($('cellChoices'),item,p.handTraits?.[index],raw.startsWith('~'));
  $('cellMenu').showModal();
 }
+function beamTargets(f,o){
+ const hulls=(o.hits||o.victims||[]).map(i=>name(f,i));
+ const mobs=(o.mobHits||[]).map(i=>f.mobs[i]?.[1]).filter(Boolean);
+ return hulls.concat(mobs).join('、');
+}
 function skillTarget(o){
  const f=state, p=ship(f,f.active);
  let label=cards[o.skill], summary='';
@@ -720,8 +725,11 @@ function skillTarget(o){
  }else if(o.slot!=null){
    label='赋予自复制 · '+p.gear[o.slot];summary='第 '+(o.slot+1)+' 栏';
  }else if(o.pair){
-   label=o.pair.map(point).join(' → ');summary=o.hits.map(i=>who(ship(f,i))).join('、')+' 舰';
-   if(o.hits.some(i=>ship(f,i).seat===state.me))summary+=' · 波及本席';
+   label=o.pair.map(point).join(' → ');
+   const warning=[o.hits.some(i=>ship(f,i).seat===(f.me??0))&&'波及本席',
+                  o.wakesBoss&&'将唤醒守护者'].filter(Boolean).join(' · ');
+   return button(o.key,'<b>'+esc(label)+(warning?'<small>'+warning+'</small>':'')+
+     '</b><em>'+esc(beamTargets(f,o))+'</em>','choice beam-choice');
  }else if(o.skill==='supplyCrate')label=o.level?'摸 1 张高级牌':'摸 3 张基础牌';
  else if(o.skill==='foresight')label=o.level?'查看高级牌堆顶 1 张':'查看基础牌堆顶至多 3 张';
  return button(o.key,`<b>${esc(label)}</b><em>${esc(summary)}</em>`,'choice');
@@ -736,7 +744,8 @@ function skillMenu(skill){
  }
  if(opts[0].key==='skill:'+skill){act(opts[0].key);return}
  $('cellTitle').textContent=cards[skill]+(costs[skill]?' · '+(ship(state,state.active).zero?0:costs[skill])+' 能量':'');
- const help={plunder:'随机掠夺 1 张牌，并夺取 1 能量。锚定席无法掠夺神器。',signalInterference:'目标下次跳过摸牌。',energyDrain:'目标下回合开始时能量归零。',magneticTether:'将目标与本舰锁定。距离超过 5 格会断裂。',standoff:'先选目标，随后双方同时暗选。双方支付 0 至 2 能量，低者受差值伤害，平手双方各受 1 点伤害。',breacherMissile:'目标随机弃 1 张牌。',voidPhase:'为目标抵消下一次伤害。',ancientDefenseBeam:'选择一对空间站。右侧为沿线舰船，须弃射击或承受 1 点地形伤害。'};
+ const help={plunder:'随机掠夺 1 张牌，并夺取 1 能量。锚定席无法掠夺神器。',signalInterference:'目标下次跳过摸牌。',energyDrain:'目标下回合开始时能量归零。',magneticTether:'将目标与本舰锁定。距离超过 5 格会断裂。',standoff:'先选目标，随后双方同时暗选。双方支付 0 至 2 能量，低者受差值伤害，平手双方各受 1 点伤害。',breacherMissile:'目标随机弃 1 张牌。',voidPhase:'为目标抵消下一次伤害。'};
+ if(opts[0].pair)help[skill]=window.frontierTips?.ancientDefenseBeam||'连接两座空间站。沿线舰船各弃 1 张射击，否则受到 1 点地形伤害。';
  if(state.expanded){
    help.signalInterference+='同一艘船不会连续两回合被跳过摸牌。';
    help.energyDrain+='连续两轮中招或同时跳摸时，保留 1 能量。';
@@ -795,11 +804,11 @@ async function act(action){
      const first=state&&action!=='restart'?state.round:data.state.round;
      for(let i=first;i<=data.state.round;i++)rowFor(i);
    }
-   state=data.state;aiming=false;render();
+   if(res.ok)await window.playBots(state,data.state);state=data.state;aiming=false;render();
    if(data.error)message(data.error,true);
    else if(action==='guard:on'||action==='guard:off')message(state.guard?'下次起自选防御。':'后续自动抵挡单发射击与野怪。');
    else if(action.startsWith('watch:'))message('旁观提示设置已更新，从下一次新反制起生效。');
-   else tableMessage(state);return res.ok && !data.error;
+   else tableMessage(state,action);return res.ok && !data.error;
  }catch(e){
    if(received)renderFailure(e);
    else message(e instanceof TypeError?'连接中断，请刷新页面重试或返回大厅。':e.message,true);
@@ -1085,7 +1094,7 @@ async function poll(){
    failures=0;tick(true);
    for(let i=before.round;i<=f.round;i++)rowFor(i);
    if(f.options.length||f.done){$('report').close();$('cellMenu').close()}
-   state=f;aiming=false;render();tableMessage(f);tick();
+   busy=true;try{await window.playBots(before,f);state=f;aiming=false;render();tableMessage(f)}finally{busy=false;tick()}
  }catch(e){
    if(received)renderFailure(e);
    else if(++failures>=2)message('连接暂时中断，正在重试。',true);
@@ -1609,4 +1618,4 @@ window.machinePanel=(f,p,has)=>{
  panel.hidden=false;
 };
 </script>
-<div id="turn-announcement" aria-live="polite"></div><script src="./beta-ui.js"></script><script src="./board.js"></script><script src="./starview.js"></script><script src="./report.js"></script><script src="./equipment.js"></script><script src="./fan.js"></script><script src="./bridge.js"></script><script src="./motion.js"></script><script src="./responses.js"></script><script src="./encounters.js"></script><script>act('view');</script></body></html>
+<div id="turn-announcement" aria-live="polite"></div><script src="./beta-ui.js"></script><script src="./board.js"></script><script src="./starview.js"></script><script src="./report.js"></script><script src="./equipment.js"></script><script src="./fan.js"></script><script src="./bridge.js"></script><script src="./motion.js"></script><script src="./responses.js"></script><script src="./encounters.js"></script><script src="./playback.js"></script><script>act('view');</script></body></html>

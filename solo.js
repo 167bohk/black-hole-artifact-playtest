@@ -6,8 +6,8 @@
   const valid=['machine','cloud','hive','planar','devoted'].includes(race)&&/^\d{1,10}$/.test(seed||'');
   const url='./game.html?race='+race+'&seed='+seed;
   const key=version=>'frontier.solo.'+version+'.'+race+'.'+seed;
-  // Keep pre-15 racks for the whole game. Only the imported prefix used
-  // deferred echoes. Preserve its exact boundary through subsequent reloads.
+  // Preserve both command boundaries. An unmarked WEB-16 transcript predates
+  // PvE beams and manual fitting, but may already contain immediate echoes.
   function resume(){
     for(const version of [16,15,12]){
       let raw;
@@ -17,12 +17,14 @@
       if(version===16){
         const {history,legacyCount,legacySlots}=saved;
         if(!Array.isArray(history)||!Number.isInteger(legacyCount)||typeof legacySlots!=='boolean')throw Error('Invalid save');
-        return {history,legacyCount,legacySlots};
+        const {patchCount=history.length}=saved;
+        if(!Number.isInteger(patchCount)||legacyCount<0||legacyCount>patchCount||patchCount>history.length)throw Error('Invalid save');
+        return {history,legacyCount,legacySlots,patchCount};
       }
       if(!Array.isArray(saved))throw Error('Invalid legacy save');
-      return {history:saved,legacyCount:saved.length,legacySlots:version===12};
+      return {history:saved,legacyCount:saved.length,legacySlots:version===12,patchCount:saved.length};
     }
-    return {history:[],legacyCount:0,legacySlots:false};
+    return {history:[],legacyCount:0,legacySlots:false,patchCount:0};
   }
   const overlay=document.createElement('div');
   overlay.id='loadingGame';

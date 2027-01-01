@@ -40,7 +40,7 @@
     magneticTether: '将目标与本舰锁定，距离超过 5 格时断裂。',
     droneSwarm: '指定中心格，半径 2 格内所有舰船与野怪受到 2 点伤害，舰船可闪避。',
     standoff: '双方暗付 0 至 2 能量。低者受到差值伤害，平手则各受 1 点伤害。',
-    ancientDefenseBeam: '连接两座空间站。沿线舰船须弃一张射击，否则受到 1 点地形伤害。',
+    ancientDefenseBeam: '连接两座空间站。沿线野怪各受 1 点伤害。沿线舰船各弃 1 张射击，否则受 1 点地形伤害。',
     harvestDay: '从本席开始，每个仍有舰船的席位各摸 1 张基础牌。',
     foresight: '查看基础牌堆顶至多 3 张牌或高级牌堆顶 1 张牌。',
     fuelTank: '获得 2 点能量。',
@@ -122,6 +122,7 @@
     } else if (cost > p.energy_pool) {
       info.hint = '能量不足 · 当前可用 ' + p.energy_pool;
     } else if (key === 'repair' && p.hp >= p.max_hp) info.hint = '本舰生命已满';
+    else if (key === 'ancientDefenseBeam') info.hint = '没有空间站连线能命中敌舰或野怪';
     else if (key === 'clone') info.hint = '没有可标记的基础装备';
     else if (key === 'jump' && p.anchored) info.hint = '本舰已锚定，无法跃迁';
     else info.hint = '当前没有符合条件的目标';
@@ -414,7 +415,7 @@
     if (!choices.length) return;
     if (!beam && choices.length === 1) return act(choices[0].key);
     $('cellTitle').textContent = info.name + (beam ? ' · 选择另一座空间站' : ' · 选择目标');
-    $('cellChoices').innerHTML = choices.map(skillTarget).join('');
+    $('cellChoices').innerHTML = (beam ? '<p>'+tips.ancientDefenseBeam+'</p>' : '')+choices.map(skillTarget).join('');
     $('cellMenu').showModal();
   }
 

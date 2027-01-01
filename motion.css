@@ -16,7 +16,7 @@
    Keep its original timer running so it cannot replay when the FX end. */
 body:has(#map .battle-fx, #map .orbit-track) #turn-announcement {visibility:hidden}
 #map .tether-overlay {pointer-events:none;width:auto;height:auto}
-.battle-screen .battlefield>.log {overflow:visible}
+.battle-screen .battlefield>.log {position:relative;overflow:visible}
 .battle-screen .last-play {
   position:absolute;
   bottom:calc(100% + 10px);

@@ -84,7 +84,7 @@
   let previous, html = '', scroll = 0;
   log.addEventListener('scroll', () => { scroll = log.scrollTop; });
   window.reportTurn = f => {
-    if (!previous || previous.me !== f.me || previous.revision !== f.revision || f.revision == null) {
+    if (!previous || previous.me !== f.me || previous.revision !== f.revision || previous.step !== f.playStep || f.revision == null) {
       const totals = new Map(seat(f,f.me).map(p => [p.id, [p.hp, p.energy, p.hand.length]]));
       html = '';
       if (previous?.me === f.me && f.revision > previous.revision) {
@@ -96,7 +96,7 @@
           if (delta.length) html += entry(f, f.round, pilot => `${pilot(id)} 净变化 · ${delta.join(' ')}`);
         }
       }
-      previous = {me:f.me, revision:f.revision, totals};
+      previous = {me:f.me, revision:f.revision, step:f.playStep, totals};
       html += f.logs.slice().reverse().map(line => entry(f,line[0],pilot => describe(line,pilot))).join('');
       if (!html) html = entry(f,f.round,() => '四方舰队已抵达。');
       scroll = 0;

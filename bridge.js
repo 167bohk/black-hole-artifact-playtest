@@ -91,7 +91,8 @@
     '<h3>如何取胜</h3><div id="goalCopy"></div><h3>星图与手牌</h3>'+
     '<p>单击预览航线，双击移动。经过问号会停航并触发事件。击毁野怪后，驶入掉落格拾取战利品。</p>'+
     '<p>用滚轮缩放、拖动星图或按 WASD 平移。点击席位名定位舰船，点击种族名查看技能。把手牌拖到目标格或角色面板，按 Esc 取消选牌。</p>'+
-    '<h3>装备栏</h3><p id="slotRule"></p><h3>响应设置</h3><div id="guardOptions"></div>');
+    '<h3>装备栏</h3><p>制造的装备先加入手牌。点击装备牌选择安装，也可以留到以后。满栏时由你选择替换哪件装备。</p>'+
+    '<p id="slotRule"></p><h3>响应设置</h3><div id="guardOptions"></div>');
   guide.querySelector('button').onclick=()=>guide.close();
   window.gearBook?.guide($('slotRule'));
   $('goalCopy').append($('objectives'));
@@ -343,7 +344,7 @@
     $('slots').title=rule;
     const acting = f.actor < 0 ? null : seat(f, f.actor)[0];
     $('roundNumber').textContent = pad(f.round);
-    $('phaseText').textContent = f.done ? '对局结束' : f.locked ? '等待揭晓' :
+    $('phaseText').textContent = f.playStep ? (acting?'电脑行动':'轮末结算') : f.done ? '对局结束' : f.locked ? '等待揭晓' :
       f.prompt && f.options.length ? '请响应' : standby(f) ? (acting ? '等待行动' : '轮末结算') :
       f.options.some(o=>o.key==='draw:cards') ? '摸牌阶段' : '你的行动';
     const shown = standby(f) ? acting : p;
@@ -379,11 +380,18 @@
     }
   }
   const defaultMessage = tableMessage;
-  tableMessage = f => {
+  tableMessage = (f, action='') => {
     if (f.done || f.locked || f.prompt || standby(f) || f.options.some(o=>o.key==='draw:cards')) {
       defaultMessage(f);
     } else if (aiming) {
       message('点高亮目标发动技能，或取消瞄准。');
+    } else if (action.startsWith('pick:')) {
+      const hand = ship(f, f.active)?.hand, card = hand?.at(-1);
+      const canFit = f.options.some(o=>o.install && o.index === hand?.length-1);
+      message(/^(eq|adv):/.test(card) ? '「'+card.split(':')[1]+'」已加入手牌。'+
+        (canFit ? '点击该牌安装，或留到以后。' : '暂时无法安装，点击该牌查看条件。') : '制造完成。');
+    } else if (action.startsWith('install:')) {
+      message('装备已安装。');
     } else {
       message('');
     }

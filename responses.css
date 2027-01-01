@@ -29,6 +29,11 @@
 .foresight-result header,.foresight-result footer{position:static;width:auto;height:auto;padding:0;border:0;background:none}
 .foresight-result .artFace{width:100%}
 #cellChoices .foresight-choice{border:0;background:transparent;padding:8px 0}
+#cellMenu:has(.beam-choice){width:700px;max-width:94vw}
+#cellChoices .beam-choice{gap:16px;padding:9px 12px}
+#cellChoices .beam-choice b{flex:none;white-space:nowrap;font-variant-numeric:tabular-nums}
+#cellChoices .beam-choice small{display:block;color:#ffbf78;font-size:12px;margin-top:3px}
+#cellChoices .beam-choice em{font:14px/1.5 "Microsoft YaHei UI",sans-serif;color:#d0e3f3;word-break:keep-all}
 .foresight-choice .operation-actions{gap:7px}
 .foresight-choice button {min-height:39px}
 .foresight-choice .resource-token{width:22px;height:22px}

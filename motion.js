@@ -34,7 +34,7 @@
         eliminated:!pilot.hp, hand:[]};
     }
     return {seat:'p'+(f.me+1), shipId:idOf(p), revision:f.revision, handCounts:{},
-      state:{players, log:[]}, settings:{botStepMs:1550}, roomMusic:{serverNow:Date.now()}};
+      state:{players, log:[]}, settings:{botStepMs:f.readMs || 1550}, roomMusic:{serverNow:Date.now()}};
   };
   const playOf = (f,cardId,actor,target) => {
     const caster = ship(f,actor);
@@ -65,10 +65,21 @@
   stage.hidden = true;
   document.querySelector('.battlefield>.log').append(stage);
   const display = new ui.PlayedCards(face);
+  // Beta's own card timer runs independently of paused presentation time.
+  // Hold its painted face until the viewer advances to the next step.
+  let held;
+  window.holdPlayedCard=hold=>{
+    if(!hold){held?.remove();held=null;stage.style.visibility='';return;}
+    if(held||stage.hidden)return;
+    held=stage.cloneNode(true);
+    held.setAttribute('aria-hidden','true');
+    held.classList.add('paused-card');
+    stage.after(held);
+    stage.style.visibility='hidden';
+  };
   function showPlay(f,p,plays,prev) {
     if (f.prompt || f.done) {display.reset(); return;}
     if (!plays.length) return;
-    display.reset();
     const [seq,id,actor,target,,pos] = plays.at(-1);
     const play = playOf(f,id,actor,target);
     if (!play) return;
@@ -78,7 +89,8 @@
       play.source = playOf(f,origin[1],origin[2],origin[3]);
     }
     colorsFor(stage,f);
-    room.cardPlays = [{revision:f.revision, at:room.roomMusic.serverNow, plays:[play]}];
+    room.revision=seq;
+    room.cardPlays = [{revision:seq, at:room.roomMusic.serverNow, plays:[play]}];
     display.attach(stage,room);
     // A PvE shot is public even though the target has no pilot portrait.
     const to = stage.querySelector('.played-no-target b');
@@ -280,7 +292,8 @@
         case '升级舰体': case '制造': case '科技': emit('equip',at); break;
       }
     }
-    const moves = f.moves || [];
+    for (const actor of f.crafted || []) emit('equip',ship(f,actor).pos);
+    const moves = window.botTail?.get(f)?.moves || f.moves || [];
     for (const [,,,id,kind,a,b] of moves) {
       const jump = kind === 'jump' && ui.relayJumpRoute(String(a),String(b)).length;
       emit(jump ? 'jump' : ['forced','remote'].includes(kind) ? 'forcedMove' : 'move',a,b,0,id);
@@ -304,16 +317,16 @@
         f.players.some(q=>q.planarSide && q.planarSide!==ship(prev,q.id).planarSide)) sounds.push('skill');
     if (Object.entries(f.deals||{}).some(([i,n])=>n.some((v,j)=>v>(prev.deals?.[i]?.[j]||0)))) sounds.push('draw');
     ui.soundAction(ui.soundsForFrame({cues,sounds}));
-    ui.playEffects(cues);
+    return ui.playEffects(cues, f.fxScale || 1);
   }
   let last;
   window.renderMotion = (f,p) => {
     register(f);
-    if (last && last.me === f.me && last.revision === f.revision) {
+    if (last && last.me === f.me && last.revision === f.revision && last.playStep === f.playStep) {
       orbit(f);
       return;
     }
-    const prev = last && last.me === f.me && last.revision < f.revision ? last : null;
+    const prev = last && last.me === f.me && last.revision <= f.revision ? last : null;
     last = f;
     deal(f,p,prev);
     if (!prev) {
@@ -324,11 +337,15 @@
       return;
     }
     const plays = (f.plays || []).filter(([seq])=>seq>(prev.plays?.at(-1)?.[0] || 0));
-    const logs = newLines(prev.logs,f.logs);
+    const tail=window.botTail?.get(f);
+    const logs = tail?.logs || f.stepLogs || newLines(prev.logs,f.logs);
     ui.syncAttention(f.prompt && f.options.length ? {key:'response'+f.revision,sound:'responseNeeded'} :
       f.actor===f.me && prev.actor!==f.me ? {key:'turn'+f.round,sound:'yourTurn'} : undefined);
+    if (tail?.skipped) {display.reset();ui.clearEffects();ui.clearOrbitTransition();turning=undefined;return;}
     orbit(f,prev,logs.findLast(line=>line[2]==='斗转星移'));
     showPlay(f,p,plays,prev);
-    battle(f,prev,plays,logs);
+    const duration=battle(f,prev,plays,logs);
+    if(f.playStep)f.effectMs=duration;
   };
+  window.freshBattleLines=newLines;
 })();

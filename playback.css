@@ -1,0 +1,14 @@
+/* Computer playback controls in the Beta command rail. */
+#botPlayback{padding:12px 14px;background:linear-gradient(115deg,#173456,#0d2038);border-bottom:1px solid #3c6982}
+#botPlayback .botLine,#botPlayback .botButtons{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#botPlayback strong{color:#e5faff;line-height:1.55;font-size:14px;white-space:pre-line}
+.paused-card *{animation-play-state:paused!important}
+#botPlayback small{white-space:nowrap;color:#93ccda;font-variant-numeric:tabular-nums}
+#botPlayback progress{display:block;appearance:none;width:100%;height:3px;margin:10px 0 12px}
+#botPlayback progress::-webkit-progress-bar{background:#2e506c}
+#botPlayback progress::-webkit-progress-value{background:#65dfef}
+#botPlayback :is(button,select){flex:auto;cursor:pointer;border:1px solid #42708a;border-radius:3px;background:#0b213a;color:#d5edff;padding:6px;font-size:13px}
+#botPlayback #botPause{color:#73ebff;border-color:#53a9c0}
+#botPlayback :is(button,select):hover,#botPlayback #botPause[aria-pressed=true]{background:#215175}
+#sidebar:has(#botPlayback:not([hidden])) :is(#availableOrders,#message,#orders,#targets){display:none}
+body:has(#botPlayback:not([hidden])) :is(#hand,#guardScope,#scope){pointer-events:none;opacity:.6}

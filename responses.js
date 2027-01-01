@@ -45,9 +45,12 @@
     const targets=isShot?[z.actor]:z.victims||[z.target];
     const restoring=z.restore||z.chain?.length%2===1;
     const chain=z.chain || (restoring?[z.target]:[]);
-    const affected=targets.filter(id=>ship(f,id)).map(id=>name(f,id)).join('、');
-    const desc=z.event==='defense'?('波及 '+affected+'。'+
-        (kind==='beamDodge'?'弃射击抵消本舰 1 点地形伤害。':'闪避抵消本舰 2 点伤害。')+'各席同时选择。'):
+    const beam=skill==='ancientDefenseBeam';
+    const affected=beam?beamTargets(f,z):targets.filter(id=>ship(f,id)).map(id=>name(f,id)).join('、');
+    const route=beam&&z.pair?z.pair.map(point).join(' → ')+'。':'';
+    const impact=route+'波及 '+affected+'。'+(z.wakesBoss?'命中将唤醒守护者。':'');
+    const desc=z.event==='defense'?(impact+
+        (kind==='beamDodge'?'弃 1 张射击仅抵消本舰的 1 点地形伤害。':'闪避抵消本舰 2 点伤害。')+'各席同时选择。'):
       kind==='rescue'?'合计还需要 '+z.deficit+' 张修复。凑够后才扣牌。':
       z.note||'';
     const connect=(node,option)=>{
@@ -84,11 +87,12 @@
       get('.hack-progress').textContent=chain.length?'反制 '+chain.length+' 次':'';
       const intro=document.createElement('p');
       intro.className='hack-source';
-      intro.textContent=name(f,z.actor)+(affected?' → '+affected:'')+
-        (z.event==='area'?'。同时反制只消耗一张牌。':'');
+      const source=name(f,z.actor);
+      intro.textContent=beam?source+' · '+impact:source+(affected?' → '+affected:'');
+      if(z.event==='area') intro.textContent+= (beam?'':'。')+'同时反制只消耗一张牌。';
       get('.hack-actions').prepend(intro);
       const counter=get('[data-hack]');
-      counter.textContent=restoring?'黑客攻击 · 恢复技能':'黑客攻击 · 抵消技能';
+      counter.textContent='黑客攻击 · '+(restoring?'恢复':'抵消')+(beam?'整条射线':'技能');
       connect(counter,play[0]);
       connect(get('[data-pass]'),pass);
     }else if(isBid){
@@ -121,7 +125,7 @@
         if (option.detail && option.detail!=='抵消本次射击。') add(node,option.detail,'small');
       }
       const decline=get('[data-accept-pending]');
-      decline.textContent=isShot?'保留手牌，结算伤害':'不出牌';
+      if(!beam) decline.textContent=isShot?'保留手牌，结算伤害':'不出牌';
       connect(decline,pass);
     }
   }

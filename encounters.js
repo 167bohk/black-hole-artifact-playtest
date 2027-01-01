@@ -19,6 +19,117 @@
   log.onclick=()=>{entries(state);journal.showModal();journal.scrollTop=0};
   const read=new Set();
   let current, lastRevision, lastRoom;
+  const mapButton=document.createElement('button'), resume=document.createElement('button');
+  mapButton.type=resume.type='button';
+  mapButton.className='encounter-map';
+  mapButton.textContent='查看星图';
+  resume.id='resume-encounter';
+  resume.hidden=true;
+  resume.setAttribute('aria-controls',dlg.id);
+  $('sidebar').querySelector('.command-centre').append(resume);
+  const pending=f=>{
+    if(!f.prompt || f.done || f.locked || !f.options.length)return;
+    const type=f.prompt.event==='route8'?Number(f.options[0].key.match(/^event:(\d+):/)?.[1]):f.prompt.event;
+    return f.eventReports.findLast(r=>r.pending && r.type===type && r.involved);
+  };
+  // Keep the actual dialog and its preview selection while inspecting the board.
+  // A new ballot or an answer from another tab invalidates the suspended menu.
+  const identity=(f,r)=>[frontierRoom,f.me,r.id,f.prompt.actor,f.prompt.event,...f.options.map(o=>o.key)].join('/');
+  let suspended;
+  function forget() {
+    suspended=null;
+    resume.hidden=true;
+  }
+  mapButton.onclick=()=>{
+    const r=pending(state);
+    if(!r || busy || !dlg.open)return;
+    suspended=identity(state,r);
+    resume.textContent='返回事件 · '+r.title;
+    $('sidebar').scrollTop=0;
+    resume.hidden=false;
+    dlg.close();
+    resume.focus({preventScroll:true});
+  };
+  resume.onclick=()=>{
+    const r=pending(state);
+    if(!r || suspended!==identity(state,r))return forget();
+    if(busy || document.querySelector('dialog[open]'))return;
+    forget();
+    dlg.showModal();
+    mapButton.focus({preventScroll:true});
+  };
+  const protocol=showProtocol;
+  showProtocol=f=>{
+    if(f.playStep){dlg.close();resume.hidden=true;return;}
+    if(suspended){
+      const r=pending(f);
+      if(r && suspended===identity(f,r) && f.revision>=lastRevision){
+        resume.hidden=false;
+        return;
+      }
+      forget();
+    }
+    protocol(f);
+  };
+
+  const distance=(a,b)=>ring([a.pos[0]-b.pos[0],a.pos[1]-b.pos[1]]);
+  function fleetInfo(f,target,pilot,invite) {
+    const crew=seat(f,target.seat), hive=target.race==='hive';
+    const linked=hive && crew.length===2 && crew.every(q=>q.hp>0) && distance(...crew)<=5;
+    const intel=document.createElement('section');
+    intel.className='opponent-info';
+    intel.setAttribute('aria-label','对方舰队公开信息');
+    intel.style.setProperty('--fleet',colors[target.race]);
+    const tech=[...new Set(crew.flatMap(q=>q.tech))];
+    // Read only the public counts. No equipment instances or cards enter the panel.
+    intel.innerHTML='<div class="opponent-title"><strong>'+pad(target.seat+1)+' 席 · '+esc(races[target.race])+'</strong>'+
+      (hive?'<span>'+(linked?'双舰已连接':'双舰未连接')+'</span>':'')+'</div>'+
+      crew.map(q=>{
+        const focused=q.id===target.id;
+        const status=[q.artifact?'持有神器':'',q.shield?'护盾 '+q.shield:'',q.anchored?'已锚定':'',
+          q.planarSide?q.planarSide+' 面':'',q.race==='cloud'?'第 '+q.altitude+' 层':''].filter(Boolean).join(' · ');
+        const role=focused?(invite?'拟邀请':'发现舰'):'同席舰';
+        const where=q.hp?'距你 '+distance(pilot,q)+' 格　'+point(q.pos):'已阵亡';
+        return '<div class="opponent-hull" data-ship="'+q.id+'" data-primary="'+focused+'">'+
+          '<div class="opponent-line"><b>'+who(q)+' 舰 · '+role+'</b><span>'+where+'</span></div>'+
+          '<div class="opponent-meters">'+BetaUI.hullMeters({hp:q.hp,maxHp:q.max_hp,energy:q.energy,maxEnergy:q.max_energy})+'</div>'+
+          '<div class="opponent-load">手牌 '+q.handCount+' 张　装备 '+q.gearCount+'/'+q.capacity+
+          (status?'<strong>'+esc(status)+'</strong>':'')+'</div></div>';
+      }).join('')+
+      '<div class="opponent-tech">伤害点 <b>'+target.damage_points+'/4</b>　已学科技 <b>'+
+      (tech.length?tech.map(esc).join('、'):'无')+'</b></div>';
+    return intel;
+  }
+  function simulator(f) {
+    const invite=f.prompt.event==='route8', source=ship(f,f.prompt.actor), pilot=ship(f,f.active);
+    const note=body.querySelector('p');
+    dlg.classList.add('simulation');
+    if(invite){
+      const desk=body.querySelector('.desk8');
+      const buttons=desk.querySelectorAll('[data-row8]');
+      if(!buttons.length || f.options.some(o=>o.targetId==null))return;
+      const summary=document.createElement('div');
+      summary.className='opponent-preview';
+      desk.append(summary);
+      note.textContent='选择一艘敌舰替你决定科技。受邀舰恢复 1 点生命，满血时改摸 1 张基础牌。';
+      buttons.forEach((b,i)=>{
+        const q=ship(f,f.options[i].targetId);
+        b.querySelector('b').textContent='邀请 '+who(q)+' · '+races[q.race];
+        b.querySelector('small').textContent='距你 '+distance(source,q)+' 格 · '+(q.hp<q.max_hp?'恢复 1 点生命':'摸 1 张基础牌');
+        const preview=()=>summary.replaceChildren(fleetInfo(f,q,source,true));
+        b.addEventListener('pointerenter',preview);
+        b.addEventListener('focus',preview);
+        if(!i)preview();
+      });
+    }else{
+      const options=document.createElement('div');
+      options.className='sim-options';
+      options.append(...body.children);
+      note.innerHTML='为 <b>'+who(source)+' 舰</b> 选择一项科技。'+(source.race==='hive'?'双舰共享科技。':'')+'<br>你的 '+who(pilot)+' 舰'+
+        (pilot.hp<pilot.max_hp?'将恢复 1 点生命。':'已满血，将摸 1 张基础牌。');
+      body.append(fleetInfo(f,source,pilot,false),options);
+    }
+  }
   function entries(f) {
     journal.querySelector('section').innerHTML=f.eventReports.slice().reverse().map(r=>
       '<details><summary><span>'+esc(r.title)+'</span><small>'+esc(locationLine(f,r))+'</small></summary>'+
@@ -44,7 +155,7 @@
       else entries(f);
     }
     hero.replaceChildren();
-    dlg.classList.remove('encounter');
+    dlg.classList.remove('encounter','simulation');
     next.textContent='继续';
     current=null;
   };
@@ -61,6 +172,8 @@
       if(f.prompt.event!=='route8')title?.nextElementSibling?.remove();
       title?.remove();
       if(f.prompt.invite)body.insertAdjacentHTML('afterbegin','<p class="scene-rule">'+esc(r.rule)+'</p>');
+      hero.prepend(mapButton);
+      if(r.type===8)simulator(f);
     } else {
       current=r.id;
       dlg.classList.remove('route8','routeMap');
@@ -75,9 +188,9 @@
     dlg.scrollTop=0;
   }
   window.presentEncounter=f=>{
+    if(f.playStep || suspended)return;
     if (f.prompt) {
-      const event=f.prompt.event==='route8'?Number(f.options[0]?.key.match(/^event:(\d+):/)?.[1]):f.prompt.event;
-      const row=f.eventReports.findLast(r=>r.pending && r.type===event && r.involved);
+      const row=pending(f);
       if(row)showScene(f,row,true);
       return;
     }
@@ -97,6 +210,7 @@
   next.onclick=()=>current?dismiss():original();
   dlg.addEventListener('cancel',e=>{
     if(current) {e.preventDefault();dismiss()}
+    else if(mapButton.isConnected){e.preventDefault();mapButton.click()}
   });
   journal.onclose=()=>{
     if(!state.prompt && !dlg.open)window.presentEncounter(state);

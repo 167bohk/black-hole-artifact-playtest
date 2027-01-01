@@ -30,6 +30,7 @@ var BetaUI = (() => {
     battleScreen: () => battleScreen,
     beamHexes: () => beamHexes,
     bindHandDrag: () => bindHandDrag,
+    botStepOptionsMs: () => botStepOptionsMs,
     clearEffects: () => clearEffects,
     clearOrbitTransition: () => clearOrbitTransition,
     commandHeader: () => commandHeader,
@@ -37,6 +38,7 @@ var BetaUI = (() => {
     createSectorBoard: () => createSectorBoard,
     createStarfield: () => createStarfield,
     damageMeter: () => damageMeter,
+    defaultRoomSettings: () => defaultRoomSettings,
     drawPiles: () => drawPiles,
     energyTokens: () => energyTokens,
     foresightChoices: () => foresightChoices,
@@ -44,6 +46,7 @@ var BetaUI = (() => {
     mapControls: () => mapControls,
     mapHexToImagePoint: () => mapHexToImagePoint,
     moveClickController: () => moveClickController,
+    moveEffectMs: () => moveEffectMs,
     orbitMark: () => orbitMark,
     pendingPanel: () => pendingPanel,
     pilotMeters: () => pilotMeters,
@@ -174,6 +177,7 @@ var BetaUI = (() => {
     p3: "hive",
     p4: "planar"
   };
+  var botStepOptionsMs = [1e3, 2e3, 3500, 5e3];
   var defaultRoomSettings = { botStepMs: 3500, responseSeconds: 7 };
 
   // beta-work/source/game_engine/src/hex.ts
